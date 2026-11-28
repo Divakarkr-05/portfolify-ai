@@ -83,3 +83,11 @@ The included `Dockerfile` builds the frontend in a Node stage and runs the FastA
 ## License
 
 Private project — all rights reserved by the author.
+
+## How publishing works
+
+`POST /api/publish` creates or updates a public page at `/p/{slug}`. The first publish returns a random `editKey`; the browser stores it with the portfolio and must send it on every later update or unpublish. A different key is rejected (`409` on publish, `403` on unpublish), so nobody can overwrite or remove a link they do not own. The key is never written into the public data blob.
+
+If a browser loses its key (cleared storage, new device), the app publishes to a fresh address instead of failing; the old page stays online until it is reclaimed with its original key.
+
+See [docs/QA-AUDIT.md](docs/QA-AUDIT.md) for the full quality audit and backlog.
