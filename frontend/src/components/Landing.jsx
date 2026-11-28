@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Portfolio } from "./Portfolio.jsx";
 import { Icon, Wordmark } from "./Icons.jsx";
 import { Scaled, navigate, useReveal } from "./ui.jsx";
-import { THEMES, THEME_COUNT, themeById } from "../lib/themes.js";
+import { THEMES, THEME_COUNT, themeById, ALL_THEMES } from "../lib/themes.js";
+import { ThemeCard } from "./ThemeGallery.jsx";
 import { demoPortfolio } from "../lib/profile.js";
 
 const DEMO = demoPortfolio();
@@ -109,6 +110,15 @@ function HeroVisual() {
 export default function Landing() {
   const [stuck, setStuck] = useState(false);
   const [tab, setTab] = useState(THEMES[0].id);
+  const [q, setQ] = useState("");
+  const results = useMemo(() => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return ALL_THEMES.slice(0, 12);
+    return ALL_THEMES.filter((t) => {
+      const hay = `${t.name} ${t.tagline} ${(t.tags || []).join(" ")}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    }).slice(0, 12);
+  }, [q]);
   const [openFaq, setOpenFaq] = useState(0);
   useReveal();
 
@@ -132,6 +142,7 @@ export default function Landing() {
             <a href="#product" onClick={(e) => { e.preventDefault(); scrollToId("product"); }}>Product</a>
             <a href="#how" onClick={(e) => { e.preventDefault(); scrollToId("how"); }}>How it works</a>
             <a href="#templates" onClick={(e) => { e.preventDefault(); scrollToId("templates"); }}>Templates</a>
+            <a href="#/app/inspiration" onClick={(e) => { e.preventDefault(); navigate("/app/inspiration"); }}>Inspiration</a>
             <a href="#faq" onClick={(e) => { e.preventDefault(); scrollToId("faq"); }}>FAQ</a>
           </nav>
           <div className="site-nav-actions">
@@ -333,6 +344,37 @@ export default function Landing() {
             <div className="f-icon"><Icon name="shield" /></div>
             <h3>Yours to take</h3>
             <p>Work is stored in your browser until you publish. Export a standalone HTML file, or the whole workspace as JSON.</p>
+          </div>
+        </div>
+
+        <div className="theme-explorer reveal" id="theme-search">
+          <div className="section-head" style={{ marginBottom: 18 }}>
+            <div>
+              <span className="eyebrow">Theme search</span>
+              <h2 style={{ fontSize: 44 }}>Find your <em>exact</em> look.</h2>
+            </div>
+            <p>Search by palette, typeface, corner style or layout. Every result is a real theme — open it to walk through it live.</p>
+          </div>
+          <div className="landing-search">
+            <Icon name="search" size={18} />
+            <input
+              value={q}
+              onInput={(e) => setQ(e.target.value)}
+              placeholder={`Search ${(THEMES.length + THEME_COUNT).toLocaleString()} themes — try "ember serif", "glass", "mono sharp"`}
+              aria-label="Search themes"
+            />
+            {q ? <button className="tg-clear" onClick={() => setQ("")} aria-label="Clear search">×</button> : <span className="hint">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>}
+          </div>
+          <div className="theme-results">
+            {results.map((t) => (
+              <ThemeCard key={t.id} t={t} onSelect={(id) => navigate(`/preview/${id}`)} />
+            ))}
+          </div>
+          {!results.length && (
+            <p className="muted" style={{ textAlign: "center", padding: "24px 0" }}>No theme matches "{q}". Try a palette name like <em>ocean</em>, <em>lilac</em> or <em>ember</em>.</p>
+          )}
+          <div style={{ textAlign: "center", marginTop: 20 }}>
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate("/app/templates")}>Browse the full library <Icon name="arrowRight" size={13} /></button>
           </div>
         </div>
       </section>

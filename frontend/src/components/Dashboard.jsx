@@ -8,6 +8,7 @@ import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/them
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../lib/profile.js";
 import { api } from "../lib/api.js";
+import Inspiration from "./Inspiration.jsx";
 import { downloadText } from "../lib/publish.js";
 
 const NAV = [
@@ -17,6 +18,7 @@ const NAV = [
     { id: "portfolios", label: "My portfolios", icon: "folder", count: (s) => s.total },
     { id: "templates", label: "Templates", icon: "layout" },
     { id: "references", label: "Reference designs", icon: "globe" },
+    { id: "inspiration", label: "Inspiration", icon: "layers" },
   ] },
   { group: "Workspace", items: [
     { id: "assistant", label: "AI assistant", icon: "wand" },
@@ -30,6 +32,7 @@ const PAGE_META = {
   portfolios: ["My portfolios", "Every draft and published page in this workspace."],
   templates: ["Templates", "Five real layouts. Preview with your own content."],
   references: ["Reference designs", "Analyse a portfolio you admire, then build an original direction."],
+  inspiration: ["Inspiration", "The latest real portfolios, matched to a theme you can build with."],
   assistant: ["AI assistant", "Writing help grounded in your own facts."],
   analytics: ["Analytics", "Real view data for published portfolios."],
   settings: ["Settings", "Workspace, AI connection and data."],
@@ -1031,6 +1034,7 @@ export default function Dashboard({ section }) {
             {section === "portfolios" && <Portfolios portfolios={ws.portfolios} {...handlers} />}
             {section === "templates" && <Templates portfolios={ws.portfolios} onUse={(theme) => navigate(`/app/create?theme=${theme}`)} />}
             {section === "references" && <References />}
+          {section === "inspiration" && <Inspiration onUse={(theme) => navigate(`/app/create?theme=${theme}`)} />}
             {section === "analytics" && <Analytics portfolios={ws.portfolios} />}
             {section === "settings" && <Settings health={health} />}
             {section === "assistant" && <AssistantPage portfolios={ws.portfolios} />}

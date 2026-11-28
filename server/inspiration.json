@@ -1,0 +1,583 @@
+{
+ "source": "developer-portfolios (public directory, emmabostian/developer-portfolios)",
+ "sourceUrl": "https://github.com/emmabostian/developer-portfolios",
+ "updatedAt": "2026-11-28T12:44:12Z",
+ "items": [
+  {
+   "id": "ins-01",
+   "name": "Random Portfolio",
+   "url": "https://s111ew.github.io/random-button-redirector",
+   "image": "/inspiration/ins-01.jpg",
+   "mode": "dark",
+   "accent": "#7b5f51",
+   "swatches": [
+    "#20262b",
+    "#584436",
+    "#010202",
+    "#060606"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-grotesk-sharp"
+  },
+  {
+   "id": "ins-02",
+   "name": "Abdullah Waheed",
+   "url": "https://abdullahw-portfolio.vercel.app",
+   "image": "/inspiration/ins-02.jpg",
+   "mode": "light",
+   "accent": "#1085ef",
+   "swatches": [
+    "#10a5f0",
+    "#1085ef",
+    "#11b8ef",
+    "#13b2ef"
+   ],
+   "palette": "sky",
+   "theme": "v-cp-sky-serif-sharp"
+  },
+  {
+   "id": "ins-03",
+   "name": "Aditya Raj Srivastava",
+   "url": "https://portfolio-lilac-eight-33.vercel.app",
+   "image": "/inspiration/ins-03.jpg",
+   "mode": "dark",
+   "accent": "#0d0f15",
+   "swatches": [
+    "#101318",
+    "#3d3e42",
+    "#0d0f15",
+    "#111318"
+   ],
+   "palette": "obsidian",
+   "theme": "v-mg-obsidian-sans-soft"
+  },
+  {
+   "id": "ins-04",
+   "name": "Alan Hamlett",
+   "url": "https://ahamlett.com",
+   "image": "/inspiration/ins-04.jpg",
+   "mode": "light",
+   "accent": "#903a5b",
+   "swatches": [
+    "#ffffff",
+    "#dcdcdc",
+    "#ebeced",
+    "#f8f9f9"
+   ],
+   "palette": "blush",
+   "theme": "v-cp-blush-mono-soft"
+  },
+  {
+   "id": "ins-05",
+   "name": "Andrew Demarest",
+   "url": "https://portfolio-sweandrew.vercel.app",
+   "image": "/inspiration/ins-05.jpg",
+   "mode": "dark",
+   "accent": "#0b1216",
+   "swatches": [
+    "#08090e",
+    "#0b1216",
+    "#06070c",
+    "#0a0c11"
+   ],
+   "palette": "obsidian",
+   "theme": "v-cd-obsidian-display-round"
+  },
+  {
+   "id": "ins-06",
+   "name": "Anurag Shre",
+   "url": "https://anuragshre.vercel.app",
+   "image": "/inspiration/ins-06.jpg",
+   "mode": "dark",
+   "accent": "#2e2b23",
+   "swatches": [
+    "#0f0f10",
+    "#0b0c0d",
+    "#08090b",
+    "#0a0a0c"
+   ],
+   "palette": "obsidian",
+   "theme": "v-mg-obsidian-manrope-round"
+  },
+  {
+   "id": "ins-07",
+   "name": "Ashutosh Pandey",
+   "url": "https://about.ashutoshcodes.in",
+   "image": "/inspiration/ins-07.jpg",
+   "mode": "light",
+   "accent": "#f4f5f7",
+   "swatches": [
+    "#ffffff",
+    "#dfdfdf",
+    "#f4f5f7",
+    "#fffffd"
+   ],
+   "palette": "corporate",
+   "theme": "v-pl-corporate-grotesk-sharp"
+  },
+  {
+   "id": "ins-08",
+   "name": "Barth\u00e9l\u00e9my Pousset",
+   "url": "https://barthelemypousset.com",
+   "image": "/inspiration/ins-08.jpg",
+   "mode": "light",
+   "accent": "#ffd6a8",
+   "swatches": [
+    "#f0f9ff",
+    "#ffd6a8",
+    "#9c9696",
+    "#e3ecf2"
+   ],
+   "palette": "corporate",
+   "theme": "v-cp-corporate-serif-sharp"
+  },
+  {
+   "id": "ins-09",
+   "name": "Brianna Brockington",
+   "url": "https://briannab1997.github.io/BBPortfolio",
+   "image": "/inspiration/ins-09.jpg",
+   "mode": "light",
+   "accent": "#d1c3a9",
+   "swatches": [
+    "#c6baa2",
+    "#d8d3c0",
+    "#d1c3a9",
+    "#cec9b3"
+   ],
+   "palette": "dune",
+   "theme": "v-pl-dune-sans-soft"
+  },
+  {
+   "id": "ins-10",
+   "name": "Claudia Freitas",
+   "url": "https://icfclaudia.com",
+   "image": "/inspiration/ins-10.jpg",
+   "mode": "light",
+   "accent": "#53627d",
+   "swatches": [
+    "#ffffff",
+    "#a2b1bd",
+    "#53627d",
+    "#c5c3c0"
+   ],
+   "palette": "mint",
+   "theme": "v-cp-mint-mono-soft"
+  },
+  {
+   "id": "ins-11",
+   "name": "Demon142",
+   "url": "https://demon142.net",
+   "image": "/inspiration/ins-11.jpg",
+   "mode": "dark",
+   "accent": "#4e5648",
+   "swatches": [
+    "#000000",
+    "#090909",
+    "#0d0d0e",
+    "#040304"
+   ],
+   "palette": "forest",
+   "theme": "v-cd-forest-display-round"
+  },
+  {
+   "id": "ins-12",
+   "name": "Donna Szeto",
+   "url": "https://www.donnaszeto.com",
+   "image": "/inspiration/ins-12.jpg",
+   "mode": "light",
+   "accent": "#a1945c",
+   "swatches": [
+    "#a1945d",
+    "#829e7d",
+    "#596d4e",
+    "#a1945c"
+   ],
+   "palette": "dune",
+   "theme": "v-cp-dune-manrope-round"
+  },
+  {
+   "id": "ins-13",
+   "name": "Faishal Hakim",
+   "url": "https://faishal24.my.id",
+   "image": "/inspiration/ins-13.jpg",
+   "mode": "dark",
+   "accent": "#b9e7fe",
+   "swatches": [
+    "#0f172a",
+    "#b9e7fe",
+    "#151f32",
+    "#435464"
+   ],
+   "palette": "mono",
+   "theme": "v-md-mono-grotesk-sharp"
+  },
+  {
+   "id": "ins-14",
+   "name": "Gene Dai",
+   "url": "https://genedai.md",
+   "image": "/inspiration/ins-14.jpg",
+   "mode": "light",
+   "accent": "#bdb3ab",
+   "swatches": [
+    "#f2f1ed",
+    "#f3f2ee",
+    "#bdb3ab",
+    "#e8e6e2"
+   ],
+   "palette": "lilac",
+   "theme": "v-cp-lilac-serif-sharp"
+  },
+  {
+   "id": "ins-15",
+   "name": "Harwin Dan",
+   "url": "https://itscrazydev.netlify.app",
+   "image": "/inspiration/ins-15.jpg",
+   "mode": "dark",
+   "accent": "#dc866f",
+   "swatches": [
+    "#25282d",
+    "#202328",
+    "#dc866f",
+    "#303135"
+   ],
+   "palette": "slate",
+   "theme": "v-mg-slate-sans-soft"
+  },
+  {
+   "id": "ins-16",
+   "name": "Istiuqe Ahmed",
+   "url": "https://istiuqeahmed.vercel.app",
+   "image": "/inspiration/ins-16.jpg",
+   "mode": "dark",
+   "accent": "#020413",
+   "swatches": [
+    "#040517",
+    "#020413",
+    "#00030b",
+    "#010310"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-mono-soft"
+  },
+  {
+   "id": "ins-17",
+   "name": "Jetsadakorn Muangwichit",
+   "url": "https://www.7sadakonr.xyz",
+   "image": "/inspiration/ins-17.jpg",
+   "mode": "dark",
+   "accent": "#57394c",
+   "swatches": [
+    "#0d0d0f",
+    "#130f15",
+    "#20141e",
+    "#100d13"
+   ],
+   "palette": "obsidian",
+   "theme": "v-cd-obsidian-display-round"
+  },
+  {
+   "id": "ins-18",
+   "name": "Karthik Menon",
+   "url": "https://www.karthikmenon.com",
+   "image": "/inspiration/ins-18.jpg",
+   "mode": "dark",
+   "accent": "#1e293a",
+   "swatches": [
+    "#1f2b3b",
+    "#3e444f",
+    "#1e293a",
+    "#313944"
+   ],
+   "palette": "obsidian",
+   "theme": "v-mg-obsidian-manrope-round"
+  },
+  {
+   "id": "ins-19",
+   "name": "Krupal Sanchaniya",
+   "url": "https://krupal-portfolio.vercel.app",
+   "image": "/inspiration/ins-19.jpg",
+   "mode": "dark",
+   "accent": "#363c4f",
+   "swatches": [
+    "#252a3d",
+    "#363c4f",
+    "#303144",
+    "#232539"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-grotesk-sharp"
+  },
+  {
+   "id": "ins-20",
+   "name": "Luke Liukonen",
+   "url": "https://liukonen.dev",
+   "image": "/inspiration/ins-20.jpg",
+   "mode": "dark",
+   "accent": "#23221e",
+   "swatches": [
+    "#0f1012",
+    "#1a1a19",
+    "#23221e",
+    "#4c4b48"
+   ],
+   "palette": "obsidian",
+   "theme": "v-cd-obsidian-serif-sharp"
+  },
+  {
+   "id": "ins-21",
+   "name": "Mariusz Szatkowski",
+   "url": "https://wppoland.com/en",
+   "image": "/inspiration/ins-21.jpg",
+   "mode": "light",
+   "accent": "#333541",
+   "swatches": [
+    "#f6f6f8",
+    "#333541",
+    "#fafafc",
+    "#a6a4a4"
+   ],
+   "palette": "mint",
+   "theme": "v-pl-mint-sans-soft"
+  },
+  {
+   "id": "ins-22",
+   "name": "Michael King",
+   "url": "https://www.mikeking.dev",
+   "image": "/inspiration/ins-22.jpg",
+   "mode": "light",
+   "accent": "#6f401f",
+   "swatches": [
+    "#f0efeb",
+    "#f0efec",
+    "#f3f3ef",
+    "#6f401f"
+   ],
+   "palette": "dune",
+   "theme": "v-cp-dune-mono-soft"
+  },
+  {
+   "id": "ins-23",
+   "name": "Muhammad Murtaza",
+   "url": "https://murtazasarwar.com",
+   "image": "/inspiration/ins-23.jpg",
+   "mode": "dark",
+   "accent": "#424361",
+   "swatches": [
+    "#040517",
+    "#0b1120",
+    "#05091b",
+    "#050618"
+   ],
+   "palette": "forest",
+   "theme": "v-cd-forest-display-round"
+  },
+  {
+   "id": "ins-24",
+   "name": "Nickolas Diaz",
+   "url": "https://nickolasddiaz.github.io",
+   "image": "/inspiration/ins-24.jpg",
+   "mode": "light",
+   "accent": "#00d593",
+   "swatches": [
+    "#ffffff",
+    "#00d593",
+    "#f8fdf9",
+    "#e2f1e7"
+   ],
+   "palette": "mint",
+   "theme": "v-cp-mint-manrope-round"
+  },
+  {
+   "id": "ins-25",
+   "name": "Othmaro Fallas",
+   "url": "https://othmaro.dev",
+   "image": "/inspiration/ins-25.jpg",
+   "mode": "dark",
+   "accent": "#000815",
+   "swatches": [
+    "#010916",
+    "#000815",
+    "#070e1a",
+    "#303340"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-grotesk-sharp"
+  },
+  {
+   "id": "ins-26",
+   "name": "Popuri Sushanth",
+   "url": "https://p-sushanth.github.io/Portfolio",
+   "image": "/inspiration/ins-26.jpg",
+   "mode": "dark",
+   "accent": "#2c2c2c",
+   "swatches": [
+    "#000000",
+    "#2c2c2c",
+    "#0b0b0b",
+    "#c1c1c1"
+   ],
+   "palette": "obsidian",
+   "theme": "v-cd-obsidian-serif-sharp"
+  },
+  {
+   "id": "ins-27",
+   "name": "Ragav",
+   "url": "https://ragavs-profile.netlify.app",
+   "image": "/inspiration/ins-27.jpg",
+   "mode": "dark",
+   "accent": "#231336",
+   "swatches": [
+    "#211032",
+    "#2b223c",
+    "#231336",
+    "#1f0e31"
+   ],
+   "palette": "obsidian",
+   "theme": "v-mg-obsidian-sans-soft"
+  },
+  {
+   "id": "ins-28",
+   "name": "Rifat Ishtiyak",
+   "url": "https://rifat-ishtiyak.web.app",
+   "image": "/inspiration/ins-28.jpg",
+   "mode": "dark",
+   "accent": "#081120",
+   "swatches": [
+    "#0a1930",
+    "#081120",
+    "#657c6f",
+    "#09152b"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-mono-soft"
+  },
+  {
+   "id": "ins-29",
+   "name": "Safal Narshing Shrestha",
+   "url": "https://safalnarshing.com.np",
+   "image": "/inspiration/ins-29.jpg",
+   "mode": "light",
+   "accent": "#fafaf8",
+   "swatches": [
+    "#fafafa",
+    "#0a0a0a",
+    "#b7b7b7",
+    "#535353"
+   ],
+   "palette": "lilac",
+   "theme": "v-pl-lilac-display-round"
+  },
+  {
+   "id": "ins-30",
+   "name": "Sanee Itas",
+   "url": "https://saneeitas.netlify.app",
+   "image": "/inspiration/ins-30.jpg",
+   "mode": "light",
+   "accent": "#70aff9",
+   "swatches": [
+    "#6daffb",
+    "#ffffff",
+    "#6a7689",
+    "#c8dcef"
+   ],
+   "palette": "sky",
+   "theme": "v-cp-sky-manrope-round"
+  },
+  {
+   "id": "ins-31",
+   "name": "Seyhun Akyurek",
+   "url": "https://www.seyhunakyurek.com",
+   "image": "/inspiration/ins-31.jpg",
+   "mode": "dark",
+   "accent": "#0d0b19",
+   "swatches": [
+    "#070510",
+    "#0d0b19",
+    "#14121e",
+    "#090712"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-grotesk-sharp"
+  },
+  {
+   "id": "ins-32",
+   "name": "Shubham 404",
+   "url": "https://shubham-404.vercel.app",
+   "image": "/inspiration/ins-32.jpg",
+   "mode": "light",
+   "accent": "#ceb599",
+   "swatches": [
+    "#f1f1f2",
+    "#e5e6e9",
+    "#fafafa",
+    "#f8f8f8"
+   ],
+   "palette": "corporate",
+   "theme": "v-cp-corporate-serif-sharp"
+  },
+  {
+   "id": "ins-33",
+   "name": "Sugatraj Sarwade",
+   "url": "https://www.sugatrajsarwade.com",
+   "image": "/inspiration/ins-33.jpg",
+   "mode": "light",
+   "accent": "#63746c",
+   "swatches": [
+    "#fbfefd",
+    "#f9fcfb",
+    "#fefefe",
+    "#f5faf9"
+   ],
+   "palette": "mint",
+   "theme": "v-pl-mint-sans-soft"
+  },
+  {
+   "id": "ins-34",
+   "name": "Tibor Ign\u00e9czi",
+   "url": "https://igneczitibor.hu",
+   "image": "/inspiration/ins-34.jpg",
+   "mode": "dark",
+   "accent": "#110e1f",
+   "swatches": [
+    "#131024",
+    "#07070f",
+    "#0d0c19",
+    "#110e1f"
+   ],
+   "palette": "obsidian",
+   "theme": "v-md-obsidian-mono-soft"
+  },
+  {
+   "id": "ins-35",
+   "name": "Vamsi Indugu",
+   "url": "https://vamsiindugu.vercel.app",
+   "image": "/inspiration/ins-35.jpg",
+   "mode": "light",
+   "accent": "#473e39",
+   "swatches": [
+    "#ffffff",
+    "#fdfdfe",
+    "#f9f6f8",
+    "#f6eff4"
+   ],
+   "palette": "mint",
+   "theme": "v-pl-mint-display-round"
+  },
+  {
+   "id": "ins-36",
+   "name": "Vladyslav Shtatskyi",
+   "url": "https://www.techinz.dev",
+   "image": "/inspiration/ins-36.jpg",
+   "mode": "dark",
+   "accent": "#4d798b",
+   "swatches": [
+    "#000000",
+    "#050505",
+    "#213541",
+    "#0b0e11"
+   ],
+   "palette": "forest",
+   "theme": "v-mg-forest-manrope-round"
+  }
+ ]
+}

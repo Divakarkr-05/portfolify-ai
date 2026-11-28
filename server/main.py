@@ -926,6 +926,33 @@ def escape(value: str) -> str:
 
 
 # ----------------------------------------------------------------------------
+# Inspiration feed — real portfolios from a public directory, refreshed by
+# scripts/sync_inspiration.py (screenshots + dominant palette + matched theme).
+# ----------------------------------------------------------------------------
+INSPIRATION = ROOT / "server" / "inspiration.json"
+
+@app.get("/api/inspiration")
+def inspiration(q: str = "", mode: str = "", limit: int = 60) -> dict:
+    if not INSPIRATION.exists():
+        return {"source": None, "updatedAt": None, "items": [], "total": 0}
+    data = json.loads(INSPIRATION.read_text("utf-8"))
+    items = data.get("items", [])
+    needle = q.strip().lower()
+    if needle:
+        words = needle.split()
+        items = [i for i in items if all(w in f"{i.get('name','')} {i.get('url','')} {i.get('palette','')} {i.get('mode','')}".lower() for w in words)]
+    if mode in ("dark", "light"):
+        items = [i for i in items if i.get("mode") == mode]
+    return {
+        "source": data.get("source"),
+        "sourceUrl": data.get("sourceUrl"),
+        "updatedAt": data.get("updatedAt"),
+        "total": len(items),
+        "items": items[: max(1, min(limit, 120))],
+    }
+
+
+# ----------------------------------------------------------------------------
 # Route manifest (served for platform tooling)
 # ----------------------------------------------------------------------------
 @app.get("/manus-routes.json", include_in_schema=False)
@@ -939,6 +966,10 @@ def routes_manifest():
 # ----------------------------------------------------------------------------
 # Static app
 # ----------------------------------------------------------------------------
+INSP_DIR = ROOT / "server" / "static" / "inspiration"
+if INSP_DIR.exists():
+    app.mount("/inspiration", StaticFiles(directory=str(INSP_DIR)), name="inspiration")
+
 if DIST.exists():
     app.mount("/", StaticFiles(directory=str(DIST), html=True), name="app")
 else:  # pragma: no cover
