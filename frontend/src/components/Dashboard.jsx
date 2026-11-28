@@ -5,6 +5,7 @@ import { Scaled, LazyMount, Modal, navigate, toast, ConfirmDialog, Toggle, copyT
 import AIAssistant from "./AIAssistant.jsx";
 import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName, startBackup, pushBackup, restoreBackup, disconnectBackup } from "../lib/store.js";
 import { THEMES, ACCENTS, themeById, THEME_COUNT, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
+import { useCustomPalettes, useRoomTotal } from "../lib/customPalettes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../lib/profile.js";
 import { api } from "../lib/api.js";
@@ -335,6 +336,9 @@ function Portfolios({ portfolios, onPublish, onUnpublish, onDelete, onDuplicate,
 function Templates({ portfolios, onUse }) {
   const [theme, setTheme] = useState(THEMES[0].id);
   const [modal, setModal] = useState(null);
+  const { palettes: customPalettes } = useCustomPalettes();
+  const customCount = customPalettes.length;
+  const roomTotal = useRoomTotal(THEMES.length + THEME_COUNT);
   const demo = useMemo(() => demoPortfolio(theme), [theme]);
   // Prefer a real portfolio from the workspace so the grid previews your own
   // content; fall back to the demonstration profile when none exists yet.
@@ -385,9 +389,9 @@ function Templates({ portfolios, onUse }) {
         <div className="theme-library-head">
           <div>
             <div className="panel-title">Theme library</div>
-            <p className="field-hint">Every layout recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles — every card is a live render, pick one and start from it.</p>
+            <p className="field-hint">Every layout recomposed across {PALETTES.length + customCount} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles — every card is a live render, pick one and start from it.</p>
           </div>
-          <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
+          <span className="count">{roomTotal.toLocaleString()} themes</span>
         </div>
         <ThemeBrowser value={theme} onChange={setTheme} limit={18} showSignature sample={sample} />
         <div className="row gap-8 mt-16" style={{ justifyContent: "flex-end" }}>
