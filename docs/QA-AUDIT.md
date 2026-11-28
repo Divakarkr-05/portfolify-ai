@@ -217,3 +217,9 @@ Everything below was implemented after the audit and verified locally (13 API te
 | L6 docs | README covers storage, publishing model, tests and security |
 | H4 rate limits | Still in-process; documented as a P2 item (needs Redis/edge limits when traffic grows) |
 | Accounts (email magic link) | Not built — requires an email provider; the sync-code backup covers the cross-device need without it |
+
+### 7.4 Follow-up fixes found during live verification
+- **WebP MIME type** — inspiration shots were served as `text/plain`, so browsers refused to render them. `mimetypes.add_type("image/webp", ".webp")` (and SVG) is now registered at startup.
+- **Deep links / hard refresh** — a catch-all route now returns the app shell for client-side paths (`/app/...`) with `Cache-Control: no-cache`, while real files are still served directly and unknown assets or API paths keep returning 404. Regression tests added.
+- **Asset URLs** — `build.mjs` now emits root-absolute `/app.js` and `/app.css`, so a page loaded from any path resolves its bundle correctly; the single-file export inliner was updated to match.
+- **Platform robots.txt** — the public domain's `/robots.txt` is answered by the Manus edge with `Disallow: /`; the app's own allow-list route is reachable in preview but not on the published domain. This is platform-controlled and must be changed by Manus support, not in code. `/sitemap.xml` itself is live and correct.
