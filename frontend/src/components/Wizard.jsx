@@ -393,7 +393,11 @@ export default function Wizard({ initialTheme }) {
                   {ref.status === "error" && (
                     <div className="field-error mt-12" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
                       <Icon name="alert" size={14} />
-                      <span>{ref.error} — you can skip this step and pick a theme directly.</span>
+                      <span>
+                        {/failed to fetch|networkerror|load failed/i.test(ref.error || "")
+                          ? "Couldn't reach the analysis service. Check your internet connection — or, if you're opening an old downloaded copy, use the hosted version at portfolify-ytqmy3en.manus.space."
+                          : ref.error} — you can skip this step and pick a theme directly.
+                      </span>
                     </div>
                   )}
                   <p className="field-hint mt-16">

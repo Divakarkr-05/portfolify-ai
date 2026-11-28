@@ -44,7 +44,9 @@ const inline = html
   /* replacer functions: string replacements would expand "$&" and "$`"
      sequences that appear in the bundled regex code */
   .replace('<link rel="stylesheet" href="app.css" />', () => `<style>\n${cssInline}\n</style>`)
-  .replace('<script src="app.js"></script>', () => `<script>\n${jsInline}\n</script>
+  .replace('<script src="app.js"></script>', () => `<script>/* the downloaded copy has no server of its own: talk to the hosted one */
+window.__PF_API_BASE__ = window.__PF_API_BASE__ || "https://portfolify-ytqmy3en.manus.space";</script>
+<script>\n${jsInline}\n</script>
 <script>window.__PF_ASSETS__={js:"${b64(js)}",css:"${b64(css)}"};</script>`);
 
 const outFile = path.join(root, "Portfolify AI.html");

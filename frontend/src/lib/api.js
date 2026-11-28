@@ -10,7 +10,7 @@ export async function health(force = false) {
   if (healthCache && !force && Date.now() - healthCache.at < 30000) return healthCache;
   if (healthPromise && !force) return healthPromise;
   /* a file:// copy has no server to ask — don't even try (avoids console noise) */
-  if (window.location.protocol === "file:" || !window.fetch) {
+  if ((window.location.protocol === "file:" && !window.__PF_API_BASE__) || !window.fetch) {
     healthCache = { online: false, ai: { configured: false, mode: "unavailable" }, at: Date.now() };
     return healthCache;
   }
