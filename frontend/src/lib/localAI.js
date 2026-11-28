@@ -100,7 +100,6 @@ export function parseResumeText(text) {
       }
     }
     if (cur) entries.push(cur);
-    const [start, end] = ["", ""];
     return entries.map((e) => {
       const parts = e.header.split(/\s+[|—–]\s+|\s+at\s+/i);
       const body = [...e.lines, ...e.bullets].join(" ");

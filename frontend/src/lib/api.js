@@ -105,6 +105,18 @@ export const api = {
   async allAnalytics() {
     return request("/api/analytics");
   },
+
+  async saveBackup(code, data) {
+    return request("/api/backup", { method: "POST", body: JSON.stringify({ code: code || "", data }) });
+  },
+
+  async getBackup(code) {
+    return request(`/api/backup/${encodeURIComponent(code)}`);
+  },
+
+  async deleteBackup(code) {
+    return request(`/api/backup/${encodeURIComponent(code)}`, { method: "DELETE" });
+  },
 };
 
 /* Local PDF text extraction fallback (pdf.js from CDN, only loaded on demand) */

@@ -1,0 +1,191 @@
+"""API contract tests. The database is replaced with an in-memory fake that
+mirrors server/db.py semantics, so the suite runs anywhere with no services."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from server import main as api  # noqa: E402
+
+
+class FakeStore:
+    def __init__(self):
+        self.rows = {}
+        self.views = {}
+
+    # -- portfolios -------------------------------------------------------
+    def save_portfolio(self, slug, data, edit_key):
+        existing = self.rows.get(slug)
+        if existing and existing.get("editKey") and existing["editKey"] != edit_key:
+            raise PermissionError("taken")
+        now = "2026-01-01T00:00:00+00:00"
+        self.rows[slug] = {
+            "slug": slug,
+            "data": data,
+            "published": True,
+            "publishedAt": (existing or {}).get("publishedAt") or now,
+            "updatedAt": now,
+            "unpublishedAt": None,
+            "editKey": edit_key,
+        }
+        return {"slug": slug, "publishedAt": now, "updatedAt": now, "editKey": edit_key}
+
+    def get_portfolio(self, slug):
+        return self.rows.get(slug)
+
+    def set_published(self, slug, published, edit_key=""):
+        row = self.rows.get(slug)
+        if not row or row.get("editKey") != edit_key:
+            return False
+        row["published"] = published
+        return True
+
+    def published_portfolios(self):
+        return [{"slug": s, "data": r["data"]} for s, r in self.rows.items() if r["published"]]
+
+    def views_summary(self, slug):
+        return {"views": len(self.views.get(slug, [])), "daily": [], "sources": [], "recent": []}
+
+    def record_view(self, slug, source):
+        self.views.setdefault(slug, []).append(source)
+
+    def init(self):
+        return True
+
+    def prune_views(self):
+        return 0
+
+    def status(self):
+        return {"configured": True, "ready": True, "error": None}
+
+    # -- backups ----------------------------------------------------------
+    def save_backup(self, code, data):
+        self.backups = getattr(self, "backups", {})
+        self.backups[code] = data
+        return {"code": code, "createdAt": "now", "updatedAt": "now"}
+
+    def get_backup(self, code):
+        data = getattr(self, "backups", {}).get(code)
+        return None if data is None else {"code": code, "data": data, "createdAt": "now", "updatedAt": "now"}
+
+    def delete_backup(self, code):
+        return bool(getattr(self, "backups", {}).pop(code, None))
+
+
+@pytest.fixture()
+def client():
+    fake = FakeStore()
+    api.store = fake
+    return TestClient(api.app)
+
+
+PORTFOLIO = {"profile": {"name": "Aarav Mehta", "title": "Designer", "intro": "Hello"}, "design": {"accent": "#e9a93f"}}
+
+
+def publish(client, slug="aarav-mehta-ab12", data=None, key=""):
+    return client.post("/api/publish", json={"slug": slug, "data": data or PORTFOLIO, "editKey": key})
+
+
+def test_health(client):
+    body = client.get("/api/health").json()
+    assert body["ok"] is True
+    assert "ai" in body
+
+
+def test_publish_returns_key_and_public_page(client):
+    res = publish(client)
+    assert res.status_code == 200
+    key = res.json()["editKey"]
+    assert len(key) >= 20
+
+    page = client.get("/p/aarav-mehta-ab12")
+    assert page.status_code == 200
+    assert "Aarav Mehta" in page.text
+    assert "/api/og/aarav-mehta-ab12.png" in page.text
+    # the edit key must never leak into the public payload
+    assert key not in page.text
+
+
+def test_publish_escapes_markup(client):
+    payload = {"profile": {"name": "</script><img src=x onerror=alert(1)>", "title": "t"}}
+    assert publish(client, slug="xss-check-1", data=payload).status_code == 200
+    page = client.get("/p/xss-check-1")
+    assert "</script><img" not in page.text
+    assert "&lt;/script&gt;" in page.text
+
+
+def test_publish_rejects_bad_slug_and_size(client):
+    assert publish(client, slug="--bad--").status_code == 422
+    big = {"profile": {"name": "x" * 200}, "projects": [{"description": "y" * 1_600_000}]}
+    assert publish(client, slug="too-big-1", data=big).status_code == 413
+
+
+def test_hijack_is_blocked_but_owner_can_update(client):
+    key = publish(client).json()["editKey"]
+    assert publish(client, data={"profile": {"name": "Hacked"}}).status_code == 409
+    assert publish(client, data={"profile": {"name": "Aarav v2"}}, key=key).status_code == 200
+    assert client.get("/api/published/aarav-mehta-ab12").json()["data"]["profile"]["name"] == "Aarav v2"
+
+
+def test_unpublish_requires_key(client):
+    key = publish(client).json()["editKey"]
+    assert client.post("/api/unpublish", json={"slug": "aarav-mehta-ab12", "editKey": "wrong"}).status_code == 403
+    assert client.post("/api/unpublish", json={"slug": "aarav-mehta-ab12", "editKey": key}).status_code == 200
+    assert client.get("/p/aarav-mehta-ab12").status_code == 410
+    assert client.get("/api/published/aarav-mehta-ab12").status_code == 410
+
+
+def test_unpublished_and_unknown_pages(client):
+    assert client.get("/p/never-published-1").status_code == 404
+    assert client.get("/api/published/never-published-1").status_code == 404
+
+
+def test_ssrf_guard_blocks_private_targets(client):
+    for url in ("http://169.254.169.254/latest/meta-data/", "file:///etc/passwd", "http://127.0.0.1:3306/"):
+        res = client.post("/api/analyze/reference", json={"url": url})
+        assert res.status_code == 422, url
+
+
+def test_bot_views_are_not_counted(client):
+    publish(client)
+    fake = api.store
+    assert client.post("/api/view/aarav-mehta-ab12", headers={"User-Agent": "Twitterbot/1.0"}, json={}).json()["counted"] is False
+    assert client.post("/api/view/aarav-mehta-ab12", headers={"User-Agent": "Mozilla/5.0"}, json={}).json()["ok"] is True
+    assert len(fake.views["aarav-mehta-ab12"]) == 1
+
+
+def test_analytics_does_not_leak_names(client):
+    publish(client)
+    body = client.get("/api/analytics").json()
+    assert body["portfolios"] == []
+    assert "Aarav" not in json.dumps(body)
+
+
+def test_backup_roundtrip(client):
+    created = client.post("/api/backup", json={"data": {"portfolios": [{"id": "pf_1"}]}})
+    assert created.status_code == 200
+    code = created.json()["code"]
+    got = client.get(f"/api/backup/{code}")
+    assert got.status_code == 200 and got.json()["data"]["portfolios"][0]["id"] == "pf_1"
+    assert client.get("/api/backup/short").status_code == 422
+    assert client.delete(f"/api/backup/{code}").status_code == 200
+    assert client.get(f"/api/backup/{code}").status_code == 404
+
+
+def test_sitemap_lists_published_portfolios(client):
+    publish(client)
+    xml = client.get("/sitemap.xml").text
+    assert "/p/aarav-mehta-ab12" in xml
+    assert client.get("/robots.txt").text.startswith("User-agent: *")
+
+
+def test_security_headers(client):
+    publish(client)
+    headers = client.get("/p/aarav-mehta-ab12").headers
+    assert headers["x-content-type-options"] == "nosniff"
+    assert "content-security-policy" in headers
+    assert headers["x-frame-options"] == "SAMEORIGIN"

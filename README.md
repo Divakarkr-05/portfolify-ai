@@ -91,3 +91,28 @@ Private project — all rights reserved by the author.
 If a browser loses its key (cleared storage, new device), the app publishes to a fresh address instead of failing; the old page stays online until it is reclaimed with its original key.
 
 See [docs/QA-AUDIT.md](docs/QA-AUDIT.md) for the full quality audit and backlog.
+
+## Quality setup
+
+- `npm run lint` — ESLint (no errors allowed; warnings capped).
+- `npm test` — 13 API contract tests (publish ownership, XSS escaping, SSRF guard, size limits, bot filtering, backups, sitemap, headers) using an in-memory store, no database needed.
+- `npm run test:e2e` — Playwright smoke tests (landing, keyboard access to theme cards, dashboard hydration, settings, mobile overflow). Start the server first; set `PF_E2E_PUBLISH=1` to include the publish round-trip.
+- `.github/workflows/ci.yml` runs lint + build, API tests and browser tests on every push.
+
+## Storage and durability
+
+- Drafts live in **IndexedDB** (with a localStorage migration path and a localStorage fallback for restricted browsers). A failed write raises a visible banner with a one-click export instead of silently losing work.
+- Published pages live in MySQL. Each one is protected by an edit key that only the author's browser holds.
+- **Backup & sync** (Settings): an optional server-side copy under a private sync code — the account substitute, since there is no sign-up or email step.
+
+## Security
+
+- Ownership checks on publish/update/unpublish (409 / 403), rate limits on every write endpoint.
+- SSRF-guarded reference fetching (per-redirect checks, 8 s timeout, 1.5 MB cap, 4 redirects).
+- XSS-safe public pages (`</` escaped in the injected payload, escaped meta tags) plus a restrictive CSP, nosniff, frame and referrer policies.
+- Analytics stores only referrer host + timestamp (no IPs, no cookies), filters bots, prunes raw rows after 180 days, and never exposes other customers' names.
+
+## SEO and sharing
+
+- `/sitemap.xml` (landing + every published portfolio), `/robots.txt`.
+- Per-portfolio Open Graph/Twitter tags with a **generated 1200×630 social card** at `/api/og/{slug}.png` (theme accent, name, title).

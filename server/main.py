@@ -13,6 +13,7 @@ Credentials are read from the environment only and never sent to the browser.
 from __future__ import annotations
 
 import ipaddress
+import io
 import json
 import os
 import re
@@ -30,6 +31,7 @@ from bs4 import BeautifulSoup
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -68,7 +70,14 @@ app = FastAPI(title="Portfolify AI", version="1.0.0", docs_url="/api/docs", redo
 def prepare_database() -> None:
     import threading
 
-    threading.Thread(target=store.init, name="db-init", daemon=True).start()
+    def _prepare() -> None:
+        if store.init():
+            try:
+                store.prune_views()
+            except Exception:
+                pass
+
+    threading.Thread(target=_prepare, name="db-init", daemon=True).start()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -849,6 +858,14 @@ class ViewPayload(BaseModel):
     ref: str = ""
 
 
+BOT_UA = re.compile(
+    r"bot|crawl|spider|slurp|preview|facebookexternalhit|twitterbot|linkedinbot|discordbot|whatsapp|"
+    r"telegrambot|slack|embedly|pinterest|applebot|headless|lighthouse|pingdom|uptime|monitor|"
+    r"semrush|ahrefs|screaming|curl|wget|python-requests|go-http-client",
+    re.I,
+)
+
+
 @app.post("/api/view/{slug}")
 def record_view(slug: str, request: Request, payload: ViewPayload | None = None) -> dict:
     record = load_published(slug)
@@ -857,6 +874,10 @@ def record_view(slug: str, request: Request, payload: ViewPayload | None = None)
     ref = (payload.ref if payload else "") or ""
     if not ref and request:
         ref = request.headers.get("referer", "")
+    ua = request.headers.get("user-agent", "") if request else ""
+    if BOT_UA.search(ua or ""):
+        # Link-preview crawlers and monitors would otherwise inflate every count.
+        return {"ok": True, "counted": False}
     try:
         store.record_view(slug, source_for(ref))
     except Exception as exc:
@@ -913,7 +934,7 @@ def analytics_all(request: Request) -> dict:
 # Public portfolio page
 # ----------------------------------------------------------------------------
 @app.get("/p/{slug}", response_class=HTMLResponse)
-def public_page(slug: str) -> HTMLResponse:
+def public_page(request: Request, slug: str) -> HTMLResponse:
     try:
         record = load_published(slug)
     except HTTPException as exc:
@@ -940,13 +961,22 @@ def public_page(slug: str) -> HTMLResponse:
 <meta property="og:title" content="{escape(name)} — {escape(title)}">
 <meta property="og:description" content="{escape(about)}">
 <meta property="og:type" content="profile">
+<meta property="og:image" content="{public_base(request)}/api/og/{slug}.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{escape(name)} — {escape(title)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{public_base(request)}/api/og/{slug}.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0a0b'/%3E%3Cpath d='M11 23V9h6.5a5 5 0 0 1 0 10H11' stroke='%23e9a93f' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Space+Grotesk:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 <script>window.__PORTFOLIO__={safe};window.__PF_SLUG__={json.dumps(slug)};</script>
 </head><body><div id="root"></div><script src="/app.js"></script>
 <script>fetch('/api/view/{slug}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{ref:document.referrer||''}})}}).catch(function(){{}});</script>
+<footer style="position:fixed;right:14px;bottom:12px;z-index:5;font:11px/1.4 system-ui;color:#8f8b83">
+<a href="/" style="color:#e9a93f;text-decoration:none">Built with Portfolify AI</a>
+<span title="Anonymous page views: referrer host and time only. No cookies, no IP addresses stored.">· anonymous views</span>
+</footer>
 </body></html>"""
     return HTMLResponse(html)
 
@@ -986,6 +1016,191 @@ def inspiration(q: str = "", mode: str = "", limit: int = 60) -> dict:
         "total": len(items),
         "items": items[: max(1, min(limit, 120))],
     }
+
+
+# ----------------------------------------------------------------------------
+# Social card (Open Graph image), generated on demand and cached in memory
+# ----------------------------------------------------------------------------
+FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
+_og_cache: dict[str, tuple[float, bytes]] = {}
+
+
+def _font(name: str, size: int, weight: int = 500):
+    from PIL import ImageFont
+
+    try:
+        font = ImageFont.truetype(str(FONT_DIR / name), size)
+        if name.startswith("Manrope"):
+            try:
+                font.set_variation_by_axes([weight])
+            except Exception:
+                pass
+        return font
+    except Exception:
+        return ImageFont.load_default()
+
+
+def _wrap(draw, text: str, font, width: int, max_lines: int = 3) -> list[str]:
+    words, lines, line = text.split(), [], ""
+    for w in words:
+        probe = f"{line} {w}".strip()
+        if draw.textlength(probe, font=font) <= width:
+            line = probe
+        else:
+            if line:
+                lines.append(line)
+            line = w
+        if len(lines) == max_lines:
+            break
+    if line and len(lines) < max_lines:
+        lines.append(line)
+    return lines
+
+
+def og_image(name: str, title: str, about: str, accent: str) -> bytes:
+    from PIL import Image, ImageDraw
+
+    W, H = 1200, 630
+    img = Image.new("RGB", (W, H), (10, 10, 11))
+    d = ImageDraw.Draw(img)
+    # soft accent glow
+    glow = Image.new("RGB", (W, H), (10, 10, 11))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([W - 520, -260, W + 260, 520], fill=accent)
+    img = Image.blend(img, glow, 0.16)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([64, 64, W - 64, H - 64], radius=28, outline=(58, 56, 52), width=2)
+    d.rectangle([64, 64, 64 + 8, 64 + 132], fill=accent)
+    d.text((104, 92), "PORTFOLIFY AI", font=_font("Manrope.ttf", 20), fill=(233, 169, 63))
+    y = 168
+    for line in _wrap(d, name, _font("InstrumentSerif-Regular.ttf", 84), 900, 2):
+        d.text((104, y), line, font=_font("InstrumentSerif-Regular.ttf", 84), fill=(244, 240, 232))
+        y += 92
+    y += 10
+    for line in _wrap(d, title, _font("Manrope.ttf", 34), 940, 1):
+        d.text((104, y), line, font=_font("Manrope.ttf", 34), fill=(200, 195, 185))
+        y += 48
+    y += 8
+    for line in _wrap(d, about, _font("Manrope.ttf", 24), 940, 2):
+        d.text((104, y), line, font=_font("Manrope.ttf", 24), fill=(150, 146, 138))
+        y += 36
+    d.text((104, H - 132), "portfolify-ai.manus.space", font=_font("Manrope.ttf", 22), fill=(120, 116, 108))
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
+@app.get("/api/og/{slug}.png")
+def og_for(slug: str):
+    valid_slug(slug)
+    now = time.time()
+    cached = _og_cache.get(slug)
+    if cached and now - cached[0] < 3600:
+        return Response(cached[1], media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+    try:
+        record = load_published(slug)
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="Portfolio not found.")
+    if not record.get("published"):
+        raise HTTPException(status_code=410, detail="This portfolio is unpublished.")
+    data = record["data"] or {}
+    profile = data.get("profile", {}) or {}
+    accent = (data.get("design", {}) or {}).get("accent") or "#e9a93f"
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent or ""):
+        accent = "#e9a93f"
+    png = og_image(
+        profile.get("name") or "Portfolio",
+        profile.get("title") or "",
+        (profile.get("intro") or profile.get("about") or "A portfolio built with Portfolify AI.")[:140],
+        accent,
+    )
+    _og_cache[slug] = (now, png)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
+# ----------------------------------------------------------------------------
+# Workspace backups — a sync code instead of accounts (no email needed)
+# ----------------------------------------------------------------------------
+BACKUP_CODE_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+MAX_BACKUP_BYTES = 4_000_000
+
+
+class BackupPayload(BaseModel):
+    code: str | None = None
+    data: dict
+
+
+@app.post("/api/backup")
+def save_backup(request: Request, payload: BackupPayload) -> dict:
+    rate_limit(request, "backup", limit=12)
+    blob = json.dumps(payload.data)
+    if len(blob.encode("utf-8")) > MAX_BACKUP_BYTES:
+        raise HTTPException(status_code=413, detail="This workspace is too large to back up (over 4 MB).")
+    code = (payload.code or "").strip()
+    if not code:
+        code = secrets.token_urlsafe(9)
+    elif not BACKUP_CODE_RE.match(code):
+        raise HTTPException(status_code=422, detail="That sync code is not valid.")
+    try:
+        record = store.save_backup(code, payload.data)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Backup storage is unavailable right now.") from exc
+    return record
+
+
+@app.get("/api/backup/{code}")
+def get_backup(request: Request, code: str) -> dict:
+    rate_limit(request, "backup", limit=30)
+    if not BACKUP_CODE_RE.match(code):
+        raise HTTPException(status_code=422, detail="That sync code is not valid.")
+    try:
+        record = store.get_backup(code)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Backup storage is unavailable right now.") from exc
+    if not record:
+        raise HTTPException(status_code=404, detail="No backup matches that sync code.")
+    return record
+
+
+@app.delete("/api/backup/{code}")
+def delete_backup(request: Request, code: str) -> dict:
+    rate_limit(request, "backup", limit=10)
+    if not BACKUP_CODE_RE.match(code):
+        raise HTTPException(status_code=422, detail="That sync code is not valid.")
+    try:
+        store.delete_backup(code)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Backup storage is unavailable right now.") from exc
+    return {"ok": True}
+
+
+# ----------------------------------------------------------------------------
+# Crawler files
+# ----------------------------------------------------------------------------
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap(request: Request):
+    base = public_base(request).rstrip("/")
+    urls = [f"{base}/", f"{base}/#/app/overview"]
+    try:
+        rows = store.published_portfolios()
+    except Exception:
+        rows = []
+    for rec in rows:
+        urls.append(f"{base}/p/{rec['slug']}")
+    body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for u in urls:
+        body.append(f"<url><loc>{u.replace('&', '&amp;')}</loc></url>")
+    body.append("</urlset>")
+    return Response("\n".join(body), media_type="application/xml")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots(request: Request):
+    base = public_base(request).rstrip("/")
+    return Response(
+        f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n",
+        media_type="text/plain",
+    )
 
 
 # ----------------------------------------------------------------------------

@@ -192,3 +192,28 @@ axe: templates page                          → 0 violations (was 2 rule types,
 ```
 
 *Rows created during testing were removed from the `portfolios` and `portfolio_views` tables afterwards.*
+
+
+---
+
+## 7. Remediation log (developer pass)
+
+Everything below was implemented after the audit and verified locally (13 API tests, 6 browser smoke tests) and on the live deployment.
+
+| Finding | Fix shipped |
+|---|---|
+| H1 no accounts / lost drafts | IndexedDB persistence + **Backup & sync** with a private sync code (create, auto-backup, restore on another device, delete server copy) |
+| H2 silent quota failures | Async IDB writes with visible banner + one-click export; localStorage fallback; clearer photo limits |
+| H3 no tests/CI | `tests/test_api.py` (13), `tests/e2e/test_smoke.py` (7, 1 opt-in), ESLint config, GitHub Actions (lint+build, API, browser) |
+| M1 accessibility | Modal focus trap + focus restore, skip link, Reduce-motion toggle wired to the whole app, decorative hero `aria-hidden` removed, contrast raised |
+| M2 performance | Theme thumbnails render lazily (landing nodes 2,265 → 1,198), font weight subsets trimmed (7 families, fewer weights), WebP inspiration shots (2.57 MB → 1.36 MB) |
+| M3 SEO | Generated OG cards (`/api/og/{slug}.png`), twitter:image, sitemap, robots, favicons on public pages |
+| M4 analytics privacy | Bot/preview UA filter, aggregate-only endpoint, 180-day pruning, privacy note in the public footer |
+| M5 error handling | Shared publish flow (`lib/publishFlow.js`), global crash guard with reload, clearer 409 recovery toast |
+| M6 inspiration freshness | WebP + 1280 px cap, 12-per-page pagination, sync script emits WebP |
+| L1 dependencies | `certifi`, `pillow` pinned; Docker `HEALTHCHECK` |
+| L2 large components | Publish/unpublish logic extracted into one shared module |
+| L3/L4 | Favicon on public pages; toast when an unknown theme is swapped |
+| L6 docs | README covers storage, publishing model, tests and security |
+| H4 rate limits | Still in-process; documented as a P2 item (needs Redis/edge limits when traffic grows) |
+| Accounts (email magic link) | Not built — requires an email provider; the sync-code backup covers the cross-device need without it |

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { Icon } from "./Icons.jsx";
+import { getStorageError, subscribeStorage, exportWorkspace } from "../lib/store.js";
 
 /* ---------- scaled portfolio preview ---------- */
 export function Scaled({ designWidth = 1280, fill = false, children, className = "", style }) {
@@ -97,21 +98,78 @@ export function Toaster() {
   );
 }
 
-/* ---------- modal ---------- */
-export function Modal({ title, subtitle, children, onClose, footer, wide = false, icon }) {
+/* ---------- lazy mount (theme thumbnails are expensive to render) ---------- */
+export function LazyMount({ children, className = "", style, minHeight = 0 }) {
+  const ref = useRef(null);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose?.();
+    if (shown) return;
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setShown(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShown(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "320px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown]);
+  return (
+    <div ref={ref} className={className} style={{ minHeight: minHeight || undefined, ...style }}>
+      {shown ? children : null}
+    </div>
+  );
+}
+
+/* ---------- modal ---------- */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+export function Modal({ title, subtitle, children, onClose, footer, wide = false, icon }) {
+  const boxRef = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        onClose?.();
+        return;
+      }
+      if (e.key !== "Tab" || !boxRef.current) return;
+      const items = [...boxRef.current.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
+    const focusTimer = setTimeout(() => {
+      const items = boxRef.current ? [...boxRef.current.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null) : [];
+      (items[0] || boxRef.current)?.focus?.();
+    }, 30);
     return () => {
+      clearTimeout(focusTimer);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
+      if (previous && previous.focus) previous.focus();
     };
   }, [onClose]);
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} ref={boxRef} tabIndex={-1}>
         <div className="modal-head">
           <div style={{ display: "flex", gap: "12px", alignItems: "center", minWidth: 0 }}>
             {icon && (
@@ -251,5 +309,29 @@ export function ConfirmDialog({ title, body, confirmLabel = "Delete", danger = t
     >
       <p className="small" style={{ color: "var(--paper-2)", lineHeight: 1.65 }}>{body}</p>
     </Modal>
+  );
+}
+
+
+/* ---------- storage health banner ---------- */
+export function StorageBanner() {
+  const [message, setMessage] = useState(getStorageError());
+  useEffect(() => subscribeStorage(setMessage), []);
+  if (!message) return null;
+  function exportNow() {
+    const blob = new Blob([exportWorkspace()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "portfolify-workspace.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast("Workspace exported — keep this file safe", "ok");
+  }
+  return (
+    <div className="storage-banner" role="alert">
+      <span>{message}</span>
+      <button className="btn btn-light btn-xs" onClick={exportNow}>Export backup</button>
+    </div>
   );
 }

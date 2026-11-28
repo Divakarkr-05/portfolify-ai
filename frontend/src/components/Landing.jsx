@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Portfolio } from "./Portfolio.jsx";
 import { Icon, Wordmark } from "./Icons.jsx";
-import { Scaled, navigate, useReveal } from "./ui.jsx";
+import { LazyMount, Scaled, navigate, useReveal } from "./ui.jsx";
 import { THEMES, THEME_COUNT, themeById, ALL_THEMES } from "../lib/themes.js";
 import { ThemeCard } from "./ThemeGallery.jsx";
 import { demoPortfolio } from "../lib/profile.js";
@@ -399,9 +399,11 @@ export default function Landing() {
               >
                 {/* the miniature is decorative: inert keeps its links out of the tab order */}
                 <div className="tpl-thumb-art" inert>
-                  <Scaled designWidth={1280} fill>
-                    <Portfolio p={{ ...DEMO, theme: t.id }} />
-                  </Scaled>
+                  <LazyMount style={{ position: "absolute", inset: 0 }}>
+                    <Scaled designWidth={1280} fill>
+                      <Portfolio p={{ ...DEMO, theme: t.id }} />
+                    </Scaled>
+                  </LazyMount>
                 </div>
                 <span className="tpl-thumb-overlay">
                   <span className="btn btn-light btn-xs">Open preview <Icon name="arrowUpRight" size={12} /></span>

@@ -4,12 +4,16 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "start": "uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-3000}"
+    "start": "uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-3000}",
+    "lint": "eslint frontend/src --max-warnings 80",
+    "test": "python3 -m pytest tests/test_api.py -q",
+    "test:e2e": "python3 -m pytest tests/e2e -q"
   },
   "dependencies": {
     "preact": "^10.24.3"
   },
   "devDependencies": {
-    "esbuild": "^0.24.2"
+    "esbuild": "^0.24.2",
+    "eslint": "^8.57.1"
   }
 }

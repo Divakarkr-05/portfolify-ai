@@ -18,6 +18,7 @@ import { THEMES, ACCENTS, FONT_STACKS, themeById, THEME_COUNT, randomVariant } f
 import { ThemeBrowser, ThemeGalleryModal } from "./ThemeGallery.jsx";
 import { auditPortfolio, SECTION_DEFS } from "../lib/profile.js";
 import { api } from "../lib/api.js";
+import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
 import { exportPortfolioHtml } from "../lib/publish.js";
 import AIAssistant from "./AIAssistant.jsx";
 
@@ -143,24 +144,18 @@ export default function Editor({ id, onExit }) {
   async function doPublish() {
     setPub((x) => ({ ...x, status: "working", error: "" }));
     try {
-      const baseSlug = (p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34);
-      const fresh = () => `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
-      let slug = p.slug || fresh();
-      let res;
-      try {
-        res = await api.publish(slug, { ...p, slug, status: "published", publishedAt: Date.now(), publishedUrl: "" }, p.editKey);
-      } catch (err) {
-        // 409 = this address already belongs to another browser. Take a new one.
-        if (err.status !== 409) throw err;
-        slug = fresh();
-        res = await api.publish(slug, { ...p, slug, status: "published", publishedAt: Date.now(), publishedUrl: "" }, "");
-      }
+      const { res, slug, usedNewAddress } = await publishPortfolio(p, {
+        ...p,
+        status: "published",
+        publishedAt: Date.now(),
+        publishedUrl: "",
+      });
       const next = { ...p, slug, editKey: res.editKey || p.editKey, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() };
       setP(next);
       savePortfolio(next, { touch: false });
       setPub({ status: "published", url: res.url, error: "" });
       logActivity("publish", `Published “${next.name}” to ${res.url}`);
-      toast("Published — the link is live", "ok");
+      toast(usedNewAddress ? "That address was taken — published to a new link" : "Published — the link is live", usedNewAddress ? "info" : "ok");
     } catch (err) {
       setPub({ status: "error", url: "", error: err.message });
     }
@@ -169,7 +164,7 @@ export default function Editor({ id, onExit }) {
   async function doUnpublish() {
     setPub((x) => ({ ...x, status: "working" }));
     try {
-      await api.unpublish(p.slug, p.editKey);
+      await unpublishPortfolio(p);
       const next = { ...p, status: "draft", publishedUrl: "" };
       setP(next);
       savePortfolio(next, { touch: false });

@@ -73,6 +73,12 @@ SCHEMA = [
         source VARCHAR(255) NOT NULL DEFAULT 'Direct',
         INDEX idx_slug_time (slug, viewed_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS workspace_backups (
+        code VARCHAR(64) NOT NULL PRIMARY KEY,
+        data LONGTEXT NOT NULL,
+        created_at VARCHAR(40) NULL,
+        updated_at VARCHAR(40) NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 ]
 
 
@@ -209,6 +215,19 @@ def published_portfolios() -> list[dict]:
 # ---------------------------------------------------------------------------
 # views
 # ---------------------------------------------------------------------------
+def prune_views(days: int = 180) -> int:
+    """Raw view rows are personal-ish telemetry: keep them bounded."""
+    init()
+    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM portfolio_views WHERE viewed_at < %s", (cutoff,))
+            return cur.rowcount
+    finally:
+        conn.close()
+
+
 def record_view(slug: str, source: str) -> None:
     init()
     conn = connect()
@@ -257,3 +276,50 @@ def views_summary(slug: str, days: int = 14) -> dict:
         d = (today - timedelta(days=i)).isoformat()
         series.append({"date": d, "views": int(daily.get(d, 0))})
     return {"views": total, "daily": series, "sources": sources, "recent": recent}
+
+
+# ---------------------------------------------------------------------------
+# workspace backups ("sync code" — an account substitute without email)
+# ---------------------------------------------------------------------------
+def save_backup(code: str, data: dict) -> dict:
+    init()
+    now = _now()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO workspace_backups (code, data, created_at, updated_at)
+                   VALUES (%s, %s, %s, %s)
+                   ON DUPLICATE KEY UPDATE data=VALUES(data), updated_at=VALUES(updated_at)""",
+                (code, json.dumps(data, ensure_ascii=False), now, now),
+            )
+            cur.execute("SELECT created_at, updated_at FROM workspace_backups WHERE code=%s", (code,))
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    return {"code": code, "createdAt": row[0] if row else now, "updatedAt": row[1] if row else now}
+
+
+def get_backup(code: str) -> dict | None:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT code, data, created_at, updated_at FROM workspace_backups WHERE code=%s", (code,))
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    return {"code": row[0], "data": json.loads(row[1]), "createdAt": row[2], "updatedAt": row[3]}
+
+
+def delete_backup(code: str) -> bool:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM workspace_backups WHERE code=%s", (code,))
+            return cur.rowcount > 0
+    finally:
+        conn.close()

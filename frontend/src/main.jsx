@@ -1,4 +1,5 @@
 import { render } from "preact";
+import { useEffect } from "preact/hooks";
 import "./styles.css";
 import "./portfolio.css";
 import Landing from "./components/Landing.jsx";
@@ -6,18 +7,52 @@ import Dashboard from "./components/Dashboard.jsx";
 import Wizard from "./components/Wizard.jsx";
 import Editor from "./components/Editor.jsx";
 import { DemoPreview, PortfolioPreview, StandalonePortfolio } from "./components/Preview.jsx";
-import { Toaster, navigate, useRoute } from "./components/ui.jsx";
+import { Toaster, StorageBanner, navigate, useRoute } from "./components/ui.jsx";
+import { hydrate, useWorkspace } from "./lib/store.js";
 import { normalizePortfolio } from "./lib/profile.js";
 import { THEMES, themeById, THEME_COUNT } from "./lib/themes.js";
 
 const root = document.getElementById("root");
+
+/* A render crash should never leave a blank page: offer a way back. */
+let crashShown = false;
+function crashGuard(message) {
+  if (crashShown || !root) return;
+  crashShown = true;
+  const box = document.createElement("div");
+  box.className = "storage-banner";
+  box.setAttribute("role", "alert");
+  box.innerHTML = '<span>Something went wrong while drawing this page. Your drafts are still saved.</span>';
+  const btn = document.createElement("button");
+  btn.className = "btn btn-light btn-xs";
+  btn.textContent = "Reload";
+  btn.onclick = () => location.reload();
+  box.appendChild(btn);
+  document.body.appendChild(box);
+  console.error("Portfolify crash:", message);
+}
+window.addEventListener("error", (e) => e.message && crashGuard(e.message));
+window.addEventListener("unhandledrejection", (e) => crashGuard(e.reason?.message || "unhandled rejection"));
 
 /* Published page / exported file: the portfolio data is injected server-side */
 if (window.__PORTFOLIO__) {
   const data = normalizePortfolio(window.__PORTFOLIO__);
   render(<StandalonePortfolio p={data} />, root);
 } else {
-  render(<App />, root);
+  // Drafts live in IndexedDB, which is asynchronous: show a quiet boot screen
+  // for the few milliseconds it takes, then render the real app.
+  render(<Boot />, root);
+  hydrate()
+    .catch(() => {})
+    .then(() => render(<App />, root));
+}
+
+function Boot() {
+  return (
+    <div className="boot-screen" aria-busy="true" aria-label="Loading your workspace">
+      <div className="boot-mark">P</div>
+    </div>
+  );
 }
 
 function NotFound() {
@@ -37,6 +72,7 @@ function NotFound() {
 }
 
 function App() {
+  const ws = useWorkspace();
   const raw = useRoute();
   const [path, query] = raw.split("?");
   const params = new URLSearchParams(query || "");
@@ -55,9 +91,15 @@ function App() {
     else view = <NotFound />;
   } else view = <NotFound />;
 
+  useEffect(() => {
+    document.documentElement.dataset.reduceMotion = ws.settings.reducedMotion ? "true" : "false";
+  }, [ws.settings.reducedMotion]);
+
   return (
     <>
-      {view}
+      <a className="skip-link" href="#main">Skip to content</a>
+      <StorageBanner />
+      <main id="main">{view}</main>
       <Toaster />
     </>
   );

@@ -16,6 +16,7 @@ export default function Inspiration({ onUse }) {
   const [q, setQ] = useState("");
   const [mode, setMode] = useState("all");
   const [expanded, setExpanded] = useState(null);
+  const [shown, setShown] = useState(12);
 
   useEffect(() => {
     let alive = true;
@@ -35,6 +36,8 @@ export default function Inspiration({ onUse }) {
       return words.every((w) => hay.includes(w));
     });
   }, [feed, q, mode]);
+
+  useEffect(() => { setShown(12); }, [q, mode]);
 
   return (
     <>
@@ -81,7 +84,7 @@ export default function Inspiration({ onUse }) {
 
       {state === "ready" && (
         <div className="insp-grid">
-          {items.map((i) => (
+          {items.slice(0, shown).map((i) => (
             <article className="insp-card" key={i.id}>
               <button className="insp-shot" onClick={() => setExpanded(i)} aria-label={`Preview ${i.name}`}>
                 <img src={i.image} alt={`${i.name} portfolio screenshot`} loading="lazy" />
@@ -103,6 +106,11 @@ export default function Inspiration({ onUse }) {
               </div>
             </article>
           ))}
+        </div>
+      )}
+      {state === "ready" && items.length > shown && (
+        <div className="tg-more">
+          <button className="btn btn-ghost btn-sm" onClick={() => setShown((n) => n + 12)}>Show more · {items.length - shown} left</button>
         </div>
       )}
       {state === "ready" && !(feed.items || []).length && (

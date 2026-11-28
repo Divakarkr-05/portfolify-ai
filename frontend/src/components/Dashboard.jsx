@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon, Wordmark } from "./Icons.jsx";
 import { Portfolio } from "./Portfolio.jsx";
-import { Scaled, Modal, navigate, toast, ConfirmDialog, Toggle, copyText, InitialsAvatar } from "./ui.jsx";
+import { Scaled, LazyMount, Modal, navigate, toast, ConfirmDialog, Toggle, copyText, InitialsAvatar } from "./ui.jsx";
 import AIAssistant from "./AIAssistant.jsx";
-import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName } from "../lib/store.js";
+import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName, startBackup, pushBackup, restoreBackup, disconnectBackup } from "../lib/store.js";
 import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../lib/profile.js";
 import { api } from "../lib/api.js";
+import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
 import Inspiration from "./Inspiration.jsx";
 import { downloadText } from "../lib/publish.js";
 
@@ -350,9 +351,11 @@ function Templates({ portfolios, onUse }) {
           <article className={`tpl-card-lg ${theme === t.id ? "selected" : ""}`} key={t.id}>
             <div className="tpl-thumb" style={{ cursor: "pointer" }} onClick={() => setTheme(t.id)}>
               <div className="tpl-thumb-art" inert>
-                <Scaled designWidth={1280} fill>
-                  <Portfolio p={{ ...demo, theme: t.id }} />
-                </Scaled>
+                <LazyMount style={{ position: "absolute", inset: 0 }}>
+                  <Scaled designWidth={1280} fill>
+                    <Portfolio p={{ ...demo, theme: t.id }} />
+                  </Scaled>
+                </LazyMount>
               </div>
               <span className="tpl-badge chip">{t.mode === "dark" ? "Dark" : "Light"}</span>
             </div>
@@ -740,6 +743,7 @@ function Settings({ health, onReset }) {
   const s = ws.settings;
   const fileRef = useRef(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [restoreCode, setRestoreCode] = useState("");
 
   return (
     <>
@@ -752,7 +756,7 @@ function Settings({ health, onReset }) {
 
       <div className="settings-grid">
         <div className="settings-nav">
-          {["Workspace", "AI connection", "Data", "About"].map((x, i) => (
+          {["Workspace", "AI connection", "Data", "Backup & sync", "About"].map((x, i) => (
             <button key={x} className={i === 0 ? "active" : ""} onClick={() => document.getElementById(`set-${i}`)?.scrollTo?.({ top: 0 })}>{x}</button>
           ))}
         </div>
@@ -786,6 +790,13 @@ function Settings({ health, onReset }) {
                 <div className="s-desc">Show a notice when a portfolio contains labelled demonstration content.</div>
               </div>
               <Toggle on={s.showSampleBanner} onChange={(v) => updateSettings({ showSampleBanner: v })} label="Sample data banner" />
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="s-label">Reduce motion</div>
+                <div className="s-desc">Stops theme animations and transitions across the app and previews.</div>
+              </div>
+              <Toggle on={s.reducedMotion} onChange={(v) => updateSettings({ reducedMotion: v })} label="Reduce motion" />
             </div>
           </section>
 
@@ -856,6 +867,81 @@ function Settings({ health, onReset }) {
           </section>
 
           <section className="settings-panel" id="set-3">
+            <h3>Backup &amp; sync</h3>
+            <p>Optional. A sync code backs this workspace up to the server so you can restore it on another device — no email or password needed. Anyone with the code can read the backup, so treat it like a password.</p>
+            {s.syncCode ? (
+              <>
+                <div className="setting-row mt-16">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="s-label">Your sync code</div>
+                    <div className="mono" style={{ fontSize: 14, letterSpacing: "0.06em", marginTop: 6, wordBreak: "break-all" }}>{s.syncCode}</div>
+                    <div className="s-desc">Last backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleString() : "never"}</div>
+                  </div>
+                  <div className="row gap-8">
+                    <button className="btn btn-ghost btn-sm" onClick={() => { copyText(s.syncCode); toast("Sync code copied", "ok"); }}><Icon name="copy" size={13} />Copy</button>
+                    <button className="btn btn-primary btn-sm" onClick={async () => {
+                      const res = await pushBackup();
+                      toast(res ? "Workspace backed up" : "Backup failed — is the server reachable?", res ? "ok" : "err");
+                    }}>Back up now</button>
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div>
+                    <div className="s-label">Automatic backup</div>
+                    <div className="s-desc">Sends a copy a few seconds after every change.</div>
+                  </div>
+                  <Toggle on={s.autoBackup} onChange={(v) => updateSettings({ autoBackup: v })} label="Automatic backup" />
+                </div>
+                <div className="setting-row">
+                  <div>
+                    <div className="s-label">Stop using this code</div>
+                    <div className="s-desc">Disconnects this browser and deletes the server copy.</div>
+                  </div>
+                  <button className="btn btn-danger btn-sm" onClick={async () => {
+                    const code = disconnectBackup();
+                    if (code) { try { await api.deleteBackup(code); } catch { /* already gone */ } }
+                    toast("Backup disconnected and deleted", "info");
+                  }}>Disconnect</button>
+                </div>
+              </>
+            ) : (
+              <div className="setting-row mt-16">
+                <div>
+                  <div className="s-label">Create a sync code</div>
+                  <div className="s-desc">Stores this workspace on the server under a private code you can type on any device.</div>
+                </div>
+                <button className="btn btn-primary btn-sm" onClick={async () => {
+                  try {
+                    const code = await startBackup();
+                    toast(`Backup created · code ${code}`, "ok");
+                  } catch (err) {
+                    toast(err.message || "Could not create a backup", "err");
+                  }
+                }}>Create code</button>
+              </div>
+            )}
+            <div className="setting-row">
+              <div>
+                <div className="s-label">Restore from a sync code</div>
+                <div className="s-desc">Replaces this browser's workspace with the backed-up copy.</div>
+              </div>
+              <div className="row gap-8">
+                <input className="input" style={{ width: 200 }} placeholder="Paste sync code" value={restoreCode} onInput={(e) => setRestoreCode(e.target.value.trim())} />
+                <button className="btn btn-ghost btn-sm" disabled={restoreCode.length < 8} onClick={async () => {
+                  try {
+                    const n = await restoreBackup(restoreCode);
+                    setRestoreCode("");
+                    toast(`Restored ${n} portfolio${n === 1 ? "" : "s"}`, "ok");
+                  } catch (err) {
+                    toast(err.message || "That code didn't work", "err");
+                  }
+                }}>Restore</button>
+              </div>
+            </div>
+            <p className="field-hint mt-16">Backups contain drafts and the edit keys for published links. Deleting the backup does not affect published pages.</p>
+          </section>
+
+          <section className="settings-panel" id="set-4">
             <h3>About this build</h3>
             <p>Portfolify AI · MVP · {new Date().getFullYear()}</p>
             <div className="mt-16" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -863,7 +949,7 @@ function Settings({ health, onReset }) {
                 ["Frontend", "Preact + hand-written CSS, bundled with esbuild"],
                 ["Backend", "FastAPI · PyMuPDF · httpx + BeautifulSoup"],
                 ["AI", "OpenAI-compatible provider, server-side only"],
-                ["Storage", "Browser localStorage · server files for published pages"],
+                ["Storage", "IndexedDB drafts · MySQL for published pages"],
               ].map(([k, v]) => (
                 <div key={k} className="card card-pad" style={{ padding: 16 }}>
                   <div className="mono" style={{ fontSize: 9.5, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--mute)" }}>{k}</div>
@@ -985,20 +1071,10 @@ export default function Dashboard({ section }) {
 
   async function publish(p) {
     try {
-      const baseSlug = (p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34);
-      const fresh = () => `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
-      let slug = p.slug || fresh();
-      let res;
-      try {
-        res = await api.publish(slug, { ...p, slug, status: "published" }, p.editKey);
-      } catch (err) {
-        if (err.status !== 409) throw err;
-        slug = fresh();
-        res = await api.publish(slug, { ...p, slug, status: "published" }, "");
-      }
+      const { res, slug, usedNewAddress } = await publishPortfolio(p, { ...p, status: "published" });
       savePortfolio({ ...p, slug, editKey: res.editKey || p.editKey, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() }, { touch: false });
       logActivity("publish", `Published “${p.name}”`, p.id);
-      toast("Published — link copied to your clipboard");
+      toast(usedNewAddress ? "That address was taken — published to a new link" : "Published — link copied to your clipboard", usedNewAddress ? "info" : "ok");
       copyText(res.url);
     } catch (err) {
       toast(err.message || "Publishing needs the app server", "err");
@@ -1007,7 +1083,7 @@ export default function Dashboard({ section }) {
 
   async function unpublish(p) {
     try {
-      await api.unpublish(p.slug, p.editKey);
+      await unpublishPortfolio(p);
       savePortfolio({ ...p, status: "draft", publishedUrl: "" }, { touch: false });
       logActivity("unpublish", `Unpublished “${p.name}”`, p.id);
       toast("Portfolio unpublished", "info");

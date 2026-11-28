@@ -1,9 +1,15 @@
-/* Local workspace store — browser persistence, no accounts required. */
+/* Workspace store — IndexedDB-first, no accounts required.
+   localStorage is only a migration source and a tiny fallback for browsers
+   without IndexedDB (e.g. some file:// contexts). */
 import { useEffect, useState } from "preact/hooks";
 import { normalizePortfolio, slugify, uid, demoPortfolio } from "./profile.js";
+import { api } from "./api.js";
 
-const KEY = "portfolify.workspace.v1";
-const VERSION = 1;
+const KEY = "portfolify.workspace.v1"; // legacy localStorage key (migrated on first boot)
+const VERSION = 2;
+const IDB_NAME = "portfolify";
+const IDB_STORE = "workspace";
+const IDB_KEY = "state";
 
 const defaultSettings = () => ({
   workspaceName: "Personal workspace",
@@ -13,40 +19,220 @@ const defaultSettings = () => ({
   aiMode: "auto", // auto = use backend when online; demo = never call the model
   reducedMotion: false,
   showSampleBanner: true,
+  syncCode: "", // cloud backup code — an account substitute without email
+  autoBackup: false,
+  lastBackupAt: 0,
 });
 
-function read() {
+const emptyState = () => ({ portfolios: [], activity: [], settings: defaultSettings() });
+
+function normalizeWorkspace(raw) {
+  if (!raw) return null;
+  return {
+    portfolios: (raw.portfolios || []).map(normalizePortfolio),
+    activity: raw.activity || [],
+    settings: { ...defaultSettings(), ...(raw.settings || {}) },
+  };
+}
+
+/* ---------------- IndexedDB ---------------- */
+let dbPromise = null;
+
+function openDb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("IndexedDB unavailable"));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("IndexedDB could not be opened"));
+    req.onblocked = () => reject(new Error("IndexedDB is blocked by another tab"));
+  });
+  return dbPromise;
+}
+
+async function idbGet(key) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const req = tx.objectStore(IDB_STORE).get(key);
+    req.onsuccess = () => resolve(req.result ?? null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(value, key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Write aborted"));
+  });
+}
+
+async function idbDel(key) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function readLegacy() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== VERSION) return null;
-    return parsed;
+    if (!parsed) return null;
+    return parsed; // version 1 had no version field guarantee — accept anything shaped right
   } catch {
     return null;
   }
 }
 
-let state = (() => {
-  const stored = read();
-  if (stored) {
-    return {
-      portfolios: (stored.portfolios || []).map(normalizePortfolio),
-      activity: stored.activity || [],
-      settings: { ...defaultSettings(), ...(stored.settings || {}) },
-    };
-  }
-  return { portfolios: [], activity: [], settings: defaultSettings() };
-})();
+/* ---------------- state ---------------- */
+let state = emptyState();
+let hydrated = false;
+let storageError = "";
+let persistTimer = null;
+let backupTimer = null;
 
 const listeners = new Set();
+const storageListeners = new Set();
+const hydrationListeners = new Set();
+
+export function subscribeStorage(fn) {
+  storageListeners.add(fn);
+  return () => storageListeners.delete(fn);
+}
+
+export function getStorageError() {
+  return storageError;
+}
+
+function setStorageError(message) {
+  if (storageError === message) return;
+  storageError = message;
+  storageListeners.forEach((fn) => fn(storageError));
+}
+
+export async function hydrate() {
+  if (hydrated) return state;
+  let stored = null;
+  try {
+    stored = await idbGet(IDB_KEY);
+  } catch {
+    stored = null;
+  }
+  if (!stored) {
+    const legacy = readLegacy();
+    if (legacy) {
+      stored = legacy;
+      try {
+        await idbSet(IDB_KEY, legacy);
+      } catch {
+        /* keep going — the legacy copy is still readable */
+      }
+    }
+  }
+  const normalized = normalizeWorkspace(stored);
+  if (normalized) state = normalized;
+  hydrated = true;
+  hydrationListeners.forEach((fn) => fn(state));
+  emit();
+  return state;
+}
+
+export function isHydrated() {
+  return hydrated;
+}
+
+export function onHydrated(fn) {
+  if (hydrated) {
+    fn(state);
+    return () => {};
+  }
+  hydrationListeners.add(fn);
+  return () => hydrationListeners.delete(fn);
+}
+
+function persistNow() {
+  const snapshot = { version: VERSION, ...state };
+  idbSet(IDB_KEY, snapshot)
+    .then(() => setStorageError(""))
+    .catch((err) => {
+      // IndexedDB can still fail (quota, private mode, blocked). Try a small
+      // localStorage mirror so short workspaces survive, then tell the user.
+      try {
+        localStorage.setItem(KEY, JSON.stringify(snapshot));
+        setStorageError("");
+      } catch {
+        setStorageError(
+          `Your changes are not being saved — browser storage is full or blocked${err?.name === "QuotaExceededError" ? " (quota exceeded)" : ""}. Export a backup now.`
+        );
+      }
+    });
+}
 
 function persist() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(persistNow, 250);
+  if (state.settings.syncCode && state.settings.autoBackup) scheduleBackup();
+}
+
+/* cloud backup (sync code) — debounced, fire-and-forget */
+function scheduleBackup() {
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(pushBackup, 4000);
+}
+
+export async function pushBackup() {
+  const code = state.settings.syncCode;
+  if (!code) return null;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...state }));
-  } catch (e) {
-    console.warn("Workspace could not be saved (storage full or blocked).", e);
+    const res = await api.saveBackup(code, { version: VERSION, portfolios: state.portfolios, activity: state.activity, settings: { ...state.settings, syncCode: "" } });
+    updateSettings({ lastBackupAt: Date.now() });
+    return res;
+  } catch {
+    return null;
   }
+}
+
+export async function startBackup() {
+  const res = await api.saveBackup("", {
+    version: VERSION,
+    portfolios: state.portfolios,
+    activity: state.activity,
+    settings: { ...state.settings, syncCode: "" },
+  });
+  updateSettings({ syncCode: res.code, autoBackup: true, lastBackupAt: Date.now() });
+  return res.code;
+}
+
+export async function restoreBackup(code) {
+  const res = await api.getBackup(code);
+  const restored = normalizeWorkspace(res.data);
+  if (!restored) throw new Error("That backup is empty.");
+  state = {
+    portfolios: restored.portfolios,
+    activity: restored.activity,
+    settings: { ...restored.settings, syncCode: code, lastBackupAt: Date.parse(res.updatedAt) || Date.now() },
+  };
+  commit();
+  return restored.portfolios.length;
+}
+
+export function disconnectBackup() {
+  const code = state.settings.syncCode;
+  updateSettings({ syncCode: "", autoBackup: false, lastBackupAt: 0 });
+  return code;
 }
 
 function emit() {
@@ -150,7 +336,8 @@ export function updateSettings(patch) {
 }
 
 export function resetWorkspace() {
-  state = { portfolios: [], activity: [], settings: defaultSettings() };
+  state = emptyState();
+  idbDel(IDB_KEY).catch(() => {});
   commit();
 }
 
@@ -181,6 +368,8 @@ export function importWorkspace(json) {
   return portfolios.length;
 }
 
+/* The export includes edit keys: it is the only way to keep control of
+   published links after clearing browser storage. */
 export function exportWorkspace() {
   return JSON.stringify({ version: VERSION, exportedAt: new Date().toISOString(), ...state }, null, 2);
 }

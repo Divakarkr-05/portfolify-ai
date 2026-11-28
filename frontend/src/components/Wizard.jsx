@@ -231,7 +231,10 @@ export default function Wizard({ initialTheme }) {
       if (method === "manual" && !draft.profile.name.trim()) setReviewTab("profile");
     }
     if (stepId === "reference" && ref.status !== "done") return setError("Analyse a reference URL first, or skip to the next step.");
-    if (stepId === "theme" && !themeById(draft.theme)) patch({ theme: "minimal-dark" });
+    if (stepId === "theme" && !themeById(draft.theme)) {
+      patch({ theme: "minimal-dark" });
+      toast("That theme is no longer available — switched to Minimal Dark", "info");
+    }
     if (stepId === "review") {
       if (!draft.profile.name.trim()) {
         setReviewTab("profile");

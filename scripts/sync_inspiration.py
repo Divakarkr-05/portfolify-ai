@@ -118,7 +118,7 @@ def main():
         browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
         for i, (name, url) in enumerate(links):
             sid = f"ins-{len(entries) + 1:02d}"
-            path = os.path.join(OUT_IMG, f"{sid}.jpg")
+            path = os.path.join(OUT_IMG, f"{sid}.jpg")  # intermediate JPEG
             ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1,
                                       user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36")
             page = ctx.new_page()
@@ -126,13 +126,20 @@ def main():
                 page.goto(url, wait_until="domcontentloaded", timeout=25000)
                 page.wait_for_timeout(3500)
                 page.screenshot(path=path, type="jpeg", quality=72)
+                try:  # store a lighter WebP copy and drop the JPEG
+                    from PIL import Image as _Img
+                    _im = _Img.open(path).convert("RGB")
+                    _im.save(path[:-4] + ".webp", "WEBP", quality=78, method=6)
+                    os.remove(path)
+                except Exception:
+                    pass
                 if ImageStat.Stat(Image.open(path).convert("L")).stddev[0] < 6:
                     raise RuntimeError("blank screenshot")
                 dark, bg, accent, ink, top = palette_of(path)
                 theme, pal = nearest_theme(dark, bg, accent, i)
                 entries.append({
                     "id": sid, "name": name, "url": url,
-                    "image": f"/inspiration/{sid}.jpg",
+                    "image": f"/inspiration/{sid}.webp",
                     "mode": "dark" if dark else "light",
                     "accent": "#%02x%02x%02x" % accent,
                     "swatches": ["#%02x%02x%02x" % c for c in top],

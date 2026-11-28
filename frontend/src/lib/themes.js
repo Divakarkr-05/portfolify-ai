@@ -1,5 +1,5 @@
 /* Theme registry — five signature themes plus the generated theme engine */
-import { VARIANT_THEMES, variantById, paletteTokens, THEME_COUNT, ENGINES } from "./themeEngine.js";
+import { VARIANT_THEMES, variantById, paletteTokens } from "./themeEngine.js";
 
 export { VARIANT_THEMES, THEME_COUNT, FEATURED_VARIANTS, randomVariant, FACETS, PALETTES, ENGINES, VARIANT_FONTS, VARIANT_RADII } from "./themeEngine.js";
 
