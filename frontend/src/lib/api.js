@@ -79,6 +79,19 @@ export const api = {
     return request("/api/analyze/reference", { method: "POST", body: JSON.stringify({ url }) });
   },
 
+  async score(data) {
+    return request("/api/score", { method: "POST", body: JSON.stringify({ data }) });
+  },
+  async matchJob(description, data) {
+    return request("/api/match", { method: "POST", body: JSON.stringify({ description, data }) });
+  },
+  badgeUrl(slug) {
+    // Absolute on purpose: the README snippet must work outside this origin.
+    return new URL(`${base()}/api/badge/${encodeURIComponent(slug)}.svg`, window.location.href).href;
+  },
+  qrUrl(slug) {
+    return new URL(`${base()}/api/qr/${encodeURIComponent(slug)}.png`, window.location.href).href;
+  },
   async publish(slug, data, editKey) {
     return request("/api/publish", { method: "POST", body: JSON.stringify({ slug, data, editKey: editKey || "" }) });
   },

@@ -8,3 +8,4 @@ openai==1.59.6
 PyMySQL==1.1.1
 certifi==2024.8.30
 pillow==11.0.0
+segno==1.6.1

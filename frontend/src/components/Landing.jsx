@@ -345,6 +345,32 @@ export default function Landing() {
             <h3>Yours to take</h3>
             <p>Work is stored in your browser until you publish. Export a standalone HTML file, or the whole workspace as JSON.</p>
           </div>
+          <div className="bento-cell b-h">
+            <div className="bento-split">
+              <div>
+                <div className="f-icon"><Icon name="star" /></div>
+                <h3>A score you can act on</h3>
+                <p>
+                  Every portfolio is graded out of 100 across story, proof, credentials, contact and structure — with the exact fixes
+                  that recover the most points. Paste a job posting to see which requirements you already cover, which you do not,
+                  and the words to add only where they are true.
+                </p>
+              </div>
+              <div className="landing-score-demo" aria-hidden="true">
+                <div className="score-ring good" style={{ width: 118, height: 118 }}>
+                  <svg width="118" height="118" viewBox="0 0 118 118">
+                    <circle cx="59" cy="59" r="50" className="score-track" strokeWidth="9" fill="none" />
+                    <circle cx="59" cy="59" r="50" className="score-arc" strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray="308 314" transform="rotate(-90 59 59)" />
+                  </svg>
+                  <div className="score-center"><strong>98</strong><span>grade A+</span></div>
+                </div>
+                <div className="landing-badge">
+                  <span className="lb-label">portfolio score</span><span className="lb-value">98/100</span>
+                </div>
+                <div className="landing-qr">QR</div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="theme-explorer reveal" id="theme-search">

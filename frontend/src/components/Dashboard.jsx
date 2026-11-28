@@ -10,6 +10,7 @@ import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../li
 import { api } from "../lib/api.js";
 import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
 import Inspiration from "./Inspiration.jsx";
+import Quality from "./Quality.jsx";
 import { downloadText } from "../lib/publish.js";
 
 const NAV = [
@@ -22,6 +23,7 @@ const NAV = [
     { id: "inspiration", label: "Inspiration", icon: "layers" },
   ] },
   { group: "Workspace", items: [
+    { id: "quality", label: "Portfolio score", icon: "shield" },
     { id: "assistant", label: "AI assistant", icon: "wand" },
     { id: "analytics", label: "Analytics", icon: "chart" },
     { id: "settings", label: "Settings", icon: "settings" },
@@ -34,6 +36,7 @@ const PAGE_META = {
   templates: ["Templates", "Five real layouts. Preview with your own content."],
   references: ["Reference designs", "Analyse a portfolio you admire, then build an original direction."],
   inspiration: ["Inspiration", "The latest real portfolios, matched to a theme you can build with."],
+  quality: ["Portfolio score", "Grade your page, match it to a job posting, and share a live badge."],
   assistant: ["AI assistant", "Writing help grounded in your own facts."],
   analytics: ["Analytics", "Real view data for published portfolios."],
   settings: ["Settings", "Workspace, AI connection and data."],
@@ -1125,7 +1128,8 @@ export default function Dashboard({ section }) {
             {section === "analytics" && <Analytics portfolios={ws.portfolios} />}
             {section === "settings" && <Settings health={health} />}
             {section === "assistant" && <AssistantPage portfolios={ws.portfolios} />}
-            {!["overview", "portfolios", "templates", "references", "analytics", "settings", "assistant"].includes(section) && (
+            {section === "quality" && <Quality />}
+            {!["overview", "portfolios", "templates", "references", "analytics", "settings", "assistant", "quality"].includes(section) && (
               <div className="card"><div className="empty-state"><h3>{meta[0]}</h3><p>{meta[1]}</p><button className="btn btn-primary btn-sm" onClick={() => navigate("/app/overview")}>Back to overview</button></div></div>
             )}
           </div>

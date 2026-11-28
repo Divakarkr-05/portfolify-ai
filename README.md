@@ -14,6 +14,9 @@ Live: https://portfolify-ytqmy3en.manus.space
 - **Live inspiration feed** — real portfolios sampled from the public [developer-portfolios](https://github.com/emmabostian/developer-portfolios) directory, screenshotted, palette-matched to a theme, searchable, and one click from "use this look".
 - **Review-first editing** — every extracted field is editable, addable and removable; the extraction prompt forbids inventing employers, dates, metrics or awards.
 - **Publishing** — real shareable URLs with update and unpublish, plus a standalone single-file HTML export that works offline (and falls back to the hosted API for server features).
+- **Portfolio score** — every portfolio is graded out of 100 across story, proof, credentials, contact and structure, with the fixes that recover the most points. Deterministic: it reads only what you wrote, and runs the same way on the server for the public badge.
+- **Job-posting match** — paste a real posting and see which named requirements you already cover, which you do not, and the words worth adding where they are true. Missing skills can be added to the portfolio in one click.
+- **Share kit** — a live score badge that re-scores itself (`/api/badge/<slug>.svg`), a README embed snippet, and a print-ready QR code (`/api/qr/<slug>.png`) for résumés and slides.
 - **No accounts** — drafts live in browser storage.
 
 ## Stack
@@ -91,6 +94,22 @@ Private project — all rights reserved by the author.
 If a browser loses its key (cleared storage, new device), the app publishes to a fresh address instead of failing; the old page stays online until it is reclaimed with its original key.
 
 See [docs/QA-AUDIT.md](docs/QA-AUDIT.md) for the full quality audit and backlog.
+
+## Portfolio score and job match
+
+`server/scoring.py` holds both features. Scoring is rule-based, not model-generated, so the same portfolio always gets the same number and a public badge never needs to leak content:
+
+| Category | Points | What it checks |
+| --- | --- | --- |
+| Story & clarity | 25 | headline length, one-line intro, About depth |
+| Proof of work | 30 | project count, detailed descriptions, stack/link, one real role |
+| Credentials | 15 | skills, certifications, achievements |
+| Contact & identity | 15 | valid email, photo, location plus a link |
+| Structure | 15 | visible sections, contact section, education |
+
+Job matching extracts named technologies and capitalised terms from the posting, weights them by how often they appear, and compares that against the portfolio text. A missing term caps the score at 99 so a full match is never claimed falsely.
+
+Endpoints: `POST /api/score`, `POST /api/match`, `GET /api/badge/{slug}.svg`, `GET /api/qr/{slug}.png` (rate-limited, published-slug only for the last two).
 
 ## Quality setup
 

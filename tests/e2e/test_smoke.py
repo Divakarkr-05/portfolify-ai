@@ -151,3 +151,29 @@ def test_publish_roundtrip(page):
     assert slug
     page.goto(f"{BASE}/p/{slug}", wait_until="networkidle")
     assert "Smoke Tester" in page.content()
+
+
+def test_portfolio_score_page_grades_the_workspace(page):
+    seed(page)
+    page.goto(BASE + "/#/app/quality", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    assert page.locator(".score-ring").count() >= 1
+    score = int(page.locator(".score-center strong").first.inner_text())
+    assert 0 <= score <= 100
+    assert page.locator(".fix-list li").count() >= 1
+    # share kit is locked until the page is published
+    assert page.locator("text=Open editor to publish").count() == 1
+
+
+def test_job_match_explains_the_gap(page):
+    seed(page)
+    page.goto(BASE + "/#/app/quality", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    page.locator("textarea").first.fill(
+        "Frontend engineer required. React, TypeScript and Figma. GraphQL and Kubernetes a plus."
+    )
+    page.locator("button:has-text('Analyse posting')").click()
+    page.wait_for_selector(".match-result", timeout=8000)
+    assert page.locator(".match-result .score-ring").count() == 1
+    assert page.locator(".suggestion-list li").count() >= 1
+    assert page.locator(".chip-action").count() >= 1

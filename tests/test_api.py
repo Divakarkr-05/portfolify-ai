@@ -202,3 +202,73 @@ def test_spa_deep_links_serve_the_app(client):
 def test_unknown_assets_and_api_paths_stay_404(client):
     assert client.get("/nope.js").status_code == 404
     assert client.get("/api/nope").status_code == 404
+
+
+RICH = {
+    "profile": {
+        "name": "Aarav Mehta", "title": "Frontend engineer · React & design systems",
+        "intro": "I build fast, accessible web products for student communities and small teams.",
+        "about": "x" * 320, "email": "aarav@example.com", "location": "Bengaluru",
+        "avatar": "data:image/png;base64,AA", "links": [{"label": "GitHub", "url": "https://github.com/a"}],
+    },
+    "skills": [{"name": n} for n in ["React", "TypeScript", "Next.js", "Node.js", "PostgreSQL", "Docker", "AWS", "Figma"]],
+    "projects": [
+        {"name": "A", "description": "y" * 120, "tech": ["React"], "link": "https://a.dev"},
+        {"name": "B", "description": "z" * 120, "tech": ["FastAPI"]},
+    ],
+    "experience": [{"role": "Intern", "company": "Z", "description": "w" * 90}],
+    "education": [{"school": "NIT"}],
+    "certifications": [{"name": "AWS Certified Developer", "issuer": "AWS", "year": "2026"}],
+    "achievements": [{"title": "Hackathon finalist"}],
+    "sections": [{"type": t, "visible": True} for t in ["about", "skills", "projects", "experience", "education", "contact"]],
+}
+
+
+def test_score_rewards_a_complete_portfolio(client):
+    res = client.post("/api/score", json={"data": RICH})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] >= 90 and body["grade"] in {"A", "A+"}
+    assert len(body["categories"]) == 5
+    assert body["fixes"] == []
+
+
+def test_score_explains_what_is_missing(client):
+    body = client.post("/api/score", json={"data": {"profile": {"name": "Nobody"}}}).json()
+    assert body["total"] < 40
+    assert body["fixes"] and body["fixes"][0]["points"] >= body["fixes"][-1]["points"]
+    assert all(f["text"] for f in body["fixes"])
+
+
+def test_score_rejects_a_missing_payload(client):
+    assert client.post("/api/score", json={}).status_code == 422
+
+
+def test_job_match_finds_covered_and_missing_terms(client):
+    jd = "Frontend engineer. React, TypeScript and Figma required. GraphQL and Kubernetes a plus."
+    body = client.post("/api/match", json={"description": jd, "data": RICH}).json()
+    assert 0 < body["score"] < 100
+    matched = {m["term"] for m in body["matched"]}
+    missing = {m["term"] for m in body["missing"]}
+    assert {"react", "typescript"} <= matched
+    assert {"graphql", "kubernetes"} <= missing
+    assert body["suggestions"]
+
+
+def test_job_match_rejects_a_too_short_posting(client):
+    assert client.post("/api/match", json={"description": "hi", "data": RICH}).status_code == 422
+
+
+def test_badge_and_qr_for_a_published_portfolio(client):
+    publish(client, data=RICH)
+    badge = client.get("/api/badge/aarav-mehta-ab12.svg")
+    assert badge.status_code == 200
+    assert badge.headers["content-type"].startswith("image/svg+xml")
+    assert "/100" in badge.text
+    qr = client.get("/api/qr/aarav-mehta-ab12.png")
+    assert qr.status_code == 200
+    assert qr.content.startswith(b"\x89PNG")
+
+
+def test_badge_is_404_when_not_published(client):
+    assert client.get("/api/badge/nope-1234.svg").status_code == 404

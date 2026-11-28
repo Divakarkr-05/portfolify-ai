@@ -38,8 +38,10 @@ from pydantic import BaseModel, Field
 
 try:
     from . import db as store
+    from . import scoring
 except ImportError:  # pragma: no cover - direct script execution
     import db as store  # type: ignore
+    import scoring  # type: ignore
 
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/svg+xml", ".svg")
@@ -1205,6 +1207,62 @@ def robots(request: Request):
         f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n",
         media_type="text/plain",
     )
+
+
+# ----------------------------------------------------------------------------
+# Portfolio score, job matching, badge and QR share kit
+# ----------------------------------------------------------------------------
+@app.post("/api/score")
+def portfolio_score(request: Request, payload: dict) -> dict:
+    """Deterministic quality score for the portfolio currently open in the studio."""
+    rate_limit(request, "score", limit=60)
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=422, detail="Send the portfolio data as {data: {...}}.")
+    return scoring.score_portfolio(data)
+
+
+@app.post("/api/match")
+def job_match(request: Request, payload: dict) -> dict:
+    """Compare a pasted job posting against the portfolio and explain the gap."""
+    rate_limit(request, "match", limit=30)
+    description = payload.get("description") if isinstance(payload, dict) else None
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(description, str) or len(description.strip()) < 20:
+        raise HTTPException(status_code=422, detail="Paste at least a couple of lines from the job posting.")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=422, detail="Send the portfolio data as {data: {...}}.")
+    return scoring.match_job(description, data)
+
+
+@app.get("/api/badge/{slug}.svg", include_in_schema=False)
+def score_badge(slug: str):
+    """Live, embeddable score badge for a published portfolio."""
+    record = load_published(slug)
+    if not record.get("published"):
+        raise HTTPException(status_code=404, detail="This portfolio has not been published.")
+    result = scoring.score_portfolio(record.get("data") or {})
+    return Response(
+        scoring.badge_svg(result["total"]),
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.get("/api/qr/{slug}.png", include_in_schema=False)
+def share_qr(slug: str, request: Request):
+    """QR code for the live link, so the portfolio can leave the browser."""
+    record = load_published(slug)
+    if not record.get("published"):
+        raise HTTPException(status_code=404, detail="This portfolio has not been published.")
+    try:
+        import segno
+    except ImportError as exc:  # pragma: no cover
+        raise HTTPException(status_code=503, detail="QR generation is unavailable on this server.") from exc
+    url = f"{public_base(request).rstrip('/')}/p/{slug}"
+    buf = io.BytesIO()
+    segno.make(url, error="m").save(buf, kind="png", scale=8, border=2, dark="#12121a", light="#ffffff")
+    return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 
 
 # ----------------------------------------------------------------------------
