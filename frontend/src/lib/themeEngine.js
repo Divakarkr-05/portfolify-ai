@@ -53,6 +53,12 @@ export const PALETTES = [
   { id: "charcoal", name: "Charcoal", mode: "dark", bg: "#0d0d0e", ink: "#eaeaea", accent: "#ffb238", strong: "#17171a", tags: ["Neutral", "Warm"] },
   { id: "rose-noir", name: "Rose Noir", mode: "dark", bg: "#140b10", ink: "#fbe9f0", accent: "#ff7aa8", strong: "#1f1119", tags: ["Pink", "Bold"] },
   { id: "arctic", name: "Arctic", mode: "dark", bg: "#0a1116", ink: "#e6f2f8", accent: "#6fd3f0", strong: "#101b22", tags: ["Cool", "Tech"] },
+  { id: "voltage", name: "Voltage", mode: "dark", bg: "#0c0c0f", ink: "#eef0ff", accent: "#d7ff3a", strong: "#16161c", tags: ["Lime", "Electric"] },
+  { id: "espresso", name: "Espresso", mode: "dark", bg: "#120d0a", ink: "#f1e4d6", accent: "#c47f4d", strong: "#1d1611", tags: ["Brown", "Warm"] },
+  { id: "ultraviolet", name: "Ultraviolet", mode: "dark", bg: "#0a0714", ink: "#ece7ff", accent: "#b48cff", strong: "#140f22", tags: ["Purple", "Bold"] },
+  { id: "jade", name: "Jade", mode: "dark", bg: "#07110d", ink: "#e3f5ec", accent: "#2fd39b", strong: "#0d1a15", tags: ["Green", "Calm"] },
+  { id: "sunset-noir", name: "Sunset Noir", mode: "dark", bg: "#14090c", ink: "#fde9e2", accent: "#ff8a5c", strong: "#210f12", tags: ["Orange", "Bold"] },
+  { id: "steel", name: "Steel", mode: "dark", bg: "#0e1114", ink: "#e7edf2", accent: "#9fb4c7", strong: "#181d22", tags: ["Neutral", "Cool"] },
   // light
   { id: "paper", name: "Paper", mode: "light", bg: "#faf7f0", ink: "#23221f", accent: "#b4552d", strong: "#2b2620", tags: ["Warm", "Editorial"] },
   { id: "snow", name: "Snow", mode: "light", bg: "#ffffff", ink: "#1a1a1c", accent: "#2563eb", strong: "#14203a", tags: ["Neutral", "Clean"] },
@@ -70,6 +76,12 @@ export const PALETTES = [
   { id: "peach", name: "Peach", mode: "light", bg: "#fef6f0", ink: "#33241c", accent: "#e26a3c", strong: "#3a281e", tags: ["Warm", "Soft"] },
   { id: "ice", name: "Ice", mode: "light", bg: "#f3f7fb", ink: "#172335", accent: "#3d7ecf", strong: "#16283f", tags: ["Cool", "Clean"] },
   { id: "sand", name: "Sand", mode: "light", bg: "#f8f4e9", ink: "#2a2519", accent: "#b08948", strong: "#322b1c", tags: ["Warm", "Earthy"] },
+  { id: "sage-blush", name: "Sage Blush", mode: "light", bg: "#f7f3f1", ink: "#2b2321", accent: "#b9726a", strong: "#332927", tags: ["Rose", "Soft"] },
+  { id: "cobalt", name: "Cobalt", mode: "light", bg: "#f2f5fb", ink: "#141d33", accent: "#2a4fd8", strong: "#152043", tags: ["Blue", "Bold"] },
+  { id: "wheat", name: "Wheat", mode: "light", bg: "#fbf7ef", ink: "#2e271b", accent: "#c9922f", strong: "#352c1d", tags: ["Gold", "Warm"] },
+  { id: "seafoam", name: "Seafoam", mode: "light", bg: "#f1f8f6", ink: "#16302b", accent: "#1f9c86", strong: "#173630", tags: ["Teal", "Fresh"] },
+  { id: "orchid", name: "Orchid", mode: "light", bg: "#fbf4fb", ink: "#2e1d31", accent: "#9b3fa8", strong: "#372139", tags: ["Purple", "Bold"] },
+  { id: "clay", name: "Clay", mode: "light", bg: "#f7f1ed", ink: "#2c2320", accent: "#a8563c", strong: "#352823", tags: ["Terracotta", "Warm"] },
 ];
 
 /* ---------- layout engines ---------- */
@@ -132,36 +144,64 @@ export function paletteTokens(pal) {
 }
 
 /* ---------- catalog ---------- */
+function makeVariant(engineId, engine, pal, font, rad, prefix) {
+  return {
+    id: `${prefix}-${engine.key}-${pal.id}-${font.id}-${rad.id}`,
+    name: `${pal.name} ${font.short}` + (rad.id === "soft" ? "" : ` ${rad.label}`),
+    tagline: `${engine.tagline} · ${rad.label.toLowerCase()} corners`,
+    description: `${engine.name} structure in the ${pal.name.toLowerCase()} palette, set in ${font.label} with ${rad.label.toLowerCase()} corners.`,
+    best: engine.best,
+    mode: pal.mode,
+    tags: [pal.mode === "dark" ? "Dark" : "Light", engine.name, pal.name, font.mood, rad.label, ...(prefix === "u" ? ["Custom"] : [])],
+    swatches: [pal.bg, pal.accent, pal.ink, mix(pal.bg, pal.ink, 0.18)],
+    headingFont: font.label,
+    accent: pal.accent,
+    layout: engineId,
+    palette: pal,
+    font,
+    radius: rad,
+    signature: false,
+    custom: prefix === "u",
+  };
+}
+
 const VARIANTS = [];
 const INDEX = new Map();
 for (const [engineId, engine] of Object.entries(ENGINES)) {
   for (const pal of PALETTES.filter((p) => p.mode === engine.mode)) {
     for (const font of VARIANT_FONTS) {
       for (const rad of VARIANT_RADII) {
-        const id = `v-${engine.key}-${pal.id}-${font.id}-${rad.id}`;
-        const t = {
-          id,
-          name: `${pal.name} ${font.short}` + (rad.id === "soft" ? "" : ` ${rad.label}`),
-          tagline: `${engine.tagline} · ${rad.label.toLowerCase()} corners`,
-          description: `${engine.name} structure in the ${pal.name.toLowerCase()} palette, set in ${font.label} with ${rad.label.toLowerCase()} corners.`,
-          best: engine.best,
-          mode: pal.mode,
-          tags: [pal.mode === "dark" ? "Dark" : "Light", engine.name, pal.name, font.mood, rad.label],
-          swatches: [pal.bg, pal.accent, pal.ink, mix(pal.bg, pal.ink, 0.18)],
-          headingFont: font.label,
-          accent: pal.accent,
-          layout: engineId,
-          palette: pal,
-          font,
-          radius: rad,
-          signature: false,
-        };
+        const t = makeVariant(engineId, engine, pal, font, rad, "v");
         VARIANTS.push(t);
-        INDEX.set(id, t);
+        INDEX.set(t.id, t);
       }
     }
   }
 }
+
+/* User palettes (created in the gallery or captured from a portfolio design)
+   are turned into rooms on the fly and registered so themeById can resolve them. */
+export function buildPaletteVariants(pal) {
+  const out = [];
+  for (const [engineId, engine] of Object.entries(ENGINES)) {
+    if (engine.mode !== pal.mode) continue;
+    for (const font of VARIANT_FONTS) {
+      for (const rad of VARIANT_RADII) {
+        const t = makeVariant(engineId, engine, pal, font, rad, "u");
+        out.push(t);
+        INDEX.set(t.id, t);
+      }
+    }
+  }
+  return out;
+}
+
+export const ROOMS_PER_PALETTE = Object.fromEntries(
+  ["dark", "light"].map((m) => [
+    m,
+    Object.values(ENGINES).filter((e) => e.mode === m).length * VARIANT_FONTS.length * VARIANT_RADII.length,
+  ])
+);
 
 export const VARIANT_THEMES = VARIANTS;
 export const THEME_COUNT = VARIANTS.length;

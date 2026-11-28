@@ -206,3 +206,62 @@ def test_job_match_explains_the_gap(page):
     assert page.locator(".match-result .score-ring").count() == 1
     assert page.locator(".suggestion-list li").count() >= 1
     assert page.locator(".chip-action").count() >= 1
+PALETTE_KEY = "portfolify.palettes.v1"
+def _custom_palettes(page):
+    raw = page.evaluate(f"localStorage.getItem('{PALETTE_KEY}')")
+    return json.loads(raw) if raw else []
+def test_palette_studio_creates_custom_rooms(page):
+    page.goto(BASE + "/#/app/templates", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    before = page.locator(".tg-count span").first.inner_text()
+    page.locator(".tg-studio-btn").first.click()
+    page.wait_for_timeout(500)
+    assert page.locator(".ps-preview").count() == 1
+    page.locator(".ps-form input.input").first.fill("Smoke Copper")
+    hexes = page.locator(".ps-hex")
+    hexes.nth(0).fill("#0e1013")
+    hexes.nth(1).fill("#f4efe6")
+    hexes.nth(2).fill("#c98342")
+    page.wait_for_timeout(300)
+    page.get_by_role("button", name="Add palette").click()
+    page.wait_for_timeout(600)
+    stored = _custom_palettes(page)
+    assert stored and stored[0]["name"] == "Smoke Copper", stored
+    assert stored[0]["bg"] == "#0e1013" and stored[0]["accent"] == "#c98342"
+    page.get_by_role("button", name="Done").first.click()
+    page.wait_for_timeout(700)
+    chip = page.locator(".tg-chip", has_text="My palettes").inner_text()
+    assert "96" in chip, chip
+    after = page.locator(".tg-count span").first.inner_text()
+    assert after != before, f"room count did not grow: {before} -> {after}"
+    page.locator(".tg-chip", has_text="My palettes").click()
+    page.wait_for_timeout(700)
+    assert page.locator(".tg-badge-custom").count() > 0, "custom rooms are not badged"
+    page.locator(".tg-chip", has_text="My palettes").click()
+def test_style_capture_from_image_updates_gallery(page):
+    page.goto(BASE + "/#/app/templates", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    page.locator(".tg-browser input[type=file]").first.set_input_files(
+        os.path.join(os.path.dirname(__file__), "assets", "style-sample.png")
+    )
+    page.wait_for_timeout(1200)
+    stored = _custom_palettes(page)
+    assert stored, "image palette was not stored"
+    pal = stored[0]
+    assert pal["source"] == "Image upload", pal
+    assert pal["bg"] == "#121a26", pal
+    assert pal["accent"] == "#ff5c35", pal
+    assert "My palettes" in page.locator(".tg-chip", has_text="My palettes").inner_text()
+def test_inspiration_captures_palette(page):
+    page.goto(BASE + "/#/app/inspiration", wait_until="networkidle")
+    page.wait_for_timeout(2200)
+    button = page.locator(".insp-actions button", has_text="Save palette").first
+    assert button.count() == 1, "inspiration cards need a save-palette action"
+    name = page.locator(".insp-name").first.inner_text()
+    button.click()
+    page.wait_for_timeout(1200)
+    stored = _custom_palettes(page)
+    assert stored, "inspiration palette was not stored"
+    assert stored[0]["name"] == f"{name} palette", stored[0]
+    assert stored[0]["source"] == "Inspiration"
+    assert stored[0]["bg"].startswith("#") and len(stored[0]["bg"]) == 7

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Icon } from "./Icons.jsx";
-import { navigate } from "./ui.jsx";
+import { navigate, toast } from "./ui.jsx";
 import { themeById } from "../lib/themes.js";
+import { addPalette, paletteFromSwatches } from "../lib/customPalettes.js";
+import { extractPaletteFromUrl } from "../lib/imagePalette.js";
 
 const fmtDate = (iso) => {
   if (!iso) return "—";
@@ -17,6 +19,30 @@ export default function Inspiration({ onUse }) {
   const [mode, setMode] = useState("all");
   const [expanded, setExpanded] = useState(null);
   const [shown, setShown] = useState(12);
+
+  /* Take the colours of an imported portfolio design into the theme gallery. */
+  async function capturePalette(i) {
+    /* Read the real screenshot first — its colours are what the design uses.
+       The feed's swatch list is only a fallback when the image cannot be read. */
+    let found = null;
+    try {
+      found = await extractPaletteFromUrl(i.image);
+    } catch {
+      found = null;
+    }
+    if (!found) {
+      found = paletteFromSwatches({
+        name: `${i.name} palette`,
+        mode: i.mode,
+        swatches: i.swatches || [],
+        accent: i.accent,
+        source: "Inspiration",
+      });
+    }
+    const res = addPalette({ ...found, name: `${i.name} palette`, source: "Inspiration" });
+    if (res.duplicate) toast(`“${res.palette.name}” is already in your gallery`, "info");
+    else toast(`Style captured from ${i.name} — ${res.rooms} new rooms in the gallery`, "ok");
+  }
 
   useEffect(() => {
     let alive = true;
@@ -101,6 +127,7 @@ export default function Inspiration({ onUse }) {
                 </div>
                 <div className="insp-actions">
                   <button className="btn btn-primary btn-xs" onClick={() => onUse(i.theme)}>Use this look <Icon name="arrowRight" size={12} /></button>
+                  <button className="btn btn-ghost btn-xs" onClick={() => capturePalette(i)} aria-label={`Save ${i.name} palette to the theme gallery`}><Icon name="palette" size={12} />Save palette</button>
                   <a className="btn btn-ghost btn-xs" href={i.url} target="_blank" rel="noreferrer noopener">Open site <Icon name="arrowUpRight" size={12} /></a>
                 </div>
               </div>
@@ -137,6 +164,7 @@ export default function Inspiration({ onUse }) {
               </div>
               <div className="row gap-8">
                 <a className="btn btn-ghost btn-sm" href={expanded.url} target="_blank" rel="noreferrer noopener">Visit site <Icon name="arrowUpRight" size={13} /></a>
+                <button className="btn btn-ghost btn-sm" onClick={() => capturePalette(expanded)}><Icon name="palette" size={13} />Save palette</button>
                 <button className="btn btn-primary btn-sm" onClick={() => onUse(expanded.theme)}>Build with {(themeById(expanded.theme) || {}).name || expanded.theme}</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => setExpanded(null)}><Icon name="x" size={14} /></button>
               </div>

@@ -20,6 +20,8 @@ import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { api, extractPdfTextLocal } from "../lib/api.js";
 import { parseResumeText } from "../lib/localAI.js";
 import { createPortfolio } from "../lib/store.js";
+import { addPalette, paletteFromSwatches, useRoomTotal } from "../lib/customPalettes.js";
+import StyleCapture from "./StyleCapture.jsx";
 
 const METHODS = [
   { id: "upload", icon: "file", title: "Upload a resume", desc: "A PDF resume is read and mapped into structured fields you can review.", foot: "PDF · up to 8 MB" },
@@ -209,17 +211,35 @@ export default function Wizard({ initialTheme }) {
     }
   }
 
+  const roomTotal = useRoomTotal(THEMES.length + THEME_COUNT);
+
+  /* Every analysed reference site also drops its palette into the gallery, so
+     new portfolio designs keep the library growing. */
   function applyDirection() {
     const a = ref.result?.analysis;
     if (!a) return;
+    let host = "";
+    try { host = new URL(ref.url.startsWith("http") ? ref.url : `https://${ref.url}`).hostname.replace(/^www\./, ""); } catch { host = ""; }
     const fontMap = { serif: "serif", mono: "mono", sans: "sans", display: "display" };
     patch({
       theme: a.theme_suggestion || draft.theme,
       design: { ...draft.design, accent: a.accent || "", headingFont: fontMap[a.heading_font] || "default", radius: a.radius === "soft" ? "soft" : a.radius === "sharp" ? "sharp" : "default" },
       source: "reference",
-      sourceNote: `Inspired by ${new URL(ref.url.startsWith("http") ? ref.url : `https://${ref.url}`).hostname}`,
+      sourceNote: host ? `Inspired by ${host}` : "Inspired by your reference",
     });
-    toast("Design direction applied — preview it in the next step", "ok");
+    let captured = "";
+    try {
+      const found = paletteFromSwatches({
+        name: `${host || "Reference"} palette`,
+        mode: a.mode || themeById(a.theme_suggestion || draft.theme)?.mode || "dark",
+        swatches: a.palette || [],
+        accent: a.accent,
+        source: "Reference site",
+      });
+      const res = addPalette(found);
+      if (!res.duplicate) captured = ` — its palette joined the gallery with ${res.rooms} rooms`;
+    } catch { /* capture is best-effort */ }
+    toast(`Design direction applied${captured}`, "ok");
   }
 
   /* ---------- navigation ---------- */
@@ -511,6 +531,9 @@ export default function Wizard({ initialTheme }) {
                       <button className="btn btn-primary btn-block mt-16" onClick={applyDirection}>
                         <Icon name="palette" size={14} />Apply this direction
                       </button>
+                      <div className="mt-8">
+                        <StyleCapture block compact label="Or import a screenshot — its colours join the gallery" />
+                      </div>
                       {draft.source === "reference" && <p className="field-hint mt-8" style={{ color: "var(--sage)" }}>Direction applied to your draft.</p>}
                     </>
                   ) : (
@@ -639,17 +662,18 @@ export default function Wizard({ initialTheme }) {
               <div className="wizard-title">
                 <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Theme</span>
                 <h1>Choose a <em>room.</em></h1>
-                <p>{(THEMES.length + THEME_COUNT).toLocaleString()} rooms — five hand-built layout engines recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Search, filter, pick any one.</p>
+                <p>{roomTotal.toLocaleString()} rooms — five hand-built layout engines recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Search, filter, pick any one.</p>
               </div>
 
               <div className="card card-pad" id="theme-library" style={{ marginBottom: 24 }}>
                 <div className="theme-library-head">
                   <div>
-                    <div className="panel-title">Browse all {(THEMES.length + THEME_COUNT).toLocaleString()} rooms</div>
+                    <div className="panel-title">Browse all {roomTotal.toLocaleString()} rooms</div>
                     <p className="field-hint">Search by palette, typography, corners or layout. Every card is a real, selectable room — {THEME_COUNT.toLocaleString()} generated rooms plus the five signature originals.</p>
                   </div>
                   <div className="row gap-8" style={{ alignItems: "center" }}>
-                    <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} rooms</span>
+                    <span className="count">{roomTotal.toLocaleString()} rooms</span>
+                    <StyleCapture compact label="Import a style image" />
                     <button className="btn btn-ghost btn-sm" onClick={surprise}>
                       <Icon name="spark" size={13} />Surprise me
                     </button>

@@ -3,6 +3,7 @@ import { Portfolio } from "./Portfolio.jsx";
 import { Icon, Wordmark } from "./Icons.jsx";
 import { LazyMount, Scaled, navigate, useReveal } from "./ui.jsx";
 import { THEMES, THEME_COUNT, themeById, ALL_THEMES, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
+import { useRoomTotal } from "../lib/customPalettes.js";
 import { ThemeCard } from "./ThemeGallery.jsx";
 import { demoPortfolio } from "../lib/profile.js";
 
@@ -111,6 +112,7 @@ export default function Landing() {
   const [stuck, setStuck] = useState(false);
   const [tab, setTab] = useState(THEMES[0].id);
   const [q, setQ] = useState("");
+  const roomTotal = useRoomTotal(THEMES.length + THEME_COUNT);
   const results = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return ALL_THEMES.slice(0, 12);
@@ -386,10 +388,10 @@ export default function Landing() {
             <input
               value={q}
               onInput={(e) => setQ(e.target.value)}
-              placeholder={`Search ${(THEMES.length + THEME_COUNT).toLocaleString()} themes — try "ember serif", "glass", "mono sharp"`}
+              placeholder={`Search ${roomTotal.toLocaleString()} themes — try "ember serif", "glass", "mono sharp"`}
               aria-label="Search themes"
             />
-            {q ? <button className="tg-clear" onClick={() => setQ("")} aria-label="Clear search">×</button> : <span className="hint">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>}
+            {q ? <button className="tg-clear" onClick={() => setQ("")} aria-label="Clear search">×</button> : <span className="hint">{roomTotal.toLocaleString()} themes</span>}
           </div>
           <div className="theme-results">
             {results.map((t) => (
@@ -412,7 +414,7 @@ export default function Landing() {
             <span className="eyebrow">Templates</span>
             <h2>Choose the room<br />that sounds like <em>you.</em></h2>
           </div>
-          <p>Every card below is rendered from the same demonstration profile, live. Behind them: <strong>{(THEMES.length + THEME_COUNT).toLocaleString()} themes</strong> — each layout recomposed with {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Hover to look closer; open to walk through it.</p>
+          <p>Every card below is rendered from the same demonstration profile, live. Behind them: <strong>{roomTotal.toLocaleString()} themes</strong> — each layout recomposed with {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Hover to look closer; open to walk through it.</p>
         </div>
         <div className="tpl-grid reveal">
           {THEMES.map((t, i) => (

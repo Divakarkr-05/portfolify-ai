@@ -4,6 +4,9 @@ import { Portfolio } from "./Portfolio.jsx";
 import { LazyMount, Modal, Scaled } from "./ui.jsx";
 import { Icon } from "./Icons.jsx";
 import { demoPortfolio } from "../lib/profile.js";
+import { useCustomPalettes, useRoomTotal } from "../lib/customPalettes.js";
+import PaletteStudio from "./PaletteStudio.jsx";
+import StyleCapture from "./StyleCapture.jsx";
 
 const PAGE = 24;
 
@@ -30,7 +33,9 @@ export function ThemeCard({ t, active, onSelect, onPreview, sample, size = "md" 
             <Portfolio p={preview} />
           </Scaled>
         </LazyMount>
-        <span className="tg-badge">{t.signature ? "Signature" : t.palette?.name || "Theme"}</span>
+        <span className={`tg-badge ${t.custom ? "tg-badge-custom" : ""}`}>
+          {t.custom ? `Custom · ${t.palette?.name || "Yours"}` : t.signature ? "Signature" : t.palette?.name || "Theme"}
+        </span>
         {onPreview && (
           <button className="tg-eye" onClick={(e) => { e.stopPropagation(); onPreview(t.id); }} aria-label={`Preview ${t.name}`}>
             <Icon name="eye" size={13} />
@@ -59,10 +64,17 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
   const [font, setFont] = useState("all");
   const [radius, setRadius] = useState("all");
   const [shown, setShown] = useState(PAGE);
+  const [mine, setMine] = useState(false);
+  const [studio, setStudio] = useState(false);
+  const { variants: customVariants, palettes: customPalettes } = useCustomPalettes();
 
-  const pool = useMemo(() => (showSignature ? [...THEMES, ...VARIANT_THEMES] : VARIANT_THEMES), [showSignature]);
+  const pool = useMemo(
+    () => (showSignature ? [...customVariants, ...THEMES, ...VARIANT_THEMES] : [...customVariants, ...VARIANT_THEMES]),
+    [showSignature, customVariants]
+  );
   const results = useMemo(() => {
     const list = pool.filter((t) =>
+      (!mine || t.custom) &&
       (mode === "all" || t.mode === mode) &&
       (engine === "all" || (t.layout || t.id) === engine) &&
       (font === "all" || t.font?.id === font) &&
@@ -70,9 +82,9 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
       matches(t, q)
     );
     return list;
-  }, [pool, q, mode, engine, font, radius]);
+  }, [pool, q, mode, engine, font, radius, mine]);
 
-  useEffect(() => { setShown(PAGE); }, [q, mode, engine, font, radius]);
+  useEffect(() => { setShown(PAGE); }, [q, mode, engine, font, radius, mine]);
 
   const visible = limit ? results.slice(0, limit) : results.slice(0, shown);
   const active = value;
@@ -101,10 +113,18 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
             <option value="all">Any corners</option>
             {FACETS.radii.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
+          <button className={`tg-chip ${mine ? "on" : ""}`} onClick={() => setMine((v) => !v)} aria-pressed={mine}>
+            My palettes · {customVariants.length}
+          </button>
+          <button className="btn btn-ghost btn-xs tg-studio-btn" onClick={() => setStudio(true)}>
+            <Icon name="palette" size={12} />New palette
+          </button>
+          <StyleCapture compact label="From an image" />
         </div>
       </div>
       <div className="tg-count">
         <span>{results.length.toLocaleString()} theme{results.length === 1 ? "" : "s"}</span>
+        {customPalettes.length > 0 && <span className="tg-current">{customPalettes.length} custom palette{customPalettes.length === 1 ? "" : "s"} · {customVariants.length.toLocaleString()} rooms</span>}
         {value && <span className="tg-current">Current · {themeById(value).name}</span>}
       </div>
       {visible.length === 0 ? (
@@ -124,16 +144,18 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
           <button className="btn btn-ghost btn-sm" onClick={() => setShown((n) => n + PAGE * 2)}>Show more · {results.length - shown} left</button>
         </div>
       )}
+      {studio && <PaletteStudio onClose={() => setStudio(false)} onSaved={() => setMine(true)} />}
     </div>
   );
 }
 
 export function ThemeGalleryModal({ value, onChange, onClose }) {
   const [preview, setPreview] = useState(null);
+  const roomTotal = useRoomTotal(THEMES.length + THEME_COUNT);
   const demo = useMemo(() => demoPortfolio(value || THEMES[0].id), [value]);
   const t = preview ? themeById(preview) : null;
   return (
-    <Modal title="Theme library" subtitle={`${(THEMES.length + THEME_COUNT).toLocaleString()} themes · palette × typography × corners × layout`} wide onClose={onClose}
+    <Modal title="Theme library" subtitle={`${roomTotal.toLocaleString()} themes · palette × typography × corners × layout`} wide onClose={onClose}
       footer={<button className="btn btn-ghost btn-sm" onClick={onClose}>Done</button>}>
       <ThemeBrowser value={value} onChange={(id) => { onChange(id); }} onPreview={(id) => setPreview(id)} />
       {preview && (

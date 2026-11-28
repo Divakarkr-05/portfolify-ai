@@ -9,7 +9,8 @@ Live: https://portfolify-ytqmy3en.manus.space
 ## Highlights
 
 - **Four ways in** — upload a resume PDF (AI extraction), type it manually, analyse a public portfolio URL, or combine a reference URL with a resume upload (design from the site, content from the PDF).
-- **2,949 rooms** — five hand-built layout engines recomposed across 36 palettes, eight type systems and four corner styles, with search, filters, "show more" and "surprise me" in the wizard, editor and dashboard.
+- **3,909 rooms** — five hand-built layout engines recomposed across 48 palettes, eight type systems and four corner styles, with search, filters, "show more" and "surprise me" in the wizard, editor and dashboard.
+- **Your own palettes** — build one in the palette studio (three colour pickers plus a live preview) or capture it straight from a design: an inspiration card, an analysed reference site, or any screenshot you upload. Each palette adds 96 dark or 64 light rooms to the live gallery, badged "Custom" and filterable with "My palettes".
 - **Profile photo** — upload a portrait at step 1 or in review; it is cropped square, downscaled and rendered beside the headline in the themes that use a portrait.
 - **Live inspiration feed** — real portfolios sampled from the public [developer-portfolios](https://github.com/emmabostian/developer-portfolios) directory, screenshotted, palette-matched to a theme, searchable, and one click from "use this look".
 - **Review-first editing** — every extracted field is editable, addable and removable; the extraction prompt forbids inventing employers, dates, metrics or awards.
@@ -37,7 +38,9 @@ frontend/
   src/main.jsx            routes: landing, dashboard, wizard, editor, previews
   src/components/         Landing, Dashboard, Wizard, Editor, Portfolio layouts,
                           ThemeGallery, Inspiration, Editors, Icons
-  src/lib/themeEngine.js  palettes, fonts, radii, engines → 1,116 variants
+  src/lib/themeEngine.js  palettes, fonts, radii, engines → 3,904 generated rooms
+  src/lib/customPalettes.js  user palettes, persisted locally, expanded into rooms on the fly
+  src/lib/imagePalette.js    colour-cube extraction from uploaded screenshots
   src/lib/themes.js       5 signature themes + resolveDesign/themeById
   src/portfolio.css       layout CSS driven by palette variables
   src/styles.css          app design system

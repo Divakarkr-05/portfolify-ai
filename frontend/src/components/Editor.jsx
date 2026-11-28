@@ -16,6 +16,8 @@ import {
 import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
 import { THEMES, ACCENTS, FONT_STACKS, themeById, THEME_COUNT, randomVariant } from "../lib/themes.js";
 import { ThemeBrowser, ThemeGalleryModal } from "./ThemeGallery.jsx";
+import StyleCapture from "./StyleCapture.jsx";
+import { useRoomTotal } from "../lib/customPalettes.js";
 import { auditPortfolio, SECTION_DEFS } from "../lib/profile.js";
 import { api } from "../lib/api.js";
 import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
@@ -60,6 +62,7 @@ export default function Editor({ id, onExit }) {
   useWorkspace();
   const existing = getPortfolio(id);
   const [p, setP] = useState(existing);
+  const roomTotal = useRoomTotal(THEMES.length + THEME_COUNT);
   const [tab, setTab] = useState("content");
   const [open, setOpen] = useState({ profile: true, projects: false });
   const [device, setDevice] = useState("desktop");
@@ -298,11 +301,12 @@ export default function Editor({ id, onExit }) {
                 <div className="design-row">
                   <div className="theme-library-head" style={{ marginBottom: 10 }}>
                     <label style={{ margin: 0 }}>Theme</label>
-                    <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
+                    <span className="count">{roomTotal.toLocaleString()} themes</span>
                   </div>
                   <div className="row gap-8" style={{ marginBottom: 12, flexWrap: "wrap" }}>
                     <button className="btn btn-ghost btn-sm" onClick={() => setGallery(true)}><Icon name="grid" size={13} />Browse library</button>
                     <button className="btn btn-ghost btn-sm" onClick={() => update({ theme: randomVariant(p.theme).id })}><Icon name="sparkle" size={13} />Surprise me</button>
+                    <StyleCapture compact label="Capture style from image" />
                     <span className="field-hint" style={{ marginLeft: "auto", alignSelf: "center" }}>{themeById(p.theme).name}</span>
                   </div>
                   <ThemeBrowser value={p.theme} onChange={(id) => update({ theme: id })} onPreview={(id) => update({ theme: id })} limit={8} showSignature compact sample={p} />
