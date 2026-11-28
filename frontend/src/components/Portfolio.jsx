@@ -105,6 +105,7 @@ function MinimalDark({ p }) {
             <span className="pd-hero-sep">/</span>
             <span>{pr.title || "Professional"}</span>
           </div>
+          {pr.avatar && <div className="pd-avatar"><img src={pr.avatar} alt="" /></div>}
           <h1 className="pd-name">
             <span>{first}</span>
             {last && <span className="pd-name-last">{last}</span>}
@@ -287,6 +288,7 @@ function MinimalLight({ p }) {
       <main className="pl-main">
         <section id="top" className="pl-hero">
           <p className="pl-kicker">{pr.location || "Available worldwide"} · {pr.title || "Professional"}</p>
+          {pr.avatar && <div className="pl-avatar"><img src={pr.avatar} alt="" /></div>}
           <h1 className="pl-name">
             {first} {last && <em>{last}</em>}
           </h1>
@@ -470,6 +472,7 @@ function CreativeDev({ p }) {
         <section id="top" className="pc-hero">
           <div className="pc-hero-copy">
             <p className="pc-kicker"><span className="pc-pill">● {pr.location || "Remote"}</span>{pr.title || "Creative developer"}</p>
+            {pr.avatar && <div className="pc-avatar"><img src={pr.avatar} alt="" /></div>}
             <h1 className="pc-name">
               <span>{first}</span>
               {last && <span className="pc-name-outline">{last}</span>}
@@ -644,8 +647,11 @@ function Corporate({ p }) {
       <header className="pco-header">
         <div className="pco-header-inner">
           <div className="pco-id">
-            <h1>{displayName(p)}</h1>
-            <p className="pco-title">{pr.title || "Professional"}</p>
+            {pr.avatar && <div className="pco-avatar"><img src={pr.avatar} alt="" /></div>}
+            <div>
+              <h1>{displayName(p)}</h1>
+              <p className="pco-title">{pr.title || "Professional"}</p>
+            </div>
           </div>
           <ul className="pco-contact">
             {pr.email && <li><Icon name="mail" size={13} />{pr.email}</li>}

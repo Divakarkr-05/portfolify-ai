@@ -5,7 +5,7 @@ import { Modal, Scaled } from "./ui.jsx";
 import { Icon } from "./Icons.jsx";
 import { demoPortfolio } from "../lib/profile.js";
 
-const PAGE = 24;
+const PAGE = 48;
 
 /* Lightweight swatch card: palette, type and geometry at a glance */
 export function ThemeCard({ t, active, onSelect, onPreview, size = "md" }) {

@@ -1180,3 +1180,46 @@ body:has(.wizard-foot) .toast-wrap { bottom: 96px; }
 .rb-drop .rb-hint { margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute-2); }
 .rb-drop .rb-replace { margin-left: auto; color: var(--amber); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .rb-drop .spinner { width: 14px; height: 14px; }
+
+/* ---------- profile photo field ---------- */
+.profile-top { display: flex; gap: 20px; align-items: flex-start; }
+.photo-field { width: 116px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.pf-drop { position: relative; width: 116px; height: 116px; border-radius: 14px; border: 1px dashed var(--line-2); background: rgba(0,0,0,.25); display: grid; place-items: center; cursor: pointer; overflow: hidden; transition: border-color .2s; }
+.pf-drop:hover { border-color: var(--amber-line); }
+.pf-drop.has { border-style: solid; border-color: var(--line-2); }
+.pf-drop img { width: 100%; height: 100%; object-fit: cover; }
+.pf-initials { font-size: 26px; font-weight: 600; color: var(--mute); letter-spacing: .02em; }
+.pf-cam { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--amber); color: var(--on-amber); display: grid; place-items: center; }
+.pf-copy { display: flex; flex-direction: column; gap: 4px; }
+.pf-copy strong { font-size: 12.5px; color: var(--paper); }
+.pf-copy .field-hint { line-height: 1.4; }
+.pf-copy .btn { align-self: flex-start; margin-top: 2px; }
+
+/* ---------- portraits inside themes ---------- */
+.pd-hero-row, .pl-hero-row, .pc-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 28px; }
+.pd-avatar, .pl-avatar, .pc-avatar { flex: none; overflow: hidden; }
+.pd-avatar img, .pl-avatar img, .pc-avatar img, .pco-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pd-avatar { width: 128px; height: 128px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); }
+.pl-avatar { width: 132px; height: 132px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
+.pc-avatar { width: 148px; height: 148px; border-radius: 18px; border: 2px solid #f2f04e; transform: rotate(2deg); }
+.pco-avatar { width: 64px; height: 64px; border-radius: 8px; overflow: hidden; flex: none; }
+.pf-corp .pco-id { display: flex; align-items: center; gap: 14px; }
+@media (max-width: 720px) {
+  .profile-top { flex-direction: column; }
+  .pd-avatar, .pl-avatar { width: 96px; height: 96px; }
+  .pc-avatar { width: 110px; height: 110px; }
+}
+
+/* portraits sit beside the headline without squeezing it */
+.pd-hero, .pl-hero, .pc-hero-copy { position: relative; }
+.pd-hero { padding-right: 180px; }
+.pd-avatar { position: absolute; top: 0; right: 0; }
+.pl-hero { padding-right: 250px; }
+.pl-avatar { position: absolute; top: 0; right: 0; width: 120px; height: 120px; }
+.pc-hero-copy { padding-right: 190px; }
+.pc-avatar { position: absolute; top: 64px; right: 10px; }
+.pf-corp .pco-id > div:last-child { min-width: 0; }
+@media (max-width: 900px) {
+  .pd-hero, .pl-hero, .pc-hero-copy { padding-right: 0; }
+  .pd-avatar, .pl-avatar, .pc-avatar { position: static; margin-bottom: 18px; }
+}

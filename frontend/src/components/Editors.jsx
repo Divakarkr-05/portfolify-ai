@@ -1,3 +1,4 @@
+import { useRef, useState } from "preact/hooks";
 import { Icon } from "./Icons.jsx";
 import { isUrl } from "../lib/profile.js";
 
@@ -39,13 +40,85 @@ const AddButton = ({ onClick, children }) => (
 );
 
 /* ---------------- profile ---------------- */
+/* profile photo: read the file, crop to a square and downscale before storing */
+function readPhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) return reject(new Error("Use a PNG, JPG or WebP image."));
+    if (file.size > 6 * 1024 * 1024) return reject(new Error("That image is larger than 6 MB."));
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const size = Math.min(img.width, img.height);
+      const out = 420;
+      const c = document.createElement("canvas");
+      c.width = c.height = out;
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, out, out);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", 0.86));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file could not be read as an image.")); };
+    img.src = url;
+  });
+}
+
+function PhotoField({ profile, onChange }) {
+  const inputRef = useRef(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function pick(file) {
+    if (!file) return;
+    setErr(""); setBusy(true);
+    try {
+      const dataUrl = await readPhoto(file);
+      onChange({ ...profile, avatar: dataUrl });
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  const initialsOf = (name) => (name || "Your photo").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <div className="photo-field">
+      <div
+        className={`pf-drop ${profile.avatar ? "has" : ""}`}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
+        aria-label="Upload a profile photo"
+      >
+        {profile.avatar
+          ? <img src={profile.avatar} alt="Profile" />
+          : <span className="pf-initials">{busy ? "…" : initialsOf(profile.name)}</span>}
+        <span className="pf-cam"><Icon name="upload" size={12} /></span>
+      </div>
+      <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <div className="pf-copy">
+        <strong>Profile photo</strong>
+        <span className="field-hint">Square works best. Shown in themes that use a portrait.</span>
+        {profile.avatar && (
+          <button className="btn btn-ghost btn-xs" onClick={() => onChange({ ...profile, avatar: "" })}>Remove photo</button>
+        )}
+      </div>
+      {err && <p className="field-error">{err}</p>}
+    </div>
+  );
+}
+
 export function ProfileFields({ profile, onChange }) {
   const set = (k) => (v) => onChange({ ...profile, [k]: v });
   return (
     <div className="form-stack">
-      <div className="grid-2">
-        <F label="Full name *" value={profile.name} onInput={set("name")} placeholder="e.g. Aarav Mehta" />
-        <F label="Professional title" value={profile.title} onInput={set("title")} placeholder="e.g. Full-stack developer" />
+      <div className="profile-top">
+        <PhotoField profile={profile} onChange={onChange} />
+        <div className="form-stack" style={{ flex: 1, minWidth: 0 }}>
+          <div className="grid-2">
+            <F label="Full name *" value={profile.name} onInput={set("name")} placeholder="e.g. Aarav Mehta" />
+            <F label="Professional title" value={profile.title} onInput={set("title")} placeholder="e.g. Full-stack developer" />
+          </div>
+          <F label="Email" value={profile.email} onInput={set("email")} placeholder="you@example.com" type="email" />
+        </div>
       </div>
       <F label="Short introduction" value={profile.intro} onInput={set("intro")} textarea rows={2} placeholder="One line that captures what you do" hint="Shown under your name in every theme. Keep it under 180 characters." />
       <F label="About" value={profile.about} onInput={set("about")} textarea rows={5} placeholder="A short professional summary — where you are, what you build, what you care about." hint="Use only facts you can stand behind. The AI assistant will not invent any." />
@@ -53,7 +126,6 @@ export function ProfileFields({ profile, onChange }) {
         <F label="Location" value={profile.location} onInput={set("location")} placeholder="City, Country" />
         <F label="Phone" value={profile.phone} onInput={set("phone")} placeholder="Optional" />
       </div>
-      <F label="Email" value={profile.email} onInput={set("email")} placeholder="you@example.com" type="email" />
     </div>
   );
 }

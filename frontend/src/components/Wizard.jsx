@@ -13,7 +13,7 @@ import {
   AchievementsEditor,
 } from "./Editors.jsx";
 import { emptyPortfolio, emptyProfile, auditPortfolio, isEmail, slugify, SECTION_DEFS } from "../lib/profile.js";
-import { THEMES, ACCENTS, themeById, THEME_COUNT } from "../lib/themes.js";
+import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { api, extractPdfTextLocal } from "../lib/api.js";
 import { parseResumeText } from "../lib/localAI.js";
@@ -84,6 +84,11 @@ export default function Wizard({ initialTheme }) {
   const audit = useMemo(() => auditPortfolio(draft), [draft]);
 
   const patch = (p) => setDraft((d) => ({ ...d, ...p }));
+  const surprise = () => {
+    const pool = ALL_THEMES.filter((t) => t.id !== draft.theme);
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick) { patch({ theme: pick.id }); toast(`Surprise: ${pick.name}`, "ok"); }
+  };
   const patchProfile = (profile) => setDraft((d) => ({ ...d, profile }));
 
   /* ---------- upload ---------- */
@@ -621,43 +626,56 @@ export default function Wizard({ initialTheme }) {
               <div className="wizard-title">
                 <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Theme</span>
                 <h1>Choose a <em>room.</em></h1>
-                <p>{(THEMES.length + THEME_COUNT).toLocaleString()} looks: five layout structures, recomposed with palettes, typography and corners. Switch as often as you like.</p>
-              </div>
-
-              <div className="theme-grid">
-                {THEMES.map((t, i) => (
-                  <div
-                    key={t.id}
-                    className={`theme-pick ${draft.theme === t.id ? "selected" : ""}`}
-                    onClick={() => patch({ theme: t.id })}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === "Enter" && patch({ theme: t.id })}
-                    aria-pressed={draft.theme === t.id}
-                  >
-                    <span className="sel-mark"><Icon name="check" size={12} /></span>
-                    <div className="tp-thumb">
-                      <Scaled designWidth={1280} fill>
-                        <Portfolio p={{ ...draft, theme: t.id }} />
-                      </Scaled>
-                    </div>
-                    <div className="tp-meta">
-                      <h4>0{i + 1} · {t.name}</h4>
-                      <p>{t.tagline}</p>
-                    </div>
-                  </div>
-                ))}
+                <p>{(THEMES.length + THEME_COUNT).toLocaleString()} rooms — five layout engines recomposed with 24 palettes, six type systems and three corner styles. Search, filter, pick any one.</p>
               </div>
 
               <div className="card card-pad" style={{ marginBottom: 24 }}>
                 <div className="theme-library-head">
                   <div>
-                    <div className="panel-title">Theme library</div>
-                    <p className="field-hint">Search by palette, typography, corners or layout.</p>
+                    <div className="panel-title">Browse all {(THEMES.length + THEME_COUNT).toLocaleString()} rooms</div>
+                    <p className="field-hint">Search by palette, typography, corners or layout. Every card is a real, selectable theme.</p>
                   </div>
-                  <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
+                  <div className="row gap-8" style={{ alignItems: "center" }}>
+                    <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} rooms</span>
+                    <button className="btn btn-ghost btn-sm" onClick={surprise}>
+                      <Icon name="spark" size={13} />Surprise me
+                    </button>
+                  </div>
                 </div>
-                <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} limit={12} showSignature={false} />
+                <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} />
+              </div>
+
+              <div className="sig-block">
+                <div className="theme-library-head" style={{ marginBottom: 12 }}>
+                  <div>
+                    <div className="panel-title">The five signature rooms</div>
+                    <p className="field-hint">Hand-built originals — every other room is one of these five layouts recomposed.</p>
+                  </div>
+                </div>
+                <div className="theme-grid">
+                  {THEMES.map((t, i) => (
+                    <div
+                      key={t.id}
+                      className={`theme-pick ${draft.theme === t.id ? "selected" : ""}`}
+                      onClick={() => patch({ theme: t.id })}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === "Enter" && patch({ theme: t.id })}
+                      aria-pressed={draft.theme === t.id}
+                    >
+                      <span className="sel-mark"><Icon name="check" size={12} /></span>
+                      <div className="tp-thumb">
+                        <Scaled designWidth={1280} fill>
+                          <Portfolio p={{ ...draft, theme: t.id }} />
+                        </Scaled>
+                      </div>
+                      <div className="tp-meta">
+                        <h4>0{i + 1} · {t.name}</h4>
+                        <p>{t.tagline}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 260px", gap: 20, alignItems: "start" }}>
                 <div className="preview-stage">
