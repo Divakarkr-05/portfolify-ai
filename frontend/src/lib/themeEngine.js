@@ -1,0 +1,191 @@
+/* ============================================================
+   THEME ENGINE — composes 1,000+ portfolio looks from four
+   independent axes: layout engine × colour palette × typography
+   × corner radius. Every combination resolves to the same set of
+   CSS custom properties consumed by portfolio.css, so new themes
+   cost no extra CSS.
+   ============================================================ */
+
+/* ---------- colour utilities ---------- */
+const hexToRgb = (hex) => {
+  const h = hex.replace("#", "");
+  const v = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+};
+const rgbToHex = (r) => "#" + r.map((n) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0")).join("");
+export const mix = (a, b, t) => {
+  const A = hexToRgb(a);
+  const B = hexToRgb(b);
+  return rgbToHex(A.map((n, i) => n + (B[i] - n) * t));
+};
+const rgba = (hex, alpha) => {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+const luminance = (hex) => {
+  const [r, g, b] = hexToRgb(hex).map((n) => {
+    const s = n / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/* ---------- palettes ---------- */
+export const PALETTES = [
+  // dark
+  { id: "abyss", name: "Abyss", mode: "dark", bg: "#0b0b0c", ink: "#ece8df", accent: "#e9a93f", strong: "#161618", tags: ["Warm", "Noir"] },
+  { id: "obsidian", name: "Obsidian", mode: "dark", bg: "#0e1013", ink: "#e8eaf0", accent: "#c9a24a", strong: "#191c21", tags: ["Cool", "Noir"] },
+  { id: "ember", name: "Ember", mode: "dark", bg: "#120d0b", ink: "#f4e9de", accent: "#ff7a45", strong: "#1e1512", tags: ["Warm", "Bold"] },
+  { id: "forest", name: "Forest", mode: "dark", bg: "#0b120f", ink: "#e4ece5", accent: "#7fc79a", strong: "#121c17", tags: ["Green", "Calm"] },
+  { id: "midnight", name: "Midnight", mode: "dark", bg: "#0a0f1c", ink: "#e6ebf7", accent: "#7aa7ff", strong: "#111a2b", tags: ["Blue", "Calm"] },
+  { id: "plum", name: "Plum", mode: "dark", bg: "#120b14", ink: "#f0e6f1", accent: "#c98fe0", strong: "#1d1220", tags: ["Purple", "Moody"] },
+  { id: "mono", name: "Mono", mode: "dark", bg: "#111111", ink: "#f2f2f2", accent: "#d7d7d7", strong: "#1c1c1c", tags: ["Neutral", "Minimal"] },
+  { id: "sandstone", name: "Sandstone", mode: "dark", bg: "#17130e", ink: "#f3e9d9", accent: "#d9b26a", strong: "#221b13", tags: ["Warm", "Earthy"] },
+  { id: "mint-noir", name: "Mint Noir", mode: "dark", bg: "#08090c", ink: "#eef2ff", accent: "#4ff0c0", strong: "#101319", tags: ["Green", "Electric"] },
+  { id: "crimson", name: "Crimson", mode: "dark", bg: "#150a0c", ink: "#f7e7e9", accent: "#ff5d73", strong: "#211013", tags: ["Red", "Bold"] },
+  { id: "ocean", name: "Ocean", mode: "dark", bg: "#07131a", ink: "#e2f0f4", accent: "#54c8e0", strong: "#0d1e27", tags: ["Blue", "Calm"] },
+  { id: "slate", name: "Slate", mode: "dark", bg: "#16161a", ink: "#ece9e4", accent: "#e0b04c", strong: "#202027", tags: ["Neutral", "Warm"] },
+  { id: "terminal", name: "Terminal", mode: "dark", bg: "#0a0f0a", ink: "#d8f0d8", accent: "#5ef08a", strong: "#111a11", tags: ["Green", "Tech"] },
+  { id: "royal", name: "Royal", mode: "dark", bg: "#0d0b1f", ink: "#e9e7f7", accent: "#9d8bff", strong: "#151330", tags: ["Purple", "Bold"] },
+  // light
+  { id: "paper", name: "Paper", mode: "light", bg: "#faf7f0", ink: "#23221f", accent: "#b4552d", strong: "#2b2620", tags: ["Warm", "Editorial"] },
+  { id: "snow", name: "Snow", mode: "light", bg: "#ffffff", ink: "#1a1a1c", accent: "#2563eb", strong: "#14203a", tags: ["Neutral", "Clean"] },
+  { id: "cream", name: "Cream", mode: "light", bg: "#fbf6ec", ink: "#2a241c", accent: "#c26a2a", strong: "#332a1e", tags: ["Warm", "Soft"] },
+  { id: "mint", name: "Mint", mode: "light", bg: "#f4faf6", ink: "#16301f", accent: "#1f8a5b", strong: "#123024", tags: ["Green", "Fresh"] },
+  { id: "blush", name: "Blush", mode: "light", bg: "#fdf5f4", ink: "#2c1d1d", accent: "#c2483f", strong: "#3a1e1c", tags: ["Red", "Soft"] },
+  { id: "sky", name: "Sky", mode: "light", bg: "#f4f8fd", ink: "#14243a", accent: "#2f6fd0", strong: "#152842", tags: ["Blue", "Fresh"] },
+  { id: "dune", name: "Dune", mode: "light", bg: "#f7f2e6", ink: "#262219", accent: "#8a6a2f", strong: "#2e2718", tags: ["Warm", "Earthy"] },
+  { id: "graphite", name: "Graphite", mode: "light", bg: "#f5f5f4", ink: "#1c1c1b", accent: "#d04a2a", strong: "#232323", tags: ["Neutral", "Bold"] },
+  { id: "lilac", name: "Lilac", mode: "light", bg: "#f8f5fc", ink: "#241b33", accent: "#7048c8", strong: "#2a1f42", tags: ["Purple", "Soft"] },
+  { id: "corporate", name: "Navy", mode: "light", bg: "#ffffff", ink: "#1f2a3d", accent: "#b8863b", strong: "#13294b", tags: ["Formal", "Structured"] },
+];
+
+/* ---------- layout engines ---------- */
+export const ENGINES = {
+  "minimal-dark": { key: "md", name: "Minimal Dark", mode: "dark", tagline: "Rail + single column", best: "Developers, engineers, open-source contributors" },
+  "minimal-light": { key: "pl", name: "Minimal Light", mode: "light", tagline: "Editorial masthead", best: "Students, graduates, researchers, writers" },
+  "creative-dev": { key: "cd", name: "Creative Developer", mode: "dark", tagline: "Poster type + ticker", best: "Designers, creative technologists, freelancers" },
+  corporate: { key: "cp", name: "Corporate", mode: "light", tagline: "Header band + sidebar", best: "Working professionals, managers, consultants" },
+  "modern-glass": { key: "mg", name: "Modern Glass", mode: "dark", tagline: "Frosted panels + bloom", best: "Product people, AI builders, founders" },
+};
+
+/* ---------- typography & geometry ---------- */
+export const VARIANT_FONTS = [
+  { id: "grotesk", short: "Grotesk", label: "Space Grotesk", css: '"Space Grotesk", "Manrope", sans-serif', mood: "Technical" },
+  { id: "serif", short: "Serif", label: "Newsreader", css: '"Newsreader", Georgia, serif', mood: "Editorial" },
+  { id: "sans", short: "Sans", label: "DM Sans", css: '"DM Sans", "Manrope", sans-serif', mood: "Product" },
+  { id: "mono", short: "Mono", label: "IBM Plex Mono", css: '"IBM Plex Mono", monospace', mood: "Terminal" },
+  { id: "display", short: "Display", label: "Instrument Serif", css: '"Instrument Serif", Georgia, serif', mood: "Expressive" },
+  { id: "manrope", short: "Manrope", label: "Manrope", css: '"Manrope", ui-sans-serif, sans-serif', mood: "Neutral" },
+];
+
+export const VARIANT_RADII = [
+  { id: "sharp", label: "Sharp", sm: "0px", md: "2px", lg: "4px" },
+  { id: "soft", label: "Soft", sm: "8px", md: "14px", lg: "22px" },
+  { id: "round", label: "Round", sm: "14px", md: "22px", lg: "30px" },
+];
+
+/* ---------- derived tokens ---------- */
+export function paletteTokens(pal) {
+  const dark = pal.mode === "dark";
+  const line = mix(pal.bg, pal.ink, dark ? 0.14 : 0.12);
+  const line2 = mix(pal.bg, pal.ink, dark ? 0.22 : 0.18);
+  const accentInk = luminance(pal.accent) > 0.42 ? "#12100f" : "#ffffff";
+  const strong = pal.strong || mix(pal.bg, pal.ink, dark ? 0.1 : 0.85);
+  const strongInk = luminance(strong) > 0.45 ? "#12100f" : "#ffffff";
+  return {
+    "--pf-bg": pal.bg,
+    "--pf-ink": pal.ink,
+    "--pf-soft": mix(pal.bg, pal.ink, dark ? 0.8 : 0.78),
+    "--pf-muted": mix(pal.bg, pal.ink, dark ? 0.55 : 0.55),
+    "--pf-muted-2": mix(pal.bg, pal.ink, dark ? 0.4 : 0.42),
+    "--pf-faint": mix(pal.bg, pal.ink, dark ? 0.26 : 0.3),
+    "--pf-surface": mix(pal.bg, pal.ink, dark ? 0.055 : 0.04),
+    "--pf-surface-2": mix(pal.bg, pal.ink, dark ? 0.09 : 0.07),
+    "--pf-line": line,
+    "--pf-line-2": line2,
+    "--pf-strong": strong,
+    "--pf-strong-ink": strongInk,
+    "--pf-strong-soft": rgba(strongInk, 0.72),
+    "--pf-ink-rgb": hexToRgb(pal.ink).join(", "),
+    "--pf-bg-rgb": hexToRgb(pal.bg).join(", "),
+    "--pf-accent": pal.accent,
+    "--pf-accent-ink": accentInk,
+    "--pf-accent-ink-rgb": hexToRgb(accentInk).join(", "),
+    "--pf-accent-soft": rgba(pal.accent, 0.28),
+  };
+}
+
+/* ---------- catalog ---------- */
+const VARIANTS = [];
+const INDEX = new Map();
+for (const [engineId, engine] of Object.entries(ENGINES)) {
+  for (const pal of PALETTES.filter((p) => p.mode === engine.mode)) {
+    for (const font of VARIANT_FONTS) {
+      for (const rad of VARIANT_RADII) {
+        const id = `v-${engine.key}-${pal.id}-${font.id}-${rad.id}`;
+        const t = {
+          id,
+          name: `${pal.name} ${font.short}` + (rad.id === "soft" ? "" : ` ${rad.label}`),
+          tagline: `${engine.tagline} · ${rad.label.toLowerCase()} corners`,
+          description: `${engine.name} structure in the ${pal.name.toLowerCase()} palette, set in ${font.label} with ${rad.label.toLowerCase()} corners.`,
+          best: engine.best,
+          mode: pal.mode,
+          tags: [pal.mode === "dark" ? "Dark" : "Light", engine.name, pal.name, font.mood, rad.label],
+          swatches: [pal.bg, pal.accent, pal.ink, mix(pal.bg, pal.ink, 0.18)],
+          headingFont: font.label,
+          accent: pal.accent,
+          layout: engineId,
+          palette: pal,
+          font,
+          radius: rad,
+          signature: false,
+        };
+        VARIANTS.push(t);
+        INDEX.set(id, t);
+      }
+    }
+  }
+}
+
+export const VARIANT_THEMES = VARIANTS;
+export const THEME_COUNT = VARIANTS.length;
+
+export function variantById(id) {
+  return INDEX.get(id) || null;
+}
+
+/* Facets used by the theme gallery filters */
+export const FACETS = {
+  modes: ["dark", "light"],
+  engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name })),
+  palettes: PALETTES.map((p) => ({ id: p.id, name: p.name, mode: p.mode, swatch: p.accent, bg: p.bg })),
+  fonts: VARIANT_FONTS.map((f) => ({ id: f.id, label: f.label })),
+  radii: VARIANT_RADII.map((r) => ({ id: r.id, label: r.label })),
+};
+
+/* Curated shortlist shown on marketing surfaces */
+export const FEATURED_VARIANTS = [
+  "v-md-ember-display-round",
+  "v-pl-lilac-serif-soft",
+  "v-cd-mint-noir-grotesk-sharp",
+  "v-cp-corporate-sans-sharp",
+  "v-mg-ocean-sans-round",
+  "v-md-terminal-mono-sharp",
+  "v-pl-blush-display-soft",
+  "v-cd-crimson-grotesk-round",
+  "v-cp-dune-serif-sharp",
+  "v-mg-plum-grotesk-round",
+  "v-md-sandstone-serif-soft",
+  "v-pl-graphite-mono-sharp",
+].map((id) => INDEX.get(id)).filter(Boolean);
+
+/* Deterministic "shuffle" that avoids repeating the current pick */
+export function randomVariant(currentId) {
+  let pick = null;
+  for (let i = 0; i < 8; i++) {
+    const candidate = VARIANTS[Math.floor(Math.random() * VARIANTS.length)];
+    if (candidate.id !== currentId) { pick = candidate; break; }
+  }
+  return pick || VARIANTS[0];
+}

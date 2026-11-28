@@ -13,7 +13,8 @@ import {
   AchievementsEditor,
 } from "./Editors.jsx";
 import { emptyPortfolio, emptyProfile, auditPortfolio, isEmail, slugify, SECTION_DEFS } from "../lib/profile.js";
-import { THEMES, ACCENTS } from "../lib/themes.js";
+import { THEMES, ACCENTS, themeById, THEME_COUNT } from "../lib/themes.js";
+import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { api, extractPdfTextLocal } from "../lib/api.js";
 import { parseResumeText } from "../lib/localAI.js";
 import { createPortfolio } from "../lib/store.js";
@@ -560,7 +561,7 @@ export default function Wizard({ initialTheme }) {
               <div className="wizard-title">
                 <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Theme</span>
                 <h1>Choose a <em>room.</em></h1>
-                <p>Five different structures. Your content, rendered live — switch as often as you like.</p>
+                <p>{(THEMES.length + THEME_COUNT).toLocaleString()} looks: five layout structures, recomposed with palettes, typography and corners. Switch as often as you like.</p>
               </div>
 
               <div className="theme-grid">
@@ -588,10 +589,20 @@ export default function Wizard({ initialTheme }) {
                 ))}
               </div>
 
+              <div className="card card-pad" style={{ marginBottom: 24 }}>
+                <div className="theme-library-head">
+                  <div>
+                    <div className="panel-title">Theme library</div>
+                    <p className="field-hint">Search by palette, typography, corners or layout.</p>
+                  </div>
+                  <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
+                </div>
+                <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} limit={12} showSignature={false} />
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 260px", gap: 20, alignItems: "start" }}>
                 <div className="preview-stage">
                   <div className="preview-toolbar">
-                    <span className="url"><Icon name="lock" size={11} />preview · {THEMES.find((t) => t.id === draft.theme)?.name}</span>
+                    <span className="url"><Icon name="lock" size={11} />preview · {themeById(draft.theme).name}</span>
                     <span className="chip" style={{ height: 22 }}>Live render</span>
                   </div>
                   <div style={{ position: "relative", height: "58vh", minHeight: 380 }}>
@@ -636,7 +647,7 @@ export default function Wizard({ initialTheme }) {
                     </div>
                   </div>
                   <hr className="hairline" />
-                  <p className="field-hint mt-12">{THEMES.find((t) => t.id === draft.theme)?.description}</p>
+                  <p className="field-hint mt-12">{themeById(draft.theme).description || themeById(draft.theme).tagline}</p>
                   {draft.source === "reference" && (
                     <p className="field-hint mt-12" style={{ color: "var(--amber)" }}><Icon name="globe" size={11} style={{ display: "inline" }} /> {draft.sourceNote} — original design, not a copy.</p>
                   )}
@@ -657,12 +668,12 @@ export default function Wizard({ initialTheme }) {
               <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 400, fontSize: 40, letterSpacing: "-0.02em" }}>
                 Composing your <em className="serif-italic" style={{ color: "var(--amber)" }}>portfolio…</em>
               </h1>
-              <p className="muted small" style={{ marginTop: 8 }}>{draft.profile.name} · {THEMES.find((t) => t.id === draft.theme)?.name}</p>
+              <p className="muted small" style={{ marginTop: 8 }}>{draft.profile.name} · {themeById(draft.theme).name}</p>
               <div className="gen-steps">
                 {[
                   "Reading your reviewed details",
                   "Arranging sections in your chosen order",
-                  `Applying the ${THEMES.find((t) => t.id === draft.theme)?.name} layout`,
+                  `Applying the ${themeById(draft.theme).name} layout`,
                   "Opening the live editor",
                 ].map((label, i) => (
                   <div key={label} className={`gen-step ${gen.stage > i ? "done" : gen.stage === i ? "active" : ""}`}>

@@ -4,7 +4,8 @@ import { Portfolio } from "./Portfolio.jsx";
 import { Scaled, Modal, navigate, toast, ConfirmDialog, Toggle, copyText, InitialsAvatar } from "./ui.jsx";
 import AIAssistant from "./AIAssistant.jsx";
 import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName } from "../lib/store.js";
-import { THEMES, ACCENTS } from "../lib/themes.js";
+import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
+import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../lib/profile.js";
 import { api } from "../lib/api.js";
 import { downloadText } from "../lib/publish.js";
@@ -110,7 +111,7 @@ function PortfolioRow({ p, onPublish, onUnpublish, onDelete, onDuplicate }) {
       <div className="portfolio-info">
         <div className="name truncate">{p.name}</div>
         <div className="meta">
-          <span>{THEMES.find((t) => t.id === p.theme)?.name}</span>
+          <span>{themeById(p.theme).name}</span>
           <span>·</span>
           <span>{timeAgo(p.updatedAt)}</span>
           {p.source === "demo" && <><span>·</span><span className="mono" style={{ fontSize: 10 }}>demo data</span></>}
@@ -367,6 +368,19 @@ function Templates({ portfolios, onUse }) {
       </div>
 
       <div className="card card-pad mt-24">
+        <div className="theme-library-head">
+          <div>
+            <div className="panel-title">Theme library</div>
+            <p className="field-hint">Every layout recomposed with 24 palettes, 6 type systems and 3 corner styles — pick one, then start from it.</p>
+          </div>
+          <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
+        </div>
+        <ThemeBrowser value={theme} onChange={setTheme} limit={18} showSignature />
+        <div className="row gap-8 mt-16" style={{ justifyContent: "flex-end" }}>
+          <button className="btn btn-primary btn-sm" onClick={() => onUse(theme)}>Start from {themeById(theme).name} <Icon name="arrowRight" size={13} /></button>
+        </div>
+      </div>
+      <div className="card card-pad mt-24">
         <div className="row gap-12" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <div>
             <div className="panel-title">Already have a portfolio?</div>
@@ -505,7 +519,7 @@ function References() {
                 <div className="kv-row"><span>Layout</span><span>{a.layout}</span></div>
                 <div className="kv-row"><span>Heading type</span><span>{a.heading_font}</span></div>
                 <div className="kv-row"><span>Density</span><span>{a.density}</span></div>
-                <div className="kv-row"><span>Theme</span><span>{THEMES.find((t) => t.id === a.theme_suggestion)?.name || a.theme_suggestion}</span></div>
+                <div className="kv-row"><span>Theme</span><span>{themeById(a.theme_suggestion)?.name || a.theme_suggestion}</span></div>
                 <div className="kv-row"><span>Accent</span><span>{a.accent}</span></div>
               </div>
               <button className="btn btn-primary btn-block mt-16" onClick={useDirection}><Icon name="plus" size={14} />Start a portfolio with this direction</button>
@@ -758,7 +772,7 @@ function Settings({ health, onReset }) {
                 <div className="s-desc">Applied when you start a portfolio without choosing a template.</div>
               </div>
               <select className="select" style={{ width: 210 }} value={s.defaultTheme} onChange={(e) => updateSettings({ defaultTheme: e.target.value })}>
-                {THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {ALL_THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
             <div className="setting-row">

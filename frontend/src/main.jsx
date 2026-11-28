@@ -8,7 +8,7 @@ import Editor from "./components/Editor.jsx";
 import { DemoPreview, PortfolioPreview, StandalonePortfolio } from "./components/Preview.jsx";
 import { Toaster, navigate, useRoute } from "./components/ui.jsx";
 import { normalizePortfolio } from "./lib/profile.js";
-import { THEMES } from "./lib/themes.js";
+import { THEMES, themeById, THEME_COUNT } from "./lib/themes.js";
 
 const root = document.getElementById("root");
 
@@ -51,7 +51,7 @@ function App() {
     else view = <Dashboard section={section} />;
   } else if (parts[0] === "preview") {
     if (parts[1] === "p" && parts[2]) view = <PortfolioPreview id={parts[2]} />;
-    else if (THEMES.some((t) => t.id === parts[1])) view = <DemoPreview theme={parts[1]} />;
+    else if (THEMES.some((t) => t.id === parts[1]) || themeById(parts[1])?.id === parts[1]) view = <DemoPreview theme={parts[1]} />;
     else view = <NotFound />;
   } else view = <NotFound />;
 

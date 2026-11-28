@@ -975,14 +975,16 @@ export function Portfolio({ p, className = "" }) {
   if (!p) return null;
   const d = resolveDesign(p);
   const style = {
+    ...d.tokens,
     "--pf-accent": d.accent,
     "--pf-scale": d.scale,
     ...(d.headingFont ? { "--pf-heading": d.headingFont } : {}),
     ...(d.radius ? { "--pf-r-sm": d.radius.sm, "--pf-r-md": d.radius.md, "--pf-r-lg": d.radius.lg } : {}),
   };
-  const Theme = RENDERERS[p.theme] || MinimalDark;
+  const layout = d.layout || p.theme;
+  const Theme = RENDERERS[layout] || MinimalDark;
   return (
-    <div className={`pf-scroll pf-theme-${p.theme} ${className}`} style={style}>
+    <div className={`pf-scroll pf-theme-${layout} ${className}`} style={style}>
       <Theme p={p} />
     </div>
   );

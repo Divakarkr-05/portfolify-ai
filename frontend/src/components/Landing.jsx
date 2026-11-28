@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Portfolio } from "./Portfolio.jsx";
 import { Icon, Wordmark } from "./Icons.jsx";
 import { Scaled, navigate, useReveal } from "./ui.jsx";
-import { THEMES } from "../lib/themes.js";
+import { THEMES, THEME_COUNT, themeById } from "../lib/themes.js";
 import { demoPortfolio } from "../lib/profile.js";
 
 const DEMO = demoPortfolio();
@@ -344,7 +344,7 @@ export default function Landing() {
             <span className="eyebrow">Templates</span>
             <h2>Choose the room<br />that sounds like <em>you.</em></h2>
           </div>
-          <p>Every card below is rendered from the same demonstration profile, live. Hover to look closer; open to walk through it.</p>
+          <p>Every card below is rendered from the same demonstration profile, live. Behind them: <strong>{(THEMES.length + THEME_COUNT).toLocaleString()} themes</strong> — each layout recomposed with 24 palettes, 6 type systems and 3 corner styles. Hover to look closer; open to walk through it.</p>
         </div>
         <div className="tpl-grid reveal">
           {THEMES.map((t, i) => (

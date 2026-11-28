@@ -13,7 +13,8 @@ import {
   AchievementsEditor,
 } from "./Editors.jsx";
 import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
-import { THEMES, ACCENTS, FONT_STACKS } from "../lib/themes.js";
+import { THEMES, ACCENTS, FONT_STACKS, themeById, THEME_COUNT, randomVariant } from "../lib/themes.js";
+import { ThemeBrowser, ThemeGalleryModal } from "./ThemeGallery.jsx";
 import { auditPortfolio, SECTION_DEFS } from "../lib/profile.js";
 import { api } from "../lib/api.js";
 import { exportPortfolioHtml } from "../lib/publish.js";
@@ -199,7 +200,8 @@ export default function Editor({ id, onExit }) {
     setDragId(null);
   }
 
-  const themeName = THEMES.find((t) => t.id === p.theme)?.name;
+  const themeName = themeById(p.theme).name;
+  const [gallery, setGallery] = useState(false);
   const hiddenCount = p.sections.filter((s) => !s.visible).length;
 
   return (
@@ -283,20 +285,16 @@ export default function Editor({ id, onExit }) {
             {tab === "design" && (
               <div>
                 <div className="design-row">
-                  <label>Template</label>
-                  <div className="font-options">
-                    {THEMES.map((t) => (
-                      <div key={t.id} className={`font-option ${p.theme === t.id ? "active" : ""}`} onClick={() => update({ theme: t.id })} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && update({ theme: t.id })}>
-                        <div>
-                          <div className="f-name" style={{ fontFamily: t.headingFont.includes("Newsreader") ? "Newsreader, serif" : "Space Grotesk, sans-serif" }}>{t.name}</div>
-                          <div className="f-meta">{t.tagline}</div>
-                        </div>
-                        <div className="tpl-swatches">
-                          {t.swatches.slice(0, 3).map((c) => <i key={c} style={{ background: c }} />)}
-                        </div>
-                      </div>
-                    ))}
+                  <div className="theme-library-head" style={{ marginBottom: 10 }}>
+                    <label style={{ margin: 0 }}>Theme</label>
+                    <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
                   </div>
+                  <div className="row gap-8" style={{ marginBottom: 12, flexWrap: "wrap" }}>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setGallery(true)}><Icon name="grid" size={13} />Browse library</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => update({ theme: randomVariant(p.theme).id })}><Icon name="sparkle" size={13} />Surprise me</button>
+                    <span className="field-hint" style={{ marginLeft: "auto", alignSelf: "center" }}>{themeById(p.theme).name}</span>
+                  </div>
+                  <ThemeBrowser value={p.theme} onChange={(id) => update({ theme: id })} onPreview={(id) => update({ theme: id })} limit={8} showSignature compact />
                 </div>
 
                 <div className="design-row">
@@ -409,6 +407,7 @@ export default function Editor({ id, onExit }) {
 
       <button className="ai-fab" onClick={() => setAiOpen(true)}><Icon name="wand" size={16} />AI assist</button>
 
+      {gallery && <ThemeGalleryModal value={p.theme} onChange={(id) => update({ theme: id })} onClose={() => setGallery(false)} />}
       <AIAssistant open={aiOpen} onClose={() => setAiOpen(false)} portfolio={p} onApply={applySuggestion} />
 
       {unpublishOpen && (

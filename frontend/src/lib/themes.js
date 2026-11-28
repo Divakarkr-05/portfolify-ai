@@ -1,4 +1,7 @@
-/* Theme registry — metadata + design tokens for the five portfolio themes */
+/* Theme registry — five signature themes plus the generated theme engine */
+import { VARIANT_THEMES, variantById, paletteTokens, THEME_COUNT, ENGINES } from "./themeEngine.js";
+
+export { VARIANT_THEMES, THEME_COUNT, FEATURED_VARIANTS, randomVariant, FACETS, PALETTES, ENGINES, VARIANT_FONTS, VARIANT_RADII } from "./themeEngine.js";
 
 export const THEMES = [
   {
@@ -13,6 +16,8 @@ export const THEMES = [
     swatches: ["#0c0c0d", "#e9a93f", "#f4f0e8", "#3a3a40"],
     headingFont: "Space Grotesk",
     accent: "#e9a93f",
+    layout: "minimal-dark",
+    signature: true,
   },
   {
     id: "minimal-light",
@@ -26,6 +31,8 @@ export const THEMES = [
     swatches: ["#faf7f0", "#1d1d1b", "#b4552d", "#e2dccd"],
     headingFont: "Newsreader",
     accent: "#b4552d",
+    layout: "minimal-light",
+    signature: true,
   },
   {
     id: "creative-dev",
@@ -39,6 +46,8 @@ export const THEMES = [
     swatches: ["#12100f", "#f2f04e", "#ff6b4a", "#f4f0e8"],
     headingFont: "Space Grotesk",
     accent: "#f2f04e",
+    layout: "creative-dev",
+    signature: true,
   },
   {
     id: "corporate",
@@ -52,6 +61,8 @@ export const THEMES = [
     swatches: ["#ffffff", "#13294b", "#b8863b", "#e6eaf0"],
     headingFont: "DM Sans",
     accent: "#b8863b",
+    layout: "corporate",
+    signature: true,
   },
   {
     id: "modern-glass",
@@ -65,10 +76,29 @@ export const THEMES = [
     swatches: ["#0b1020", "#8f7cf6", "#8fd3ff", "#1c2440"],
     headingFont: "DM Sans",
     accent: "#8f7cf6",
+    layout: "modern-glass",
+    signature: true,
   },
 ];
 
-export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
+export const themeById = (id) => THEMES.find((t) => t.id === id) || variantById(id) || THEMES[0];
+
+export const ALL_THEMES = [...THEMES, ...VARIANT_THEMES];
+
+/* Palette tokens for a theme, signature themes included */
+export function themeTokens(t) {
+  if (t.palette) return paletteTokens(t.palette);
+  const sig = SIGNATURE_PALETTES[t.id];
+  return paletteTokens(sig || SIGNATURE_PALETTES["minimal-dark"]);
+}
+
+const SIGNATURE_PALETTES = {
+  "minimal-dark": { mode: "dark", bg: "#0b0b0c", ink: "#f4f0e8", accent: "#e9a93f", strong: "#161618" },
+  "minimal-light": { mode: "light", bg: "#faf7f0", ink: "#23221f", accent: "#b4552d", strong: "#2b2620" },
+  "creative-dev": { mode: "dark", bg: "#12100f", ink: "#f4f0e8", accent: "#f2f04e", strong: "#1d1a18" },
+  corporate: { mode: "light", bg: "#ffffff", ink: "#1f2a3d", accent: "#b8863b", strong: "#13294b" },
+  "modern-glass": { mode: "dark", bg: "#080b16", ink: "#eef1ff", accent: "#8f7cf6", strong: "#141a30" },
+};
 
 export const FONT_STACKS = {
   default: null,
@@ -107,12 +137,16 @@ export function resolveDesign(p) {
   const t = themeById(p.theme);
   const d = p.design || {};
   const font = FONT_STACKS[d.headingFont] || null;
+  const variantRadius = t.signature ? null : t.radius;
+  const variantFont = t.signature ? null : t.font;
   return {
     theme: t,
+    layout: t.layout || t.id,
     accent: d.accent || t.accent,
-    headingFont: font ? font.css : null,
-    radius: RADIUS[d.radius] || null,
+    headingFont: font ? font.css : variantFont ? variantFont.css : null,
+    radius: RADIUS[d.radius] || (variantRadius ? { sm: variantRadius.sm, md: variantRadius.md, lg: variantRadius.lg } : null),
     density: DENSITY[d.density] || null,
     scale: d.scale || 1,
+    tokens: themeTokens(t),
   };
 }
