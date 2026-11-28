@@ -1223,3 +1223,10 @@ body:has(.wizard-foot) .toast-wrap { bottom: 96px; }
   .pd-hero, .pl-hero, .pc-hero-copy { padding-right: 0; }
   .pd-avatar, .pl-avatar, .pc-avatar { position: static; margin-bottom: 18px; }
 }
+
+/* step-1 photo card: a wide, horizontal version of the photo field */
+.wizard-photo { margin-top: 24px; }
+.wizard-photo .photo-field { width: 100%; flex-direction: row; align-items: center; gap: 16px; }
+.wizard-photo .pf-drop { width: 76px; height: 76px; border-radius: 12px; flex: none; }
+.wizard-photo .pf-initials { font-size: 18px; }
+.wizard-photo .pf-copy { gap: 2px; }

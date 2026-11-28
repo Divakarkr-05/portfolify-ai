@@ -11,6 +11,7 @@ import {
   EducationEditor,
   CertificationsEditor,
   AchievementsEditor,
+  PhotoField,
 } from "./Editors.jsx";
 import { emptyPortfolio, emptyProfile, auditPortfolio, isEmail, slugify, SECTION_DEFS } from "../lib/profile.js";
 import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
@@ -420,6 +421,9 @@ export default function Wizard({ initialTheme }) {
                   {resumePicker("s1")}
                 </div>
               )}
+              <div className="card card-pad wizard-photo">
+                <PhotoField profile={draft.profile} onChange={patchProfile} />
+              </div>
             </>
           )}
 

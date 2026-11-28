@@ -63,7 +63,7 @@ function readPhoto(file) {
   });
 }
 
-function PhotoField({ profile, onChange }) {
+export function PhotoField({ profile, onChange }) {
   const inputRef = useRef(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
