@@ -1284,13 +1284,25 @@ BRAND_FILES = {
 }
 
 
-@app.get("/{name}", include_in_schema=False)
-def brand_asset(name: str):
-    media = BRAND_FILES.get(name)
+def _brand_response(name: str):
     path = BRAND_DIR / name
-    if not media or not path.is_file():
+    if not path.is_file():
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(path, media_type=BRAND_FILES[name], headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _brand_route(name: str):
+    def handler():
+        return _brand_response(name)
+
+    handler.__name__ = f"brand_{name.replace('.', '_')}"
+    return handler
+
+
+# One exact route per file: a bare /{name} route would shadow /app.js and the
+# rest of the single-segment static files.
+for _brand_name in BRAND_FILES:
+    app.get(f"/{_brand_name}", include_in_schema=False)(_brand_route(_brand_name))
 
 
 # ----------------------------------------------------------------------------
