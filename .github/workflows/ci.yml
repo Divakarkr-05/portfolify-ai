@@ -26,8 +26,15 @@ jobs:
   api:
     name: API tests
     runs-on: ubuntu-latest
+    needs: frontend
     steps:
       - uses: actions/checkout@v4
+      # The SPA fallback routes only exist once dist/ is present, so reuse the
+      # build from the lint job instead of testing against a bare checkout.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
