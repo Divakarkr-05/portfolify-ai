@@ -115,6 +115,24 @@ def test_wizard_opens_with_theme_step(page):
     assert page.locator(".tpl-card-lg").count() >= 5
 
 
+def test_editor_profile_panel_does_not_overlap(page):
+    # The editor side panel is ~340px wide at every viewport, so the profile
+    # photo, fields and certificate panel must stack instead of squeezing each
+    # other (regression: the photo overlapped the name field and certificates).
+    seed(page)
+    page.goto(BASE + "/#/app/editor/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    scroll, client = page.evaluate(
+        "() => { const e = document.querySelector('.editor-panel-body'); return [e.scrollWidth, e.clientWidth]; }"
+    )
+    assert scroll <= client + 2, f"editor panel overflows by {scroll - client}px"
+    photo = page.locator(".editor-panel-body .photo-field").first.bounding_box()
+    name = page.locator(".editor-panel-body .profile-top input:not([type=file])").first.bounding_box()
+    assert photo and name, "profile photo field or name input missing"
+    assert photo["y"] + photo["height"] <= name["y"] + 1, "photo row overlaps the name field"
+    assert photo["width"] > 200, "photo field should span the panel width"
+
+
 def test_settings_exposes_backup_section(page):
     seed(page)
     page.goto(BASE + "/#/app/settings", wait_until="networkidle")
