@@ -1,0 +1,85 @@
+# Portfolify AI
+
+**Your Portfolio. Built by AI. Ready to Impress.**
+
+An AI-powered portfolio builder: bring a resume PDF, a reference site, or nothing at all, and leave with a published portfolio, a live editor, a shareable link, and a standalone HTML export.
+
+Live: https://portfolify-ytqmy3en.manus.space
+
+## Highlights
+
+- **Four ways in** — upload a resume PDF (AI extraction), type it manually, analyse a public portfolio URL, or combine a reference URL with a resume upload (design from the site, content from the PDF).
+- **1,121 rooms** — five hand-built layout engines recomposed across 24 palettes, six type systems and three corner styles, with search, filters, "show more" and "surprise me" in the wizard, editor and dashboard.
+- **Profile photo** — upload a portrait at step 1 or in review; it is cropped square, downscaled and rendered beside the headline in the themes that use a portrait.
+- **Live inspiration feed** — real portfolios sampled from the public [developer-portfolios](https://github.com/emmabostian/developer-portfolios) directory, screenshotted, palette-matched to a theme, searchable, and one click from "use this look".
+- **Review-first editing** — every extracted field is editable, addable and removable; the extraction prompt forbids inventing employers, dates, metrics or awards.
+- **Publishing** — real shareable URLs with update and unpublish, plus a standalone single-file HTML export that works offline (and falls back to the hosted API for server features).
+- **No accounts** — drafts live in browser storage.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Preact 10 + esbuild, plain CSS design system |
+| Backend | FastAPI (Python 3.12) |
+| Storage | MySQL via PyMySQL (TLS for remote hosts) |
+| AI | OpenAI-compatible chat completions (server-side credentials only) |
+| Media | Pillow for palette extraction, Playwright/Chromium for screenshots |
+
+## Project layout
+
+```
+build.mjs                 esbuild bundle + content-hashed assets + single-file export
+frontend/
+  src/main.jsx            routes: landing, dashboard, wizard, editor, previews
+  src/components/         Landing, Dashboard, Wizard, Editor, Portfolio layouts,
+                          ThemeGallery, Inspiration, Editors, Icons
+  src/lib/themeEngine.js  palettes, fonts, radii, engines → 1,116 variants
+  src/lib/themes.js       5 signature themes + resolveDesign/themeById
+  src/portfolio.css       layout CSS driven by palette variables
+  src/styles.css          app design system
+server/
+  main.py                 FastAPI app: extract, analyze, publish, inspiration, analytics
+  db.py                   PyMySQL storage with certifi TLS
+  inspiration.json        feed manifest (generated)
+  static/inspiration/     portfolio screenshots (generated)
+scripts/sync_inspiration.py  refresh the inspiration feed
+```
+
+## Local development
+
+```bash
+npm ci
+node build.mjs                  # builds dist/ and "Portfolify AI.html"
+
+pip install -r server/requirements.txt
+uvicorn server.main:app --reload --port 3000
+```
+
+Open http://localhost:3000.
+
+### Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `OPENAI_API_KEY`, `OPENAI_API_BASE`, `PF_MODEL` | AI extraction, assistant and reference analysis |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | Publishing storage |
+
+Without AI credentials the app runs in a clearly labelled local-heuristics / demo mode rather than pretending to be a model.
+
+## Scripts
+
+```bash
+python3 scripts/sync_inspiration.py --count 36   # refresh the inspiration feed
+node build.mjs                                   # rebuild bundles
+```
+
+The sync script fetches the directory README, samples entries, screenshots each site (1440×900), extracts the dominant palette, maps it to the nearest generated theme and rewrites `server/inspiration.json`. Dead links, blank screenshots and the directory's own site are skipped.
+
+## Deployment
+
+The included `Dockerfile` builds the frontend in a Node stage and runs the FastAPI app on `$PORT` (default 3000). Health check: `GET /api/health`.
+
+## License
+
+Private project — all rights reserved by the author.
