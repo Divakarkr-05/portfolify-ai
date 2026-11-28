@@ -655,7 +655,7 @@ export default function Wizard({ initialTheme }) {
                     </button>
                   </div>
                 </div>
-                <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} />
+                <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} sample={draft} />
               </div>
 
               <div className="sig-block">

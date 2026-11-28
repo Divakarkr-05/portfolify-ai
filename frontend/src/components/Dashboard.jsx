@@ -4,7 +4,7 @@ import { Portfolio } from "./Portfolio.jsx";
 import { Scaled, LazyMount, Modal, navigate, toast, ConfirmDialog, Toggle, copyText, InitialsAvatar } from "./ui.jsx";
 import AIAssistant from "./AIAssistant.jsx";
 import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName, startBackup, pushBackup, restoreBackup, disconnectBackup } from "../lib/store.js";
-import { THEMES, ACCENTS, themeById, THEME_COUNT } from "../lib/themes.js";
+import { THEMES, ACCENTS, themeById, THEME_COUNT, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../lib/profile.js";
 import { api } from "../lib/api.js";
@@ -336,6 +336,9 @@ function Templates({ portfolios, onUse }) {
   const [theme, setTheme] = useState(THEMES[0].id);
   const [modal, setModal] = useState(null);
   const demo = useMemo(() => demoPortfolio(theme), [theme]);
+  // Prefer a real portfolio from the workspace so the grid previews your own
+  // content; fall back to the demonstration profile when none exists yet.
+  const sample = portfolios?.[0] || null;
 
   return (
     <>
@@ -382,11 +385,11 @@ function Templates({ portfolios, onUse }) {
         <div className="theme-library-head">
           <div>
             <div className="panel-title">Theme library</div>
-            <p className="field-hint">Every layout recomposed with 24 palettes, 6 type systems and 3 corner styles — pick one, then start from it.</p>
+            <p className="field-hint">Every layout recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles — every card is a live render, pick one and start from it.</p>
           </div>
           <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} themes</span>
         </div>
-        <ThemeBrowser value={theme} onChange={setTheme} limit={18} showSignature />
+        <ThemeBrowser value={theme} onChange={setTheme} limit={18} showSignature sample={sample} />
         <div className="row gap-8 mt-16" style={{ justifyContent: "flex-end" }}>
           <button className="btn btn-primary btn-sm" onClick={() => onUse(theme)}>Start from {themeById(theme).name} <Icon name="arrowRight" size={13} /></button>
         </div>

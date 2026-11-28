@@ -115,6 +115,17 @@ def test_wizard_opens_with_theme_step(page):
     assert page.locator(".tpl-card-lg").count() >= 5
 
 
+def test_theme_cards_render_live_previews(page):
+    # Cards must show the real portfolio render, not the old "Aa" swatch.
+    seed(page)
+    page.goto(BASE + "/#/app/templates", wait_until="networkidle")
+    page.wait_for_timeout(2200)
+    assert page.locator(".tg-card").count() >= 5
+    assert page.locator(".tg-card .tg-live").count() >= 5, "theme cards are not live previews"
+    assert page.locator(".tg-card .tg-title").count() == 0, "old swatch markup still rendered"
+    assert page.locator(".tg-card .tg-badge").count() >= 5
+
+
 def test_editor_profile_panel_does_not_overlap(page):
     # The editor side panel is ~340px wide at every viewport, so the profile
     # photo, fields and certificate panel must stack instead of squeezing each

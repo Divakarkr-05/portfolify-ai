@@ -1,35 +1,36 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { THEMES, VARIANT_THEMES, THEME_COUNT, FEATURED_VARIANTS, FACETS, themeById } from "../lib/themes.js";
 import { Portfolio } from "./Portfolio.jsx";
-import { Modal, Scaled } from "./ui.jsx";
+import { LazyMount, Modal, Scaled } from "./ui.jsx";
 import { Icon } from "./Icons.jsx";
 import { demoPortfolio } from "../lib/profile.js";
 
-const PAGE = 48;
+const PAGE = 24;
 
-/* Lightweight swatch card: palette, type and geometry at a glance */
-export function ThemeCard({ t, active, onSelect, onPreview, size = "md" }) {
+/* Live preview card: each theme renders the real portfolio component, so what
+   you see in the grid is exactly what the theme produces. Rendering is deferred
+   until the card scrolls into view, because a full page per card is expensive. */
+export function ThemeCard({ t, active, onSelect, onPreview, sample, size = "md" }) {
   const pal = t.palette || { bg: t.swatches[0], ink: t.swatches[2], accent: t.swatches[1] };
-  const radius = t.radius ? t.radius.md : "10px";
-  const font = t.font ? t.font.css : t.headingFont === "Newsreader" ? '"Newsreader", serif' : '"Space Grotesk", sans-serif';
+  const preview = useMemo(() => ({ ...(sample || demoPortfolio(t.id)), theme: t.id }), [sample, t.id]);
   return (
     <div
       className={`tg-card tg-${size} ${active ? "active" : ""}`}
       role="button"
       tabIndex={0}
       aria-pressed={active}
+      aria-label={`${t.name} — ${t.tagline}`}
       onClick={() => onSelect?.(t.id)}
       onKeyDown={(e) => e.key === "Enter" && onSelect?.(t.id)}
       title={`${t.name} — ${t.tagline}`}
     >
-      <div className="tg-thumb" style={{ background: pal.bg, color: pal.ink }}>
-        <div className="tg-thumb-inner">
-          <span className="tg-kicker" style={{ color: pal.accent }}>{t.signature ? "Signature" : t.palette?.name}</span>
-          <span className="tg-title" style={{ fontFamily: font }}>Aa</span>
-          <span className="tg-bar" style={{ background: pal.ink, opacity: 0.75, width: "72%" }} />
-          <span className="tg-bar" style={{ background: pal.ink, opacity: 0.35, width: "54%" }} />
-          <span className="tg-pill" style={{ background: pal.accent, borderRadius: radius }} />
-        </div>
+      <div className="tg-thumb" style={{ background: pal.bg }}>
+        <LazyMount className="tg-live" minHeight={120}>
+          <Scaled designWidth={1280} fill>
+            <Portfolio p={preview} />
+          </Scaled>
+        </LazyMount>
+        <span className="tg-badge">{t.signature ? "Signature" : t.palette?.name || "Theme"}</span>
         {onPreview && (
           <button className="tg-eye" onClick={(e) => { e.stopPropagation(); onPreview(t.id); }} aria-label={`Preview ${t.name}`}>
             <Icon name="eye" size={13} />
@@ -51,7 +52,7 @@ function matches(t, q) {
   return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
 }
 
-export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature = true, compact = false }) {
+export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature = true, compact = false, sample }) {
   const [q, setQ] = useState("");
   const [mode, setMode] = useState("all");
   const [engine, setEngine] = useState("all");
@@ -114,7 +115,7 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
       ) : (
         <div className="tg-grid">
           {visible.map((t) => (
-            <ThemeCard key={t.id} t={t} active={active === t.id} onSelect={onChange} onPreview={onPreview} />
+            <ThemeCard key={t.id} t={t} active={active === t.id} onSelect={onChange} onPreview={onPreview} sample={sample} />
           ))}
         </div>
       )}

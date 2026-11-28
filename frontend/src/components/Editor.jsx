@@ -305,7 +305,7 @@ export default function Editor({ id, onExit }) {
                     <button className="btn btn-ghost btn-sm" onClick={() => update({ theme: randomVariant(p.theme).id })}><Icon name="sparkle" size={13} />Surprise me</button>
                     <span className="field-hint" style={{ marginLeft: "auto", alignSelf: "center" }}>{themeById(p.theme).name}</span>
                   </div>
-                  <ThemeBrowser value={p.theme} onChange={(id) => update({ theme: id })} onPreview={(id) => update({ theme: id })} limit={8} showSignature compact />
+                  <ThemeBrowser value={p.theme} onChange={(id) => update({ theme: id })} onPreview={(id) => update({ theme: id })} limit={8} showSignature compact sample={p} />
                 </div>
 
                 <div className="design-row">

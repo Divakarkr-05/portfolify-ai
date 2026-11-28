@@ -1114,12 +1114,15 @@ body:has(.wizard-foot) .toast-wrap { bottom: 96px; }
 .tg-filters select { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--ink-2); color: var(--paper); font-size: 12px; cursor: pointer; }
 .tg-count { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 .tg-current { color: var(--amber); }
-.tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; max-height: 58vh; overflow-y: auto; padding-right: 4px; }
+.tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; max-height: 64vh; overflow-y: auto; padding: 2px 4px 2px 2px; }
 .tg-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--ink-2); cursor: pointer; transition: transform .18s var(--ease), border-color .18s; }
 .tg-card:hover { transform: translateY(-2px); border-color: var(--line-3); }
 .tg-card.active { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
-.tg-thumb { position: relative; aspect-ratio: 4 / 3; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; overflow: hidden; }
-.tg-thumb::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgba(255,255,255,.06), transparent 60%); pointer-events: none; }
+.tg-thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--ink-3); border-bottom: 1px solid var(--line); }
+.tg-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 72%, rgba(0,0,0,.18)); pointer-events: none; }
+/* the live preview is inert — clicks belong to the card */
+.tg-live { position: absolute; inset: 0; pointer-events: none; }
+.tg-badge { position: absolute; bottom: 8px; left: 8px; z-index: 2; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: rgba(10,10,11,.72); color: rgba(255,255,255,.84); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(6px); }
 .tg-thumb-inner { display: flex; flex-direction: column; gap: 6px; }
 .tg-kicker { font-family: var(--font-mono); font-size: 8px; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
 .tg-title { font-size: 34px; line-height: 1; letter-spacing: -.03em; }
@@ -1127,15 +1130,15 @@ body:has(.wizard-foot) .toast-wrap { bottom: 96px; }
 .tg-pill { width: 46px; height: 10px; display: block; margin-top: 2px; }
 .tg-eye { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s; }
 .tg-card:hover .tg-eye { opacity: 1; }
-.tg-check { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--amber); color: #12100f; display: grid; place-items: center; }
+.tg-check { position: absolute; bottom: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: #12100f; display: grid; place-items: center; z-index: 2; }
 .tg-meta { padding: 9px 11px 11px; }
 .tg-name { font-size: 12.5px; letter-spacing: -.01em; color: var(--paper); }
 .tg-sub { font-family: var(--font-mono); font-size: 9.5px; color: var(--mute-2); margin-top: 2px; letter-spacing: .04em; }
 .tg-more { display: flex; justify-content: center; padding-top: 4px; }
 .theme-library-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .theme-library-head .count { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
-.tg-compact .tg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 430px; }
-.tg-compact .tg-thumb { padding: 10px; aspect-ratio: 4 / 3.4; }
+.tg-compact .tg-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 430px; }
+.tg-compact .tg-thumb { aspect-ratio: 16 / 10; }
 .tg-compact .tg-title { font-size: 24px; }
 .tg-compact .tg-name { font-size: 11.5px; }
 .tg-compact .tg-filters select { max-width: 112px; }
