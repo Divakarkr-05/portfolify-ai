@@ -230,6 +230,7 @@ export default function Wizard({ initialTheme }) {
       if (method === "manual" && !draft.profile.name.trim()) setReviewTab("profile");
     }
     if (stepId === "reference" && ref.status !== "done") return setError("Analyse a reference URL first, or skip to the next step.");
+    if (stepId === "theme" && !themeById(draft.theme)) patch({ theme: "minimal-dark" });
     if (stepId === "review") {
       if (!draft.profile.name.trim()) {
         setReviewTab("profile");
@@ -267,6 +268,7 @@ export default function Wizard({ initialTheme }) {
     const done = setTimeout(() => {
       const final = {
         ...draft,
+        theme: themeById(draft.theme) ? draft.theme : "minimal-dark",
         name: draft.name && draft.name !== "Untitled portfolio" ? draft.name : `${draft.profile.name || "My"} — Portfolio`,
         slug: `${slugify(draft.profile.name || draft.name)}-${Math.random().toString(36).slice(2, 6)}`,
         source: method || "manual",
