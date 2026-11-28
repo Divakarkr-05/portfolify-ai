@@ -1,0 +1,9 @@
+node_modules
+frontend/node_modules
+data
+qa
+dist
+.git
+*.html
+README.md
+TODO.md

@@ -1,0 +1,947 @@
+"""
+Portfolify AI — backend service.
+
+Responsibilities
+  * PDF text extraction (PyMuPDF) + structured profile extraction (LLM)
+  * Portfolio writing assistance (LLM), with honest "not configured" errors
+  * Reference website analysis (SSRF-guarded fetch + design token synthesis)
+  * Real publishing: each published portfolio gets a live, shareable URL
+  * View tracking for the analytics page
+
+Credentials are read from the environment only and never sent to the browser.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import os
+import re
+import socket
+import time
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urljoin, urlparse
+
+import httpx
+from bs4 import BeautifulSoup
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+try:
+    from . import db as store
+except ImportError:  # pragma: no cover - direct script execution
+    import db as store  # type: ignore
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"
+DATA = ROOT / "data"
+PUBLISHED = DATA / "published"  # legacy local files, read only when present
+VIEWS = DATA / "views"
+
+MODEL = os.getenv("PF_MODEL", "gpt-6-luna")
+
+
+def ai_env() -> tuple[str, str]:
+    """Prefer the platform LLM credentials, fall back to a user-provided provider."""
+    key = os.getenv("MANUS_API_KEY", "").strip()
+    base = os.getenv("MANUS_API_URL", "").strip()
+    if key and base:
+        return key, base.rstrip("/") + "/v1"
+    key = os.getenv("OPENAI_API_KEY", "").strip()
+    base = (os.getenv("OPENAI_API_BASE") or os.getenv("OPENAI_BASE_URL") or "").strip()
+    return key, base
+MAX_PDF_BYTES = 8 * 1024 * 1024
+MAX_PUBLISH_BYTES = 1_500_000
+MAX_REFERENCE_BYTES = 1_500_000
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,59}$")
+
+app = FastAPI(title="Portfolify AI", version="1.0.0", docs_url="/api/docs", redoc_url=None)
+
+
+@app.on_event("startup")
+def prepare_database() -> None:
+    import threading
+
+    threading.Thread(target=store.init, name="db-init", daemon=True).start()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+# ----------------------------------------------------------------------------
+# AI provider (OpenAI-compatible). Configured via environment.
+# ----------------------------------------------------------------------------
+_ai_client = None
+
+
+def ai_status() -> dict:
+    key, _ = ai_env()
+    if not key:
+        return {"configured": False, "mode": "demo", "model": MODEL, "reason": "No AI provider credentials are configured on the server."}
+    return {"configured": True, "mode": "live", "model": MODEL}
+
+
+def ai_client():
+    global _ai_client
+    if _ai_client is None:
+        from openai import OpenAI
+
+        key, base = ai_env()
+        kwargs = {"api_key": key}
+        if base:
+            kwargs["base_url"] = base
+        _ai_client = OpenAI(**kwargs)
+    return _ai_client
+
+
+class AIError(RuntimeError):
+    pass
+
+
+def call_ai(messages: list[dict], *, schema: dict | None = None, name: str = "result", max_tokens: int = 3000) -> Any:
+    if not ai_status()["configured"]:
+        raise AIError("No AI provider is configured on the server.")
+    kwargs: dict[str, Any] = {
+        "model": MODEL,
+        "messages": messages,
+        "max_completion_tokens": max_tokens,
+        "extra_body": {"reasoning": {"effort": "low"}},
+    }
+    if schema:
+        kwargs["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": name, "strict": True, "schema": schema},
+        }
+    try:
+        resp = ai_client().chat.completions.create(**kwargs)
+    except Exception as exc:  # network / provider errors
+        raise AIError(f"AI provider error: {type(exc).__name__}") from exc
+    content = resp.choices[0].message.content if resp.choices else None
+    if not content:
+        raise AIError("The AI provider returned an empty response.")
+    if schema:
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise AIError("The AI provider returned malformed JSON.") from exc
+    return content.strip()
+
+
+# ----------------------------------------------------------------------------
+# Simple in-memory rate limiting for expensive endpoints
+# ----------------------------------------------------------------------------
+_buckets: dict[str, deque] = defaultdict(deque)
+
+
+def rate_limit(request: Request, key: str, limit: int = 20, window: int = 60) -> None:
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
+    bucket = _buckets[f"{key}:{ip}"]
+    now = time.time()
+    while bucket and now - bucket[0] > window:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+    bucket.append(now)
+
+
+# ----------------------------------------------------------------------------
+# Schemas
+# ----------------------------------------------------------------------------
+str_ = {"type": "string"}
+
+
+def arr(item: dict) -> dict:
+    return {"type": "array", "items": item}
+
+
+def obj(props: dict) -> dict:
+    return {"type": "object", "properties": props, "required": list(props.keys()), "additionalProperties": False}
+
+
+PROFILE_SCHEMA = obj(
+    {
+        "name": str_,
+        "title": str_,
+        "intro": str_,
+        "about": str_,
+        "location": str_,
+        "email": str_,
+        "phone": str_,
+        "links": arr(obj({"label": str_, "url": str_})),
+        "skills": arr(obj({"name": str_, "category": str_})),
+        "experience": arr(
+            obj(
+                {
+                    "role": str_,
+                    "company": str_,
+                    "start": str_,
+                    "end": str_,
+                    "location": str_,
+                    "description": str_,
+                    "highlights": arr(str_),
+                }
+            )
+        ),
+        "education": arr(obj({"degree": str_, "school": str_, "start": str_, "end": str_, "details": str_})),
+        "projects": arr(
+            obj({"name": str_, "tagline": str_, "description": str_, "tech": arr(str_), "link": str_, "year": str_, "highlights": arr(str_)})
+        ),
+        "certifications": arr(obj({"name": str_, "issuer": str_, "year": str_})),
+        "achievements": arr(obj({"title": str_, "detail": str_, "year": str_})),
+    }
+)
+
+DESIGN_SCHEMA = obj(
+    {
+        "mood": str_,
+        "summary": str_,
+        "palette": arr(str_),
+        "heading_font": str_,
+        "body_font": str_,
+        "layout": str_,
+        "density": str_,
+        "theme_suggestion": str_,
+        "accent": str_,
+        "radius": str_,
+        "section_order": arr(str_),
+        "notes": str_,
+    }
+)
+
+EXTRACT_SYSTEM = """You extract structured portfolio data from resume text.
+
+Hard rules:
+- Use ONLY information that appears in the resume. Never invent employers, dates, metrics, awards, skills or links.
+- Leave a field as an empty string or empty array when the resume does not contain it.
+- Keep each description concise (1-3 sentences) and in the candidate's own terms. Do not add adjectives that are not supported.
+- "highlights" may contain short bullet points copied or lightly condensed from the resume.
+- Skills should be individual technologies or disciplines, not sentences. Give a short category such as "Languages", "Frontend", "Data", "Design" when inferable.
+- "intro" is a one-sentence professional positioning derived from the resume's own content (max 180 characters).
+- "about" is a 2-4 sentence professional summary grounded strictly in the resume.
+- Normalise dates to a readable form, e.g. "May 2025", "2024", "Present".
+- Links must be absolute URLs when the resume shows them; otherwise empty."""
+
+
+def clean_str(value: Any, limit: int = 4000) -> str:
+    if not isinstance(value, str):
+        return ""
+    return value.strip()[:limit]
+
+
+def normalise_profile(raw: dict) -> dict:
+    p = raw or {}
+    links = [{"label": clean_str(l.get("label"), 40), "url": clean_str(l.get("url"), 300)} for l in p.get("links", []) if isinstance(l, dict)]
+    return {
+        "profile": {
+            "name": clean_str(p.get("name"), 120),
+            "title": clean_str(p.get("title"), 120),
+            "intro": clean_str(p.get("intro"), 300),
+            "about": clean_str(p.get("about"), 2500),
+            "location": clean_str(p.get("location"), 120),
+            "email": clean_str(p.get("email"), 160),
+            "phone": clean_str(p.get("phone"), 60),
+            "avatar": "",
+            "links": [l for l in links if l["label"] or l["url"]],
+        },
+        "skills": [
+            {"name": clean_str(s.get("name"), 60), "category": clean_str(s.get("category"), 40)}
+            for s in p.get("skills", [])
+            if isinstance(s, dict) and clean_str(s.get("name"), 60)
+        ][:40],
+        "experience": [
+            {
+                "role": clean_str(e.get("role"), 120),
+                "company": clean_str(e.get("company"), 120),
+                "start": clean_str(e.get("start"), 40),
+                "end": clean_str(e.get("end"), 40),
+                "location": clean_str(e.get("location"), 80),
+                "description": clean_str(e.get("description"), 1200),
+                "highlights": [clean_str(h, 240) for h in e.get("highlights", []) if clean_str(h, 240)][:6],
+            }
+            for e in p.get("experience", [])
+            if isinstance(e, dict)
+        ][:15],
+        "education": [
+            {
+                "degree": clean_str(e.get("degree"), 160),
+                "school": clean_str(e.get("school"), 160),
+                "start": clean_str(e.get("start"), 40),
+                "end": clean_str(e.get("end"), 40),
+                "details": clean_str(e.get("details"), 600),
+            }
+            for e in p.get("education", [])
+            if isinstance(e, dict)
+        ][:10],
+        "projects": [
+            {
+                "name": clean_str(e.get("name"), 120),
+                "tagline": clean_str(e.get("tagline"), 140),
+                "description": clean_str(e.get("description"), 1500),
+                "tech": [clean_str(t, 40) for t in e.get("tech", []) if clean_str(t, 40)][:12],
+                "link": clean_str(e.get("link"), 300),
+                "year": clean_str(e.get("year"), 12),
+                "highlights": [clean_str(h, 240) for h in e.get("highlights", []) if clean_str(h, 240)][:5],
+            }
+            for e in p.get("projects", [])
+            if isinstance(e, dict)
+        ][:20],
+        "certifications": [
+            {"name": clean_str(c.get("name"), 160), "issuer": clean_str(c.get("issuer"), 120), "year": clean_str(c.get("year"), 12)}
+            for c in p.get("certifications", [])
+            if isinstance(c, dict)
+        ][:15],
+        "achievements": [
+            {"title": clean_str(a.get("title"), 160), "detail": clean_str(a.get("detail"), 400), "year": clean_str(a.get("year"), 12)}
+            for a in p.get("achievements", [])
+            if isinstance(a, dict)
+        ][:15],
+    }
+
+
+# ----------------------------------------------------------------------------
+# Health
+# ----------------------------------------------------------------------------
+@app.get("/api/health")
+def health() -> dict:
+    db = store.status()
+    return {
+        "ok": True,
+        "service": "portfolify-ai",
+        "version": "1.0.0",
+        "ai": ai_status(),
+        "storage": "mysql" if db["ready"] else "unavailable",
+        "database": db,
+        "time": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+# ----------------------------------------------------------------------------
+# Resume extraction
+# ----------------------------------------------------------------------------
+def extract_pdf_text(blob: bytes) -> tuple[str, int]:
+    try:
+        import pymupdf
+    except ImportError:  # pragma: no cover
+        try:
+            import fitz as pymupdf  # type: ignore
+        except ImportError as exc:
+            raise HTTPException(status_code=503, detail="PDF processing is unavailable on this server.") from exc
+    try:
+        doc = pymupdf.open(stream=blob, filetype="pdf")
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="That file could not be read as a PDF. It may be corrupted or password-protected.") from exc
+    if doc.needs_pass:
+        raise HTTPException(status_code=422, detail="This PDF is password-protected. Please upload an unlocked copy.")
+    if doc.page_count > 25:
+        raise HTTPException(status_code=422, detail="That PDF has more than 25 pages. Please upload a resume (1-3 pages).")
+    page_count = doc.page_count
+    parts = []
+    for page in doc:
+        parts.append(page.get_text("text"))
+    doc.close()
+    return "\n".join(parts).strip(), page_count
+
+
+@app.post("/api/extract/resume")
+async def extract_resume(request: Request, file: UploadFile = File(...)) -> dict:
+    rate_limit(request, "extract", limit=12)
+    filename = (file.filename or "").lower()
+    if not (filename.endswith(".pdf") or (file.content_type or "").endswith("pdf")):
+        raise HTTPException(status_code=415, detail="Only PDF resumes are supported. Export your resume as a PDF and try again.")
+    blob = await file.read()
+    if len(blob) > MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="That PDF is larger than 8 MB. Please upload a smaller file.")
+    if not blob.startswith(b"%PDF"):
+        raise HTTPException(status_code=422, detail="That file does not look like a valid PDF.")
+    text, pages = extract_pdf_text(blob)
+    if len(text) < 80:
+        raise HTTPException(
+            status_code=422,
+            detail="No selectable text was found — this PDF is probably a scan. Use the manual entry option instead.",
+        )
+    if not ai_status()["configured"]:
+        return {"engine": "local", "rawText": text[:40000], "pages": pages, "profile": None,
+                "warning": "No AI provider is configured, so this resume was not AI-parsed. The browser's local parser will be used instead."}
+    try:
+        result = call_ai(
+            [{"role": "system", "content": EXTRACT_SYSTEM}, {"role": "user", "content": f"Resume text:\n\n{text[:30000]}"}],
+            schema=PROFILE_SCHEMA,
+            name="profile",
+            max_tokens=4000,
+        )
+    except AIError as exc:
+        return {"engine": "local", "rawText": text[:40000], "pages": pages, "profile": None,
+                "warning": f"AI extraction failed ({exc}). The browser's local parser will be used instead."}
+    return {"engine": "ai", "model": MODEL, "pages": pages, "rawText": text[:40000], "profile": normalise_profile(result)}
+
+
+class TextPayload(BaseModel):
+    text: str = Field(min_length=20, max_length=60000)
+
+
+@app.post("/api/extract/text")
+def extract_text(request: Request, payload: TextPayload) -> dict:
+    rate_limit(request, "extract", limit=12)
+    if not ai_status()["configured"]:
+        return {"engine": "local", "rawText": payload.text, "profile": None, "pages": 0,
+                "warning": "No AI provider is configured; the local parser will be used."}
+    try:
+        result = call_ai(
+            [{"role": "system", "content": EXTRACT_SYSTEM}, {"role": "user", "content": f"Resume text:\n\n{payload.text[:30000]}"}],
+            schema=PROFILE_SCHEMA,
+            name="profile",
+            max_tokens=4000,
+        )
+    except AIError as exc:
+        return {"engine": "local", "rawText": payload.text, "profile": None, "pages": 0, "warning": f"AI extraction failed ({exc})."}
+    return {"engine": "ai", "model": MODEL, "pages": 0, "rawText": payload.text, "profile": normalise_profile(result)}
+
+
+# ----------------------------------------------------------------------------
+# Writing assistance
+# ----------------------------------------------------------------------------
+TASKS = {
+    "headline": "Write 3 alternative professional headlines (one line each, max 80 characters). No numbering, separate them with blank lines.",
+    "about": "Rewrite the About section as 2 short paragraphs (max 110 words total) in first person, grounded strictly in the context. Keep the person's own achievements; add no new facts.",
+    "project": "Improve this project description: lead with the problem, then the build, then the outcome. Max 90 words, first person, no invented metrics. Give one version plus one sentence of rationale.",
+    "experience": "Improve these experience descriptions: start each bullet with a strong verb, keep facts intact, max 60 words each. Give the improved bullets only.",
+    "skills": "Suggest skills worth listing, using only technologies mentioned in the context plus clearly related tools. Label each as 'in your content' or 'worth adding if true'. Max 10 bullets.",
+    "summary": "Write a 2-sentence professional summary (max 55 words) grounded strictly in the context.",
+    "missing": "Identify what is missing or weak in this portfolio, in priority order. Max 7 short bullets, each with a concrete fix.",
+}
+
+TASK_SYSTEM = """You are a senior portfolio copywriter for a portfolio-builder product.
+
+Absolute rules:
+- Use ONLY facts found in the provided portfolio context. Never invent employers, job titles, dates, metrics, technologies, awards or clients.
+- If a measurable result is not in the context, describe the work qualitatively instead of inventing numbers.
+- Never add claims the person cannot verify.
+- Plain text only, no markdown headings, no preamble like "Here are...".
+- Match the person's seniority; keep it professional and specific, never generic filler."""
+
+
+class AssistPayload(BaseModel):
+    task: str
+    context: dict = Field(default_factory=dict)
+    instruction: str = ""
+
+
+def compact_context(ctx: dict) -> str:
+    p = ctx.get("profile", {}) or {}
+    lines = [
+        f"Name: {p.get('name','')}",
+        f"Title: {p.get('title','')}",
+        f"Location: {p.get('location','')}",
+        f"Intro: {p.get('intro','')}",
+        f"About: {p.get('about','')}",
+        "Skills: " + ", ".join(s.get("name", "") for s in ctx.get("skills", [])[:25]),
+    ]
+    for e in ctx.get("experience", [])[:6]:
+        lines.append(f"Experience: {e.get('role','')} at {e.get('company','')} ({e.get('start','')}-{e.get('end','')}). {e.get('description','')}")
+    for e in ctx.get("projects", [])[:6]:
+        lines.append(f"Project: {e.get('name','')} — {e.get('tagline','')} [{', '.join(e.get('tech', []))}] {e.get('description','')}")
+    for e in ctx.get("education", [])[:3]:
+        lines.append(f"Education: {e.get('degree','')}, {e.get('school','')} ({e.get('start','')}-{e.get('end','')}). {e.get('details','')}")
+    for c in ctx.get("certifications", [])[:5]:
+        lines.append(f"Certification: {c.get('name','')} — {c.get('issuer','')} {c.get('year','')}")
+    for a in ctx.get("achievements", [])[:5]:
+        lines.append(f"Achievement: {a.get('title','')} — {a.get('detail','')} {a.get('year','')}")
+    target = ctx.get("target") or {}
+    if target:
+        lines.append(f"TARGET FIELD: {target.get('field','')} — current value: {target.get('value','')}")
+    return "\n".join(l for l in lines if l.split(": ", 1)[-1].strip())
+
+
+@app.post("/api/ai/assist")
+def assist(request: Request, payload: AssistPayload) -> dict:
+    rate_limit(request, "assist", limit=30)
+    if payload.task not in TASKS:
+        raise HTTPException(status_code=422, detail="Unknown writing task.")
+    status = ai_status()
+    if not status["configured"]:
+        raise HTTPException(status_code=503, detail="No AI provider is configured on this server. The assistant is running in demo mode.")
+    context = compact_context(payload.context)[:12000]
+    user = f"{TASKS[payload.task]}\n\nPortfolio context:\n{context or '(empty portfolio)'}"
+    if payload.instruction.strip():
+        user += f"\n\nExtra instruction from the user (respect it, but never invent facts): {payload.instruction.strip()[:600]}"
+    try:
+        text = call_ai(
+            [{"role": "system", "content": TASK_SYSTEM}, {"role": "user", "content": user}],
+            max_tokens=1200,
+        )
+    except AIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"text": text, "engine": "ai", "model": MODEL, "task": payload.task}
+
+
+# ----------------------------------------------------------------------------
+# Reference website analysis
+# ----------------------------------------------------------------------------
+BLOCKED_HOSTS = {"localhost", "localhost.localdomain", "metadata.google.internal", "metadata"}
+
+
+def assert_public_url(url: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=422, detail="Only http:// and https:// URLs can be analysed.")
+    host = (parsed.hostname or "").lower().strip(".")
+    if not host:
+        raise HTTPException(status_code=422, detail="That URL has no hostname.")
+    if host in BLOCKED_HOSTS or host.endswith(".local") or host.endswith(".internal"):
+        raise HTTPException(status_code=422, detail="Internal or local addresses cannot be analysed.")
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=422, detail="That domain could not be resolved.") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            raise HTTPException(status_code=422, detail="That address resolves to a private network and cannot be analysed.")
+    return url
+
+
+def fetch_reference(url: str) -> tuple[str, str, bytes]:
+    headers = {"User-Agent": "PortfolifyBot/0.1 (+portfolio reference analysis)", "Accept": "text/html,application/xhtml+xml"}
+    current = url
+    with httpx.Client(timeout=httpx.Timeout(8.0), follow_redirects=False, headers=headers) as client:
+        for _ in range(4):
+            assert_public_url(current)
+            try:
+                with client.stream("GET", current) as resp:
+                    if resp.status_code in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("location")
+                        if not loc:
+                            raise HTTPException(status_code=422, detail="The site redirected without a destination.")
+                        current = urljoin(current, loc)
+                        continue
+                    if resp.status_code >= 400:
+                        raise HTTPException(status_code=422, detail=f"The reference site responded with HTTP {resp.status_code}.")
+                    ctype = resp.headers.get("content-type", "")
+                    if "html" not in ctype:
+                        raise HTTPException(status_code=422, detail="That URL is not an HTML page.")
+                    chunks, size = [], 0
+                    for chunk in resp.iter_bytes():
+                        size += len(chunk)
+                        if size > MAX_REFERENCE_BYTES:
+                            raise HTTPException(status_code=413, detail="That page is too large to analyse (over 1.5 MB).")
+                        chunks.append(chunk)
+                    return current, ctype, b"".join(chunks)
+            except HTTPException:
+                raise
+            except httpx.TimeoutException as exc:
+                raise HTTPException(status_code=504, detail="The reference site took too long to respond.") from exc
+            except httpx.HTTPError as exc:
+                raise HTTPException(status_code=502, detail="The reference site could not be reached.") from exc
+    raise HTTPException(status_code=422, detail="Too many redirects on the reference site.")
+
+
+HEX_RE = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b")
+RGB_RE = re.compile(r"rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})")
+
+
+def hex_to_rgb(h: str) -> tuple[int, int, int]:
+    h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def saturation(rgb: tuple[int, int, int]) -> float:
+    mx, mn = max(rgb), min(rgb)
+    return 0 if mx == 0 else (mx - mn) / mx
+
+
+def analyse_html(html: str, final_url: str) -> dict:
+    soup = BeautifulSoup(html, "html.parser")
+    # capture CSS before stripping it
+    inline_styles = " ".join(s.get("style") or "" for s in soup.find_all(style=True))
+    style_blocks = " ".join(st.get_text() for st in soup.find_all("style"))
+    style_text = f"{inline_styles} {style_blocks}"[:600000]
+    for tag in soup(["script", "style", "noscript", "svg"]):
+        tag.decompose()
+
+    title = (soup.title.string or "").strip() if soup.title and soup.title.string else ""
+    meta = soup.find("meta", attrs={"name": "description"})
+    description = (meta.get("content") or "").strip() if meta else ""
+
+    # colour candidates from inline styles + stylesheet links
+    css_links = [link.get("href") for link in soup.find_all("link", rel=lambda v: v and "stylesheet" in v)]
+    font_links = [h for h in css_links if h and "fonts.googleapis" in h]
+    font_names = re.findall(r"family=([A-Za-z+0-9]+)", " ".join(font_links))
+    font_names = [f.replace("+", " ") for f in font_names][:4]
+    font_names += [f for f in re.findall(r"font-family\s*:\s*([^;\"'}]+)", style_text)[:6]]
+
+    hexes = HEX_RE.findall(style_text)
+    rgb = RGB_RE.findall(style_text)
+    counts: dict[str, int] = defaultdict(int)
+    for h in hexes:
+        counts[h.lower()] += 1
+    for r, g, b in rgb:
+        try:
+            counts["#%02x%02x%02x" % (int(r), int(g), int(b))] += 1
+        except ValueError:
+            continue
+    # keep distinct, readable colours; prefer saturated ones for accents
+    seen, palette = set(), []
+    for colour, _ in sorted(counts.items(), key=lambda kv: -kv[1]):
+        if colour in seen:
+            continue
+        seen.add(colour)
+        palette.append(colour)
+        if len(palette) >= 8:
+            break
+
+    bg = None
+    body_style = soup.body.get("style", "") if soup.body else ""
+    m = re.search(r"background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})", body_style)
+    if m:
+        bg = m.group(1).lower()
+    if not bg:
+        m = re.search(r"(?:^|[}\s])(?:html|body|:root)[^{]{0,80}\{[^}]{0,400}?background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})", style_text)
+        if m:
+            bg = m.group(1).lower()
+    dark = bool(bg and sum(hex_to_rgb(bg)) < 300)
+    if not bg and palette:
+        dark = sum(hex_to_rgb(palette[0])) < 200
+
+    nav_links = len(soup.select("nav a")) or len(soup.select("header a"))
+    headings = [h.get_text(" ", strip=True)[:60] for h in soup.find_all(["h1", "h2"])][:10]
+    sections = len(soup.find_all("section")) or len(soup.find_all("h2"))
+    images = len(soup.find_all("img"))
+    text = soup.get_text(" ", strip=True)
+    links = [a.get("href") for a in soup.find_all("a", href=True)][:40]
+    socials = sorted({re.sub(r"^https?://(www\.)?", "", l).split("/")[0] for l in links if re.search(r"github|linkedin|dribbble|behance|twitter|x\.com|medium|youtube", l or "")})
+
+    # layout heuristics
+    gridish = len(re.findall(r"display\s*:\s*grid|grid-template", style_text)) > 2
+    centred = bool(re.search(r"text-align\s*:\s*center", style_text))
+    has_sidebar = bool(soup.select("aside")) or nav_links > 8
+
+    return {
+        "title": title[:140],
+        "description": description[:300],
+        "final_url": final_url,
+        "palette": palette[:6],
+        "background": bg,
+        "dark": dark,
+        "font_names": font_names,
+        "nav_links": nav_links,
+        "sections": sections,
+        "images": images,
+        "headings": headings,
+        "socials": socials[:6],
+        "text_chars": len(text),
+        "grid": gridish,
+        "centred": centred,
+        "sidebar": has_sidebar,
+    }
+
+
+def heuristic_design(facts: dict) -> dict:
+    palette = facts.get("palette") or []
+    accent = next((c for c in palette if saturation(hex_to_rgb(c)) > 0.35), "#e9a93f")
+    serif = any(re.search(r"serif|playfair|newsreader|fraunces|lora|merriweather|garamond|tiempos|gt-super", f, re.I) for f in facts.get("font_names", []))
+    mono = any(re.search(r"mono|jetbrains|fira code|ibm plex mono", f, re.I) for f in facts.get("font_names", []))
+    layout = "sidebar" if facts.get("sidebar") else "centred" if facts.get("centred") else "grid" if facts.get("grid") else "editorial"
+    theme = "minimal-light"
+    if facts.get("dark"):
+        theme = "minimal-dark"
+    if facts.get("grid") and not facts.get("dark"):
+        theme = "corporate"
+    return {
+        "mood": "dark, technical and minimal" if facts.get("dark") else "bright, editorial and calm",
+        "summary": f"A {layout} layout with {facts.get('sections', 0)} visible sections and roughly {facts.get('nav_links', 0)} navigation links.",
+        "palette": palette[:6] or ["#faf7f0", "#1d1d1b", "#b4552d"],
+        "heading_font": "serif" if serif else "mono" if mono else "sans",
+        "body_font": "sans",
+        "layout": layout,
+        "density": "compact" if facts.get("text_chars", 0) > 6000 else "comfortable",
+        "theme_suggestion": theme,
+        "accent": accent,
+        "radius": "soft" if facts.get("grid") else "sharp",
+        "section_order": [],
+        "notes": "Suggested by local heuristics from the page's markup (AI synthesis unavailable).",
+        "_engine": "heuristic",
+    }
+
+
+class ReferencePayload(BaseModel):
+    url: str = Field(min_length=6, max_length=2000)
+
+
+@app.post("/api/analyze/reference")
+def analyze_reference(request: Request, payload: ReferencePayload) -> dict:
+    rate_limit(request, "reference", limit=10)
+    raw = payload.url.strip()
+    if not re.match(r"^https?://", raw, re.I):
+        raw = "https://" + raw
+    assert_public_url(raw)
+    final_url, _, body = fetch_reference(raw)
+    try:
+        html = body.decode("utf-8", errors="replace")
+    except Exception as exc:  # pragma: no cover
+        raise HTTPException(status_code=422, detail="The page could not be decoded.") from exc
+    facts = analyse_html(html, final_url)
+
+    design = heuristic_design(facts)
+    engine = "heuristic"
+    if ai_status()["configured"]:
+        try:
+            brief = call_ai(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a design analyst for a portfolio builder. Given measured facts about a reference "
+                            "portfolio website, infer its design language and propose an ORIGINAL design direction inspired "
+                            "by it. Do not copy copy, names, branding or assets. Return hex colours only. "
+                            "heading_font must be one of: serif, sans, mono, display. radius: sharp|default|soft. "
+                            "theme_suggestion must be one of: minimal-dark, minimal-light, creative-dev, corporate, modern-glass."
+                        ),
+                    },
+                    {"role": "user", "content": json.dumps(facts, ensure_ascii=False)[:8000]},
+                ],
+                schema=DESIGN_SCHEMA,
+                name="design",
+                max_tokens=1500,
+            )
+            design = {**design, **{k: v for k, v in brief.items() if v not in (None, "", [])}}
+            engine = "ai"
+        except AIError:
+            engine = "heuristic"
+    design["_engine"] = engine
+    return {"analysis": design, "facts": facts, "engine": engine, "model": MODEL if engine == "ai" else None}
+
+
+# ----------------------------------------------------------------------------
+# Publishing
+# ----------------------------------------------------------------------------
+class PublishPayload(BaseModel):
+    slug: str
+    data: dict
+
+
+def valid_slug(slug: str) -> str:
+    if not SLUG_RE.match(slug):
+        raise HTTPException(status_code=422, detail="Invalid portfolio address.")
+    return slug
+
+
+def public_base(request: Request) -> str:
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc)).split(",")[0].strip()
+    return f"{proto}://{host}"
+
+
+@app.post("/api/publish")
+def publish(request: Request, payload: PublishPayload) -> dict:
+    rate_limit(request, "publish", limit=30)
+    blob = json.dumps(payload.data)
+    if len(blob.encode("utf-8")) > MAX_PUBLISH_BYTES:
+        raise HTTPException(status_code=413, detail="This portfolio is too large to publish (over 1.5 MB). Try removing the uploaded photo.")
+    valid_slug(payload.slug)
+    try:
+        record = store.save_portfolio(payload.slug, payload.data)
+    except Exception as exc:  # database unavailable
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now. Please try again in a moment.") from exc
+    return {"slug": payload.slug, "url": f"{public_base(request)}/p/{payload.slug}", "publishedAt": record["publishedAt"], "updatedAt": record["updatedAt"]}
+
+
+class SlugPayload(BaseModel):
+    slug: str
+
+
+@app.post("/api/unpublish")
+def unpublish(payload: SlugPayload) -> dict:
+    valid_slug(payload.slug)
+    try:
+        ok = store.set_published(payload.slug, False)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
+    if not ok:
+        raise HTTPException(status_code=404, detail="That portfolio has not been published.")
+    return {"slug": payload.slug, "published": False}
+
+
+def load_published(slug: str) -> dict:
+    valid_slug(slug)
+    try:
+        record = store.get_portfolio(slug)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
+    if not record:
+        raise HTTPException(status_code=404, detail="This portfolio has not been published.")
+    return record
+
+
+@app.get("/api/published/{slug}")
+def get_published(slug: str) -> dict:
+    record = load_published(slug)
+    if not record.get("published"):
+        raise HTTPException(status_code=410, detail="This portfolio has been unpublished.")
+    return {"slug": slug, "data": record["data"], "publishedAt": record["publishedAt"]}
+
+
+# ----------------------------------------------------------------------------
+# View tracking + analytics
+# ----------------------------------------------------------------------------
+def source_for(ref: str) -> str:
+    if not ref:
+        return "Direct"
+    try:
+        host = urlparse(ref).hostname or "Direct"
+        return host.replace("www.", "")
+    except ValueError:
+        return "Direct"
+
+
+class ViewPayload(BaseModel):
+    ref: str = ""
+
+
+@app.post("/api/view/{slug}")
+def record_view(slug: str, request: Request, payload: ViewPayload | None = None) -> dict:
+    record = load_published(slug)
+    if not record.get("published"):
+        raise HTTPException(status_code=410, detail="This portfolio is unpublished.")
+    ref = (payload.ref if payload else "") or ""
+    if not ref and request:
+        ref = request.headers.get("referer", "")
+    try:
+        store.record_view(slug, source_for(ref))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
+    return {"ok": True}
+
+
+def series(daily: dict, days: int = 14) -> list[dict]:
+    out = []
+    today = datetime.now(timezone.utc).date()
+    for i in range(days - 1, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        out.append({"date": d, "views": int(daily.get(d, 0))})
+    return out
+
+
+def analytics_for(slug: str) -> dict:
+    valid_slug(slug)
+    try:
+        data = store.views_summary(slug)
+        rec = store.get_portfolio(slug)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
+    published = bool(rec and rec.get("published"))
+    updated = rec.get("updatedAt") if rec else None
+    return {
+        "slug": slug,
+        "views": data["views"],
+        "daily": data["daily"],
+        "sources": data["sources"],
+        "recent": data["recent"],
+        "published": published,
+        "updatedAt": updated,
+    }
+
+
+@app.get("/api/analytics/{slug}")
+def analytics(slug: str) -> dict:
+    return analytics_for(slug)
+
+
+@app.get("/api/analytics")
+def analytics_all() -> dict:
+    try:
+        rows = store.published_portfolios()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
+    total = 0
+    items = []
+    for rec in rows:
+        slug = rec["slug"]
+        a = analytics_for(slug)
+        total += a["views"]
+        name = ((rec.get("data", {}) or {}).get("profile", {}) or {}).get("name") or slug
+        items.append({"slug": slug, "name": name, "views": a["views"]})
+    return {"totalViews": total, "portfolios": sorted(items, key=lambda x: -x["views"])}
+
+
+# ----------------------------------------------------------------------------
+# Public portfolio page
+# ----------------------------------------------------------------------------
+@app.get("/p/{slug}", response_class=HTMLResponse)
+def public_page(slug: str) -> HTMLResponse:
+    try:
+        record = load_published(slug)
+    except HTTPException as exc:
+        return HTMLResponse(
+            f"""<!doctype html><html><head><meta charset="utf-8"><title>Portfolio not found</title>
+            <style>body{{background:#0a0a0b;color:#f4f0e8;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center}}
+            a{{color:#e9a93f}}</style></head><body><div><h1 style="font-weight:500">This portfolio isn't available</h1>
+            <p style="color:#8f8b83">{"It has been unpublished or the link is incorrect." if exc.status_code in (404, 410) else exc.detail}</p>
+            <p><a href="/">Go to Portfolify AI</a></p></div></body></html>""",
+            status_code=exc.status_code,
+        )
+    if not record.get("published"):
+        return HTMLResponse("<h1>This portfolio has been unpublished.</h1>", status_code=410)
+    data = record["data"]
+    name = (data.get("profile", {}) or {}).get("name") or "Portfolio"
+    title = (data.get("profile", {}) or {}).get("title") or "Portfolio"
+    about = ((data.get("profile", {}) or {}).get("about") or (data.get("profile", {}) or {}).get("intro") or "")[:180]
+    safe = json.dumps(data).replace("</", "<\\/")
+    html = f"""<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(name)} — {escape(title)}</title>
+<meta name="description" content="{escape(about)}">
+<meta property="og:title" content="{escape(name)} — {escape(title)}">
+<meta property="og:description" content="{escape(about)}">
+<meta property="og:type" content="profile">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<script>window.__PORTFOLIO__={safe};window.__PF_SLUG__={json.dumps(slug)};</script>
+</head><body><div id="root"></div><script src="/app.js"></script>
+<script>fetch('/api/view/{slug}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{ref:document.referrer||''}})}}).catch(function(){{}});</script>
+</body></html>"""
+    return HTMLResponse(html)
+
+
+def escape(value: str) -> str:
+    return (
+        str(value)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+# ----------------------------------------------------------------------------
+# Route manifest (served for platform tooling)
+# ----------------------------------------------------------------------------
+@app.get("/manus-routes.json", include_in_schema=False)
+def routes_manifest():
+    path = ROOT / "manus-routes.json"
+    if path.exists():
+        return JSONResponse(json.loads(path.read_text("utf-8")))
+    return JSONResponse({"routes": [{"path": "/", "title": "Portfolify AI"}]})
+
+
+# ----------------------------------------------------------------------------
+# Static app
+# ----------------------------------------------------------------------------
+if DIST.exists():
+    app.mount("/", StaticFiles(directory=str(DIST), html=True), name="app")
+else:  # pragma: no cover
+    @app.get("/")
+    def missing_build():
+        return JSONResponse({"detail": "Frontend build not found. Run `node build.mjs`."}, status_code=503)

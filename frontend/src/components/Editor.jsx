@@ -1,0 +1,503 @@
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { Icon } from "./Icons.jsx";
+import { Portfolio } from "./Portfolio.jsx";
+import { Scaled, Modal, navigate, toast, copyText, ConfirmDialog } from "./ui.jsx";
+import {
+  ProfileFields,
+  LinksEditor,
+  SkillsEditor,
+  ProjectsEditor,
+  ExperienceEditor,
+  EducationEditor,
+  CertificationsEditor,
+  AchievementsEditor,
+} from "./Editors.jsx";
+import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
+import { THEMES, ACCENTS, FONT_STACKS } from "../lib/themes.js";
+import { auditPortfolio, SECTION_DEFS } from "../lib/profile.js";
+import { api } from "../lib/api.js";
+import { exportPortfolioHtml } from "../lib/publish.js";
+import AIAssistant from "./AIAssistant.jsx";
+
+const CONTENT_GROUPS = [
+  { id: "profile", label: "Profile", icon: "user" },
+  { id: "links", label: "Links", icon: "link" },
+  { id: "skills", label: "Skills", icon: "spark" },
+  { id: "projects", label: "Projects", icon: "grid" },
+  { id: "experience", label: "Experience", icon: "briefcase" },
+  { id: "education", label: "Education", icon: "cap" },
+  { id: "certifications", label: "Certifications", icon: "award" },
+  { id: "achievements", label: "Achievements", icon: "trophy" },
+];
+
+function useDebouncedSave(portfolio, setSaveState) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setSaveState("saving");
+    const t = setTimeout(() => {
+      const saved = savePortfolio(portfolio);
+      setSaveState("saved");
+      // keep a published copy in sync
+      if (saved.status === "published" && saved.slug) {
+        api.publish(saved.slug, saved).catch(() => {
+          /* server unavailable — the local draft is still saved */
+        });
+      }
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portfolio]);
+}
+
+export default function Editor({ id, onExit }) {
+  useWorkspace();
+  const existing = getPortfolio(id);
+  const [p, setP] = useState(existing);
+  const [tab, setTab] = useState("content");
+  const [open, setOpen] = useState({ profile: true, projects: false });
+  const [device, setDevice] = useState("desktop");
+  const [saveState, setSaveState] = useState("saved");
+  const [aiOpen, setAiOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [unpublishOpen, setUnpublishOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [dragId, setDragId] = useState(null);
+  const [pub, setPub] = useState({ status: existing?.status === "published" ? "published" : "idle", url: existing?.publishedUrl || "", error: "" });
+  const [health, setHealth] = useState(null);
+
+  useEffect(() => {
+    api.health().then(setHealth);
+  }, []);
+
+  useDebouncedSave(p, setSaveState);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (p) {
+          savePortfolio(p);
+          setSaveState("saved");
+          toast("Draft saved to this browser");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [p]);
+
+  if (!existing || !p) {
+    return (
+      <div className="app" style={{ display: "grid", placeItems: "center" }}>
+        <div className="empty-state">
+          <span className="glyph"><Icon name="folder" /></span>
+          <h3>This portfolio doesn't exist</h3>
+          <p>It may have been deleted, or the link is out of date.</p>
+          <button className="btn btn-primary btn-sm" onClick={onExit}>Back to dashboard</button>
+        </div>
+      </div>
+    );
+  }
+
+  const update = (patch, snapshot = true) => {
+    if (snapshot) setHistory((h) => [...h.slice(-19), p]);
+    setP({ ...p, ...patch });
+  };
+
+  const undo = () => {
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    setP(prev);
+    toast("Reverted one step", "info");
+  };
+
+  const resetDesign = () => {
+    setHistory((h) => [...h.slice(-19), p]);
+    setP({ ...p, design: { accent: "", headingFont: "default", radius: "default", density: "default", scale: 1 } });
+    toast("Design reset to the theme defaults", "info");
+  };
+
+  const audit = auditPortfolio(p);
+
+  const applySuggestion = (task, value) => {
+    setHistory((h) => [...h.slice(-19), p]);
+    if (task === "headline") setP({ ...p, profile: { ...p.profile, title: value.replace(/^["“]|["”]$/g, "").slice(0, 120) } });
+    else if (task === "about") setP({ ...p, profile: { ...p.profile, about: value } });
+    else if (task === "summary") setP({ ...p, profile: { ...p.profile, intro: value } });
+    else if (task === "project" && p.projects[0]) {
+      const cleaned = value.split("\n").filter((l) => !l.startsWith("(") && !/^rationale/i.test(l)).join("\n").replace(/^(Improved|Version:?)\s*/i, "").trim();
+      setP({ ...p, projects: p.projects.map((x, i) => (i === 0 ? { ...x, description: cleaned || x.description } : x)) });
+    } else if (task === "experience" && p.experience[0]) {
+      setP({ ...p, experience: p.experience.map((x, i) => (i === 0 ? { ...x, description: value.split("\n\n")[0].slice(0, 800) } : x)) });
+    }
+  };
+
+  async function doPublish() {
+    setPub((x) => ({ ...x, status: "working", error: "" }));
+    try {
+      const slug = p.slug || `${(p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34)}-${Math.random().toString(36).slice(2, 6)}`;
+      const res = await api.publish(slug, { ...p, slug, status: "published", publishedAt: Date.now(), publishedUrl: "" });
+      const next = { ...p, slug, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() };
+      setP(next);
+      savePortfolio(next, { touch: false });
+      setPub({ status: "published", url: res.url, error: "" });
+      logActivity("publish", `Published “${next.name}” to ${res.url}`);
+      toast("Published — the link is live", "ok");
+    } catch (err) {
+      setPub({ status: "error", url: "", error: err.message });
+    }
+  }
+
+  async function doUnpublish() {
+    setPub((x) => ({ ...x, status: "working" }));
+    try {
+      await api.unpublish(p.slug);
+      const next = { ...p, status: "draft", publishedUrl: "" };
+      setP(next);
+      savePortfolio(next, { touch: false });
+      setPub({ status: "idle", url: "", error: "" });
+      logActivity("unpublish", `Unpublished “${next.name}”`);
+      toast("Portfolio unpublished — the link now shows an 'unpublished' page", "info");
+    } catch (err) {
+      setPub({ status: "error", error: err.message });
+    }
+  }
+
+  async function doExport() {
+    try {
+      await exportPortfolioHtml(p);
+      toast("Standalone HTML downloaded — open it anywhere", "ok");
+      logActivity("export", `Exported “${p.name}” as a standalone page`);
+    } catch (err) {
+      toast(err.message || "Export failed", "err");
+    }
+  }
+
+  function moveSection(idx, dir) {
+    const sections = [...p.sections];
+    const target = idx + dir;
+    if (target < 0 || target >= sections.length) return;
+    [sections[idx], sections[target]] = [sections[target], sections[idx]];
+    update({ sections });
+  }
+
+  function onDropSection(targetId) {
+    if (!dragId || dragId === targetId) return;
+    const sections = [...p.sections];
+    const from = sections.findIndex((s) => s.id === dragId);
+    const to = sections.findIndex((s) => s.id === targetId);
+    if (from < 0 || to < 0) return;
+    const [moved] = sections.splice(from, 1);
+    sections.splice(to, 0, moved);
+    update({ sections });
+    setDragId(null);
+  }
+
+  const themeName = THEMES.find((t) => t.id === p.theme)?.name;
+  const hiddenCount = p.sections.filter((s) => !s.visible).length;
+
+  return (
+    <div className="editor">
+      <header className="editor-top">
+        <button className="icon-btn bordered" onClick={onExit} title="Back to dashboard" aria-label="Back to dashboard"><Icon name="arrowLeft" size={16} /></button>
+        <div className="editor-name">
+          <input
+            value={p.name}
+            aria-label="Portfolio name"
+            onInput={(e) => update({ name: e.target.value }, false)}
+          />
+          <span className={`chip ${p.status === "published" ? "published" : "draft"}`} style={{ height: 22 }}>
+            <span className="dot" />{p.status === "published" ? "Published" : "Draft"}
+          </span>
+        </div>
+        <span className={`save-state ${saveState}`}><span className="dot" />{saveState === "saving" ? "Saving…" : "Saved locally"}</span>
+
+        <div className="spacer" />
+
+        <div className="segmented" style={{ marginRight: 4 }}>
+          <button className={device === "desktop" ? "active" : ""} onClick={() => setDevice("desktop")} title="Desktop preview"><Icon name="monitor" size={14} />Desktop</button>
+          <button className={device === "mobile" ? "active" : ""} onClick={() => setDevice("mobile")} title="Mobile preview"><Icon name="mobile" size={14} />Mobile</button>
+        </div>
+        <button className="icon-btn bordered" onClick={undo} disabled={!history.length} title="Undo last change" aria-label="Undo"><Icon name="undo" size={16} /></button>
+        <button className="icon-btn bordered" onClick={() => navigate(`/preview/p/${p.id}`)} title="Open full-page preview" aria-label="Full preview"><Icon name="eye" size={16} /></button>
+        <button className="btn btn-ghost btn-sm" onClick={doExport}><Icon name="download" size={14} />Export HTML</button>
+        <button className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)}>
+          <Icon name={p.status === "published" ? "refresh" : "rocket"} size={14} />
+          {p.status === "published" ? "Update live" : "Publish"}
+        </button>
+      </header>
+
+      <div className="editor-body">
+        <aside className="editor-panel">
+          <div className="editor-tabs" role="tablist">
+            <button role="tab" className={`editor-tab ${tab === "content" ? "active" : ""}`} onClick={() => setTab("content")}><Icon name="edit" size={13} />Content</button>
+            <button role="tab" className={`editor-tab ${tab === "design" ? "active" : ""}`} onClick={() => setTab("design")}><Icon name="palette" size={13} />Design</button>
+            <button role="tab" className={`editor-tab ${tab === "sections" ? "active" : ""}`} onClick={() => setTab("sections")}><Icon name="layers" size={13} />Sections</button>
+          </div>
+
+          <div className="editor-panel-body">
+            {tab === "content" && (
+              <div>
+                <div className="row gap-8" style={{ marginBottom: 14, justifyContent: "space-between" }}>
+                  <span className="field-hint">Changes save automatically.</span>
+                  <span className="chip" style={{ height: 22 }}>{audit.score}% complete</span>
+                </div>
+                {CONTENT_GROUPS.map((g) => {
+                  const isOpen = open[g.id];
+                  const counts = { profile: 1, links: p.profile.links.length, skills: p.skills.length, projects: p.projects.length, experience: p.experience.length, education: p.education.length, certifications: p.certifications.length, achievements: p.achievements.length };
+                  return (
+                    <div className={`acc-group ${isOpen ? "open" : ""}`} key={g.id}>
+                      <button className="acc-head" onClick={() => setOpen({ ...open, [g.id]: !isOpen })} aria-expanded={isOpen}>
+                        <span className="g-icon"><Icon name={g.icon} size={12} /></span>
+                        {g.label}
+                        <span className="mono" style={{ fontSize: 10, color: "var(--mute-2)", marginLeft: "auto" }}>{counts[g.id]}</span>
+                        <span className="chev"><Icon name="chevronRight" size={13} /></span>
+                      </button>
+                      {isOpen && (
+                        <div className="acc-body">
+                          {g.id === "profile" && <ProfileFields profile={p.profile} onChange={(profile) => update({ profile }, false)} />}
+                          {g.id === "links" && <LinksEditor links={p.profile.links} onChange={(links) => update({ profile: { ...p.profile, links } }, false)} />}
+                          {g.id === "skills" && <SkillsEditor items={p.skills} onChange={(skills) => update({ skills }, false)} />}
+                          {g.id === "projects" && <ProjectsEditor items={p.projects} onChange={(projects) => update({ projects })} />}
+                          {g.id === "experience" && <ExperienceEditor items={p.experience} onChange={(experience) => update({ experience })} />}
+                          {g.id === "education" && <EducationEditor items={p.education} onChange={(education) => update({ education })} />}
+                          {g.id === "certifications" && <CertificationsEditor items={p.certifications} onChange={(certifications) => update({ certifications }, false)} />}
+                          {g.id === "achievements" && <AchievementsEditor items={p.achievements} onChange={(achievements) => update({ achievements })} />}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <button className="btn btn-ghost btn-sm btn-block mt-12" onClick={() => setAiOpen(true)}>
+                  <Icon name="wand" size={14} />Ask the AI assistant for help
+                </button>
+              </div>
+            )}
+
+            {tab === "design" && (
+              <div>
+                <div className="design-row">
+                  <label>Template</label>
+                  <div className="font-options">
+                    {THEMES.map((t) => (
+                      <div key={t.id} className={`font-option ${p.theme === t.id ? "active" : ""}`} onClick={() => update({ theme: t.id })} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && update({ theme: t.id })}>
+                        <div>
+                          <div className="f-name" style={{ fontFamily: t.headingFont.includes("Newsreader") ? "Newsreader, serif" : "Space Grotesk, sans-serif" }}>{t.name}</div>
+                          <div className="f-meta">{t.tagline}</div>
+                        </div>
+                        <div className="tpl-swatches">
+                          {t.swatches.slice(0, 3).map((c) => <i key={c} style={{ background: c }} />)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="design-row">
+                  <label>Accent colour</label>
+                  <div className="swatches">
+                    {ACCENTS.map((c) => (
+                      <button key={c} className={`swatch ${p.design.accent === c ? "active" : ""}`} style={{ background: c }} onClick={() => update({ design: { ...p.design, accent: c } })} aria-label={`Accent ${c}`} />
+                    ))}
+                    <span className="swatch custom" title="Custom colour">
+                      <input type="color" value={p.design.accent || "#e9a93f"} onInput={(e) => update({ design: { ...p.design, accent: e.target.value } }, false)} aria-label="Custom accent colour" />
+                    </span>
+                  </div>
+                </div>
+
+                <div className="design-row">
+                  <label>Heading typeface</label>
+                  <div className="font-options">
+                    {Object.entries(FONT_STACKS).map(([key, f]) => (
+                      <div key={key} className={`font-option ${p.design.headingFont === key ? "active" : ""}`} onClick={() => update({ design: { ...p.design, headingFont: key } })} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && update({ design: { ...p.design, headingFont: key } })}>
+                        <span className="f-name" style={{ fontFamily: f ? f.css : "inherit" }}>{f ? f.label : "Theme default"}</span>
+                        <span className="f-meta">{f ? f.meta : "As designed"}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="design-row">
+                  <label>Corner radius</label>
+                  <div className="segmented">
+                    {[["default", "Theme"], ["sharp", "Sharp"], ["soft", "Soft"]].map(([v, l]) => (
+                      <button key={v} className={p.design.radius === v ? "active" : ""} onClick={() => update({ design: { ...p.design, radius: v } })}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="design-row">
+                  <label>Text scale</label>
+                  <div className="segmented">
+                    {[[0.9, "S"], [1, "M"], [1.1, "L"]].map(([v, l]) => (
+                      <button key={l} className={p.design.scale === v ? "active" : ""} onClick={() => update({ design: { ...p.design, scale: v } })}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+
+                <button className="btn btn-ghost btn-sm btn-block" onClick={resetDesign}><Icon name="refresh" size={13} />Reset to theme defaults</button>
+              </div>
+            )}
+
+            {tab === "sections" && (
+              <div>
+                <p className="field-hint" style={{ marginBottom: 12 }}>
+                  Drag to reorder, or use the arrows. Hidden sections stay in your data — they're just not rendered.
+                </p>
+                {p.sections.map((s, i) => (
+                  <div
+                    key={s.id}
+                    className={`section-list-item ${!s.visible ? "hidden-section" : ""} ${dragId === s.id ? "dragging" : ""}`}
+                    draggable
+                    onDragStart={() => setDragId(s.id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => onDropSection(s.id)}
+                    onDragEnd={() => setDragId(null)}
+                  >
+                    <span className="drag" title="Drag to reorder"><Icon name="grip" size={13} /></span>
+                    <span className="s-name">{s.label || SECTION_DEFS.find((d) => d.type === s.type)?.label || s.type}</span>
+                    <button className="mini-icon" onClick={() => update({ sections: p.sections.map((x) => (x.id === s.id ? { ...x, visible: !x.visible } : x)) })} title={s.visible ? "Hide section" : "Show section"} aria-label={s.visible ? "Hide section" : "Show section"}>
+                      <Icon name={s.visible ? "eye" : "x"} size={13} />
+                    </button>
+                    <button className="mini-icon" onClick={() => moveSection(i, -1)} disabled={i === 0} aria-label="Move up"><Icon name="chevronDown" size={13} style={{ transform: "rotate(180deg)" }} /></button>
+                    <button className="mini-icon" onClick={() => moveSection(i, 1)} disabled={i === p.sections.length - 1} aria-label="Move down"><Icon name="chevronDown" size={13} /></button>
+                  </div>
+                ))}
+                <div className="divider" style={{ margin: "14px 0" }} />
+                <div className="field-hint" style={{ marginBottom: 8 }}>Add a section back to the page:</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {p.sections.filter((s) => !s.visible).map((s) => (
+                    <button key={s.id} className="chip" style={{ cursor: "pointer" }} onClick={() => update({ sections: p.sections.map((x) => (x.id === s.id ? { ...x, visible: true } : x)) })}>
+                      <Icon name="plus" size={11} />{s.label}
+                    </button>
+                  ))}
+                  {!hiddenCount && <span className="field-hint">All sections are visible.</span>}
+                </div>
+                <button className="btn btn-quiet btn-sm btn-block mt-24" onClick={() => setDeleteOpen(true)} style={{ color: "var(--clay)" }}>
+                  <Icon name="trash" size={13} />Delete this portfolio
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        <div className="editor-canvas">
+          <div className="canvas-toolbar">
+            <span className="chip"><span className="dot" style={{ background: "var(--amber)" }} />{themeName}</span>
+            <span className="chip">{device === "desktop" ? "1280px desktop" : "390px mobile"}</span>
+            <span className="chip demo">{device === "mobile" ? "Responsive preview" : "Live preview"}</span>
+          </div>
+          <div className={`canvas-frame ${device}`}>
+            {device === "desktop" ? (
+              <Scaled designWidth={1280}>
+                <Portfolio p={p} />
+              </Scaled>
+            ) : (
+              <div style={{ width: 390, minHeight: "100%" }}>
+                <Portfolio p={p} />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <button className="ai-fab" onClick={() => setAiOpen(true)}><Icon name="wand" size={16} />AI assist</button>
+
+      <AIAssistant open={aiOpen} onClose={() => setAiOpen(false)} portfolio={p} onApply={applySuggestion} />
+
+      {unpublishOpen && (
+        <ConfirmDialog
+          title="Unpublish this portfolio?"
+          body={`The link ${p.publishedUrl || "to your live page"} will stop showing your portfolio and display an "unpublished" notice instead. Your draft stays here and you can publish again at any time.`}
+          confirmLabel="Unpublish"
+          onConfirm={doUnpublish}
+          onClose={() => setUnpublishOpen(false)}
+        />
+      )}
+
+      {publishOpen && (
+        <Modal
+          title={p.status === "published" ? "Update published portfolio" : "Publish portfolio"}
+          subtitle={p.status === "published" ? "Changes are pushed to your live link immediately." : "This creates a real, shareable page on this server."}
+          icon="rocket"
+          onClose={() => setPublishOpen(false)}
+          footer={
+            <>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPublishOpen(false)}>Close</button>
+              {p.status === "published" && (
+                <button className="btn btn-danger btn-sm" onClick={() => setUnpublishOpen(true)} disabled={pub.status === "working"}>Unpublish</button>
+              )}
+              <button className="btn btn-primary btn-sm" onClick={doPublish} disabled={pub.status === "working"}>
+                {pub.status === "working" ? <><span className="spinner dark" />Publishing…</> : <><Icon name="rocket" size={14} />{p.status === "published" ? "Update live page" : "Publish now"}</>}
+              </button>
+            </>
+          }
+        >
+          <div className="publish-steps">
+            {[
+              { ok: !!p.profile.name, label: "Name and title present", warn: "Add your name — it's the page headline." },
+              { ok: p.projects.length > 0 || p.experience.length > 0, label: "At least one project or role", warn: "The page will publish, but will look sparse without work." },
+              { ok: !!p.profile.email, label: "Contact email present", warn: "Add an email so visitors can reach you." },
+              { ok: !!p.slug, label: "Address available", warn: "An address will be generated from your name." },
+            ].map((c) => (
+              <div className={`publish-check ${c.ok ? "ok" : "warn"}`} key={c.label}>
+                <span className="pc-icon"><Icon name={c.ok ? "check" : "alert"} size={10} /></span>
+                <span>{c.ok ? c.label : c.warn}</span>
+              </div>
+            ))}
+          </div>
+
+          {pub.status === "published" && pub.url && (
+            <>
+              <div className="publish-url">
+                <Icon name="globe" size={14} style={{ color: "var(--amber)" }} />
+                <span>{pub.url}</span>
+                <button className="icon-btn" onClick={async () => { (await copyText(pub.url)) ? toast("Link copied") : toast("Copy failed", "err"); }} aria-label="Copy link"><Icon name="copy" size={14} /></button>
+                <button className="icon-btn" onClick={() => window.open(pub.url, "_blank", "noopener")} aria-label="Open published page"><Icon name="external" size={14} /></button>
+              </div>
+              <p className="field-hint mt-8">Views on this page are counted on the Analytics screen. Unpublishing keeps your draft here.</p>
+            </>
+          )}
+
+          {pub.status === "error" && (
+            <div className="demo-banner mt-16" style={{ borderColor: "rgba(217,115,95,0.4)" }}>
+              <Icon name="alert" size={16} />
+              <span>
+                <strong>Publishing needs the app server.</strong> {pub.error}{" "}
+                {health && !health.online ? "You're viewing a standalone copy of the app — use Export HTML to download a page that works anywhere." : ""}
+              </span>
+            </div>
+          )}
+
+          <div className="divider" style={{ margin: "20px 0 16px" }} />
+          <div className="row gap-12" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: 12.5, fontWeight: 600 }}>Don't want to publish yet?</div>
+              <p className="field-hint">Export a standalone HTML file you fully own.</p>
+            </div>
+            <button className="btn btn-ghost btn-sm" onClick={doExport}><Icon name="download" size={14} />Export HTML</button>
+          </div>
+        </Modal>
+      )}
+
+      {deleteOpen && (
+        <ConfirmDialog
+          title={`Delete “${p.name}”?`}
+          body="This removes the portfolio from this browser's workspace. If it is published, unpublish it first if you want the link to stop working."
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={() => {
+            deletePortfolio(p.id);
+            toast("Portfolio deleted", "info");
+            onExit();
+          }}
+        />
+      )}
+    </div>
+  );
+}

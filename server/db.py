@@ -1,0 +1,233 @@
+"""MySQL storage for published portfolios and view logs.
+
+The platform supplies DATABASE_URL (mysql://user:pass@host:port/db). Every
+operation opens a short-lived connection: the managed database closes idle
+connections after a few minutes, so a long-lived pool buys nothing here.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from urllib.parse import unquote, urlparse
+
+import pymysql
+
+_lock = threading.Lock()
+_ready = False
+_last_error = ""
+
+
+def dsn() -> dict:
+    raw = os.getenv("DATABASE_URL", "").strip()
+    if not raw:
+        raise RuntimeError("DATABASE_URL is not configured.")
+    p = urlparse(raw)
+    if p.scheme not in ("mysql", "mysql+pymysql"):
+        raise RuntimeError(f"Unsupported database scheme: {p.scheme}")
+    return {
+        "host": p.hostname or "127.0.0.1",
+        "port": p.port or 3306,
+        "user": unquote(p.username or ""),
+        "password": unquote(p.password or ""),
+        "database": (p.path or "/").lstrip("/").split("?")[0],
+        "charset": "utf8mb4",
+    }
+
+
+def connect():
+    cfg = dsn()
+    return pymysql.connect(
+        **cfg,
+        autocommit=True,
+        connect_timeout=6,
+        read_timeout=15,
+        write_timeout=15,
+    )
+
+
+SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS portfolios (
+        slug VARCHAR(64) NOT NULL PRIMARY KEY,
+        data LONGTEXT NOT NULL,
+        published TINYINT(1) NOT NULL DEFAULT 0,
+        published_at VARCHAR(40) NULL,
+        updated_at VARCHAR(40) NULL,
+        unpublished_at VARCHAR(40) NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS portfolio_views (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        slug VARCHAR(64) NOT NULL,
+        viewed_at DATETIME(6) NOT NULL,
+        source VARCHAR(255) NOT NULL DEFAULT 'Direct',
+        INDEX idx_slug_time (slug, viewed_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+]
+
+
+def init(retries: int = 20) -> bool:
+    """Create tables once. Returns True when the database is usable."""
+    global _ready, _last_error
+    with _lock:
+        if _ready:
+            return True
+        for attempt in range(retries):
+            try:
+                conn = connect()
+                try:
+                    with conn.cursor() as cur:
+                        for stmt in SCHEMA:
+                            cur.execute(stmt)
+                    _ready = True
+                    _last_error = ""
+                    return True
+                finally:
+                    conn.close()
+            except Exception as exc:  # transient startup failures are expected
+                _last_error = f"{type(exc).__name__}: {exc}"
+                time.sleep(min(1.5 * (attempt + 1), 6))
+        return False
+
+
+def status() -> dict:
+    return {"configured": bool(os.getenv("DATABASE_URL")), "ready": _ready, "error": _last_error or None}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# portfolios
+# ---------------------------------------------------------------------------
+def get_portfolio(slug: str) -> dict | None:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT slug, data, published, published_at, updated_at, unpublished_at FROM portfolios WHERE slug=%s",
+                (slug,),
+            )
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    return {
+        "slug": row[0],
+        "data": json.loads(row[1]),
+        "published": bool(row[2]),
+        "publishedAt": row[3],
+        "updatedAt": row[4],
+        "unpublishedAt": row[5],
+    }
+
+
+def save_portfolio(slug: str, data: dict) -> dict:
+    init()
+    existing = get_portfolio(slug)
+    published_at = (existing or {}).get("publishedAt") or _now()
+    now = _now()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO portfolios (slug, data, published, published_at, updated_at)
+                   VALUES (%s, %s, 1, %s, %s)
+                   ON DUPLICATE KEY UPDATE data=VALUES(data), published=1, updated_at=VALUES(updated_at)""",
+                (slug, json.dumps(data, ensure_ascii=False), published_at, now),
+            )
+    finally:
+        conn.close()
+    return {"slug": slug, "publishedAt": published_at, "updatedAt": now}
+
+
+def set_published(slug: str, published: bool) -> bool:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            if published:
+                cur.execute("UPDATE portfolios SET published=1, updated_at=%s WHERE slug=%s", (_now(), slug))
+            else:
+                cur.execute(
+                    "UPDATE portfolios SET published=0, unpublished_at=%s WHERE slug=%s",
+                    (_now(), slug),
+                )
+            return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def published_portfolios() -> list[dict]:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT slug, data FROM portfolios WHERE published=1 ORDER BY updated_at DESC")
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    out = []
+    for slug, raw in rows:
+        try:
+            out.append({"slug": slug, "data": json.loads(raw)})
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+# ---------------------------------------------------------------------------
+# views
+# ---------------------------------------------------------------------------
+def record_view(slug: str, source: str) -> None:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO portfolio_views (slug, viewed_at, source) VALUES (%s, %s, %s)",
+                (slug, datetime.now(timezone.utc).replace(tzinfo=None), source[:255]),
+            )
+    finally:
+        conn.close()
+
+
+def views_summary(slug: str, days: int = 14) -> dict:
+    init()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM portfolio_views WHERE slug=%s", (slug,))
+            total = int(cur.fetchone()[0] or 0)
+            since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days - 1)
+            since = since.replace(hour=0, minute=0, second=0, microsecond=0)
+            cur.execute(
+                "SELECT DATE(viewed_at), COUNT(*) FROM portfolio_views WHERE slug=%s AND viewed_at>=%s GROUP BY DATE(viewed_at)",
+                (slug, since),
+            )
+            daily = {row[0].isoformat(): int(row[1]) for row in cur.fetchall()}
+            cur.execute(
+                "SELECT source, COUNT(*) c FROM portfolio_views WHERE slug=%s GROUP BY source ORDER BY c DESC LIMIT 6",
+                (slug,),
+            )
+            sources = [{"name": row[0], "count": int(row[1])} for row in cur.fetchall()]
+            cur.execute(
+                "SELECT viewed_at, source FROM portfolio_views WHERE slug=%s ORDER BY id DESC LIMIT 12",
+                (slug,),
+            )
+            recent = [
+                {"ts": row[0].replace(tzinfo=timezone.utc).isoformat(), "source": row[1]}
+                for row in cur.fetchall()
+            ]
+    finally:
+        conn.close()
+    today = datetime.now(timezone.utc).date()
+    series = []
+    for i in range(days - 1, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        series.append({"date": d, "views": int(daily.get(d, 0))})
+    return {"views": total, "daily": series, "sources": sources, "recent": recent}

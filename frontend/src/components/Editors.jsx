@@ -1,0 +1,269 @@
+import { Icon } from "./Icons.jsx";
+import { isUrl } from "../lib/profile.js";
+
+const F = ({ label, value, onInput, placeholder, textarea, rows = 3, type = "text", hint, error, ...rest }) => (
+  <div className="field">
+    {label && <label>{label}</label>}
+    {textarea ? (
+      <textarea className={`textarea ${error ? "invalid" : ""}`} value={value || ""} placeholder={placeholder} rows={rows} onInput={(e) => onInput(e.target.value)} {...rest} />
+    ) : (
+      <input className={`input ${error ? "invalid" : ""}`} type={type} value={value || ""} placeholder={placeholder} onInput={(e) => onInput(e.target.value)} {...rest} />
+    )}
+    {error ? <span className="field-error">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null}
+  </div>
+);
+
+const EntryCard = ({ index, title, subtitle, onRemove, children, removeLabel = "Remove" }) => (
+  <div className="entry-card">
+    <div className="entry-head">
+      <span className="e-title">
+        <span className="mono" style={{ fontSize: 10, color: "var(--mute-2)" }}>{String(index + 1).padStart(2, "0")}</span>
+        {title || subtitle || "Entry"}
+      </span>
+      <div className="entry-actions">
+        {onRemove && (
+          <button type="button" className="mini-icon danger" onClick={onRemove} aria-label={removeLabel} title={removeLabel}>
+            <Icon name="trash" size={13} />
+          </button>
+        )}
+      </div>
+    </div>
+    {children}
+  </div>
+);
+
+const AddButton = ({ onClick, children }) => (
+  <button type="button" className="btn btn-ghost btn-sm" onClick={onClick} style={{ width: "100%", borderStyle: "dashed" }}>
+    <Icon name="plus" size={14} />{children}
+  </button>
+);
+
+/* ---------------- profile ---------------- */
+export function ProfileFields({ profile, onChange }) {
+  const set = (k) => (v) => onChange({ ...profile, [k]: v });
+  return (
+    <div className="form-stack">
+      <div className="grid-2">
+        <F label="Full name *" value={profile.name} onInput={set("name")} placeholder="e.g. Aarav Mehta" />
+        <F label="Professional title" value={profile.title} onInput={set("title")} placeholder="e.g. Full-stack developer" />
+      </div>
+      <F label="Short introduction" value={profile.intro} onInput={set("intro")} textarea rows={2} placeholder="One line that captures what you do" hint="Shown under your name in every theme. Keep it under 180 characters." />
+      <F label="About" value={profile.about} onInput={set("about")} textarea rows={5} placeholder="A short professional summary — where you are, what you build, what you care about." hint="Use only facts you can stand behind. The AI assistant will not invent any." />
+      <div className="grid-2">
+        <F label="Location" value={profile.location} onInput={set("location")} placeholder="City, Country" />
+        <F label="Phone" value={profile.phone} onInput={set("phone")} placeholder="Optional" />
+      </div>
+      <F label="Email" value={profile.email} onInput={set("email")} placeholder="you@example.com" type="email" />
+    </div>
+  );
+}
+
+export function LinksEditor({ links = [], onChange }) {
+  const update = (i, patch) => onChange(links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  return (
+    <div className="links-editor">
+      {links.map((l, i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: "130px 1fr 32px", gap: 8, alignItems: "center" }}>
+          <input className="input" value={l.label || ""} placeholder="Label" onInput={(e) => update(i, { label: e.target.value })} style={{ minHeight: 38 }} />
+          <input className={`input ${l.url && !isUrl(l.url) ? "invalid" : ""}`} value={l.url || ""} placeholder="https://…" onInput={(e) => update(i, { url: e.target.value })} style={{ minHeight: 38 }} />
+          <button className="mini-icon danger" onClick={() => onChange(links.filter((_, j) => j !== i))} aria-label="Remove link"><Icon name="x" size={13} /></button>
+        </div>
+      ))}
+      {links.some((l) => l.url && !isUrl(l.url)) && <span className="field-error">Links must start with http:// or https://</span>}
+      <button className="btn btn-ghost btn-sm" style={{ borderStyle: "dashed" }} onClick={() => onChange([...links, { label: "", url: "" }])}>
+        <Icon name="plus" size={14} />Add link
+      </button>
+    </div>
+  );
+}
+
+/* ---------------- skills ---------------- */
+export function SkillsEditor({ items, onChange }) {
+  return (
+    <div className="form-stack">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {items.map((s, i) => (
+          <span className="skill-edit" key={i}>
+            {s.name}{s.category ? <em style={{ fontStyle: "normal", color: "var(--mute)", fontSize: 10.5 }}>· {s.category}</em> : null}
+            <button onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`Remove ${s.name}`}><Icon name="x" size={10} /></button>
+          </span>
+        ))}
+        {!items.length && <span className="field-hint">No skills yet. Add the tools and disciplines you actually use.</span>}
+      </div>
+      <div className="add-inline">
+        <input
+          className="input"
+          placeholder="Add a skill and press Enter"
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            const v = e.currentTarget.value.trim();
+            if (v) onChange([...items, { name: v, category: "" }]);
+            e.currentTarget.value = "";
+          }}
+        />
+        <button
+          className="btn btn-ghost btn-sm"
+          onClick={(e) => {
+            const input = e.currentTarget.previousSibling;
+            const v = input.value.trim();
+            if (v) onChange([...items, { name: v, category: "" }]);
+            input.value = "";
+          }}
+        >
+          Add
+        </button>
+      </div>
+      {items.length > 0 && (
+        <div className="field">
+          <label>Categories (optional)</label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {items.map((s, i) => (
+              <input
+                key={i}
+                className="input"
+                style={{ width: 150, minHeight: 32, fontSize: 11.5, padding: "5px 8px" }}
+                value={s.category || ""}
+                placeholder={s.name}
+                title={`Category for ${s.name}`}
+                onInput={(e) => onChange(items.map((x, j) => (j === i ? { ...x, category: e.target.value } : x)))}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- projects ---------------- */
+export function ProjectsEditor({ items, onChange }) {
+  const update = (i, patch) => onChange(items.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const add = () =>
+    onChange([...items, { name: "", tagline: "", description: "", tech: [], link: "", year: "", highlights: [] }]);
+  return (
+    <div className="form-stack">
+      {items.map((p, i) => (
+        <EntryCard key={i} index={i} title={p.name || "Untitled project"} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
+          <div className="form-stack" style={{ gap: 12 }}>
+            <div className="grid-2">
+              <F label="Project name" value={p.name} onInput={(v) => update(i, { name: v })} placeholder="e.g. CampusCart" />
+              <F label="Year" value={p.year} onInput={(v) => update(i, { year: v })} placeholder="2026" />
+            </div>
+            <F label="One-line summary" value={p.tagline} onInput={(v) => update(i, { tagline: v })} placeholder="e.g. Peer-to-peer marketplace for campus essentials" />
+            <F label="Description" value={p.description} onInput={(v) => update(i, { description: v })} textarea rows={3} placeholder="What problem it solved, how you built it, and the outcome." />
+            <F
+              label="Tech stack"
+              value={(p.tech || []).join(", ")}
+              onInput={(v) => update(i, { tech: v.split(",").map((s) => s.trim()).filter(Boolean) })}
+              placeholder="React, FastAPI, PostgreSQL"
+              hint="Separate with commas."
+            />
+            <F label="Project link" value={p.link} onInput={(v) => update(i, { link: v })} placeholder="https://github.com/…" error={p.link && !isUrl(p.link) ? "Enter a full URL starting with https://" : ""} />
+          </div>
+        </EntryCard>
+      ))}
+      <AddButton onClick={add}>Add project</AddButton>
+    </div>
+  );
+}
+
+/* ---------------- experience ---------------- */
+export function ExperienceEditor({ items, onChange }) {
+  const update = (i, patch) => onChange(items.map((e, j) => (j === i ? { ...e, ...patch } : e)));
+  return (
+    <div className="form-stack">
+      {items.map((e, i) => (
+        <EntryCard key={i} index={i} title={e.role || "New role"} subtitle={e.company} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
+          <div className="form-stack" style={{ gap: 12 }}>
+            <div className="grid-2">
+              <F label="Role" value={e.role} onInput={(v) => update(i, { role: v })} placeholder="Software Engineering Intern" />
+              <F label="Company" value={e.company} onInput={(v) => update(i, { company: v })} placeholder="Zephyr Labs" />
+            </div>
+            <div className="grid-3">
+              <F label="Start" value={e.start} onInput={(v) => update(i, { start: v })} placeholder="May 2026" />
+              <F label="End" value={e.end} onInput={(v) => update(i, { end: v })} placeholder="Present" />
+              <F label="Location" value={e.location} onInput={(v) => update(i, { location: v })} placeholder="Remote" />
+            </div>
+            <F label="Description" value={e.description} onInput={(v) => update(i, { description: v })} textarea rows={3} />
+            <F
+              label="Highlights"
+              value={(e.highlights || []).join("\n")}
+              onInput={(v) => update(i, { highlights: v.split("\n").map((s) => s.trim()).filter(Boolean) })}
+              textarea
+              rows={3}
+              hint="One per line. Facts only — metrics you can defend."
+            />
+          </div>
+        </EntryCard>
+      ))}
+      <AddButton onClick={() => onChange([...items, { role: "", company: "", start: "", end: "", location: "", description: "", highlights: [] }])}>Add experience</AddButton>
+    </div>
+  );
+}
+
+/* ---------------- education ---------------- */
+export function EducationEditor({ items, onChange }) {
+  const update = (i, patch) => onChange(items.map((e, j) => (j === i ? { ...e, ...patch } : e)));
+  return (
+    <div className="form-stack">
+      {items.map((e, i) => (
+        <EntryCard key={i} index={i} title={e.degree || "New qualification"} subtitle={e.school} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
+          <div className="form-stack" style={{ gap: 12 }}>
+            <div className="grid-2">
+              <F label="Degree" value={e.degree} onInput={(v) => update(i, { degree: v })} placeholder="B.Tech, Computer Science" />
+              <F label="Institution" value={e.school} onInput={(v) => update(i, { school: v })} placeholder="NIT Surathkal" />
+            </div>
+            <div className="grid-2">
+              <F label="Start" value={e.start} onInput={(v) => update(i, { start: v })} placeholder="2022" />
+              <F label="End" value={e.end} onInput={(v) => update(i, { end: v })} placeholder="2026" />
+            </div>
+            <F label="Details" value={e.details} onInput={(v) => update(i, { details: v })} textarea rows={2} placeholder="CGPA, honours, relevant coursework" />
+          </div>
+        </EntryCard>
+      ))}
+      <AddButton onClick={() => onChange([...items, { degree: "", school: "", start: "", end: "", details: "" }])}>Add education</AddButton>
+    </div>
+  );
+}
+
+/* ---------------- certifications ---------------- */
+export function CertificationsEditor({ items, onChange }) {
+  const update = (i, patch) => onChange(items.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  return (
+    <div className="form-stack">
+      {items.map((c, i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 90px 32px", gap: 8, alignItems: "center" }}>
+          <input className="input" value={c.name || ""} placeholder="Certification name" onInput={(e) => update(i, { name: e.target.value })} />
+          <input className="input" value={c.issuer || ""} placeholder="Issuer" onInput={(e) => update(i, { issuer: e.target.value })} />
+          <input className="input" value={c.year || ""} placeholder="Year" onInput={(e) => update(i, { year: e.target.value })} />
+          <button className="mini-icon danger" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Remove certification"><Icon name="trash" size={13} /></button>
+        </div>
+      ))}
+      <AddButton onClick={() => onChange([...items, { name: "", issuer: "", year: "" }])}>Add certification</AddButton>
+    </div>
+  );
+}
+
+/* ---------------- achievements ---------------- */
+export function AchievementsEditor({ items, onChange }) {
+  const update = (i, patch) => onChange(items.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  return (
+    <div className="form-stack">
+      {items.map((a, i) => (
+        <EntryCard key={i} index={i} title={a.title || "New achievement"} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
+          <div className="form-stack" style={{ gap: 12 }}>
+            <div className="grid-2">
+              <F label="Title" value={a.title} onInput={(v) => update(i, { title: v })} placeholder="Finalist, Smart India Hackathon" />
+              <F label="Year" value={a.year} onInput={(v) => update(i, { year: v })} placeholder="2025" />
+            </div>
+            <F label="Detail" value={a.detail} onInput={(v) => update(i, { detail: v })} textarea rows={2} placeholder="What happened and why it matters." />
+          </div>
+        </EntryCard>
+      ))}
+      <AddButton onClick={() => onChange([...items, { title: "", detail: "", year: "" }])}>Add achievement</AddButton>
+    </div>
+  );
+}
+
+export { F as Field };

@@ -1,0 +1,153 @@
+/* API client. The backend is optional: every call degrades to a clearly
+   labelled local fallback so the app still works as a standalone file. */
+
+const base = () => (window.__PF_API_BASE__ || "").replace(/\/$/, "");
+
+let healthCache = null;
+let healthPromise = null;
+
+export async function health(force = false) {
+  if (healthCache && !force && Date.now() - healthCache.at < 30000) return healthCache;
+  if (healthPromise && !force) return healthPromise;
+  /* a file:// copy has no server to ask — don't even try (avoids console noise) */
+  if (window.location.protocol === "file:" || !window.fetch) {
+    healthCache = { online: false, ai: { configured: false, mode: "unavailable" }, at: Date.now() };
+    return healthCache;
+  }
+  healthPromise = (async () => {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      const res = await fetch(`${base()}/api/health`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      healthCache = { ...data, at: Date.now(), online: true };
+      return healthCache;
+    } catch {
+      healthCache = { online: false, ai: { configured: false, mode: "unavailable" }, at: Date.now() };
+      return healthCache;
+    } finally {
+      healthPromise = null;
+    }
+  })();
+  return healthPromise;
+}
+
+async function request(path, opts = {}) {
+  const res = await fetch(`${base()}${path}`, {
+    ...opts,
+    headers: { ...(opts.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(opts.headers || {}) },
+  });
+  let data = null;
+  const text = await res.text();
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { detail: text };
+  }
+  if (!res.ok) {
+    const err = new Error(data?.detail || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.payload = data;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  health,
+
+  async extractResume(file) {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request("/api/extract/resume", { method: "POST", body: fd });
+  },
+
+  async extractText(text) {
+    return request("/api/extract/text", { method: "POST", body: JSON.stringify({ text }) });
+  },
+
+  async assist(task, context, instruction = "") {
+    return request("/api/ai/assist", {
+      method: "POST",
+      body: JSON.stringify({ task, context, instruction }),
+    });
+  },
+
+  async analyzeReference(url) {
+    return request("/api/analyze/reference", { method: "POST", body: JSON.stringify({ url }) });
+  },
+
+  async publish(slug, data) {
+    return request("/api/publish", { method: "POST", body: JSON.stringify({ slug, data }) });
+  },
+
+  async unpublish(slug) {
+    return request("/api/unpublish", { method: "POST", body: JSON.stringify({ slug }) });
+  },
+
+  async getPublished(slug) {
+    return request(`/api/published/${encodeURIComponent(slug)}`);
+  },
+
+  async recordView(slug, ref) {
+    return request(`/api/view/${encodeURIComponent(slug)}`, {
+      method: "POST",
+      body: JSON.stringify({ ref: ref || "" }),
+    });
+  },
+
+  async analytics(slug) {
+    return request(`/api/analytics/${encodeURIComponent(slug)}`);
+  },
+
+  async allAnalytics() {
+    return request("/api/analytics");
+  },
+};
+
+/* Local PDF text extraction fallback (pdf.js from CDN, only loaded on demand) */
+let pdfjsPromise = null;
+function loadPdfJs() {
+  if (pdfjsPromise) return pdfjsPromise;
+  pdfjsPromise = new Promise((resolve, reject) => {
+    if (window.pdfjsLib) return resolve(window.pdfjsLib);
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload = () => {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      resolve(window.pdfjsLib);
+    };
+    s.onerror = () => reject(new Error("Could not load the local PDF reader (no network)."));
+    document.head.appendChild(s);
+  });
+  return pdfjsPromise;
+}
+
+export async function extractPdfTextLocal(file) {
+  const pdfjs = await loadPdfJs();
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  let out = "";
+  const pages = Math.min(doc.numPages, 10);
+  for (let i = 1; i <= pages; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    let lastY = null;
+    let line = "";
+    for (const item of content.items) {
+      if (!item.str) continue;
+      const y = Math.round(item.transform[5]);
+      if (lastY !== null && Math.abs(y - lastY) > 2) {
+        out += line.trim() + "\n";
+        line = "";
+      }
+      line += item.str + (item.hasEOL ? "\n" : " ");
+      lastY = y;
+    }
+    out += line.trim() + "\n\n";
+  }
+  return { text: out.trim(), pages: doc.numPages };
+}

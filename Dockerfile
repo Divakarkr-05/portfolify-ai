@@ -1,0 +1,21 @@
+# ---- build the frontend bundle ----
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY build.mjs ./
+COPY frontend ./frontend
+RUN node build.mjs
+
+# ---- runtime ----
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY server/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY server ./server
+COPY manus-routes.json ./
+COPY --from=build /app/dist ./dist
+EXPOSE 3000
+CMD ["sh", "-c", "uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-3000} --proxy-headers --forwarded-allow-ips='*'"]

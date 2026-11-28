@@ -1,0 +1,17 @@
+{
+  "routes": [
+    { "path": "/", "title": "Portfolify AI" },
+    { "path": "/#/app/overview", "title": "Workspace overview" },
+    { "path": "/#/app/create", "title": "Create portfolio" },
+    { "path": "/#/app/portfolios", "title": "My portfolios" },
+    { "path": "/#/app/templates", "title": "Templates" },
+    { "path": "/#/app/references", "title": "Reference designs" },
+    { "path": "/#/app/assistant", "title": "AI assistant" },
+    { "path": "/#/app/analytics", "title": "Analytics" },
+    { "path": "/#/app/settings", "title": "Settings" },
+    { "path": "/#/app/editor/:id", "title": "Portfolio editor" },
+    { "path": "/#/preview/p/:id", "title": "Portfolio preview" },
+    { "path": "/#/preview/:theme", "title": "Theme preview" },
+    { "path": "/p/:slug", "title": "Published portfolio" }
+  ]
+}

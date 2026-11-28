@@ -1,0 +1,10 @@
+node_modules/
+frontend/node_modules/
+dist/
+__pycache__/
+*.pyc
+data/
+qa/
+Portfolify AI.html
+.env
+.DS_Store
