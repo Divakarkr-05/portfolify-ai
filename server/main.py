@@ -1270,6 +1270,30 @@ def share_qr(slug: str, request: Request):
 
 
 # ----------------------------------------------------------------------------
+# Brand icons and web manifest (served from the server so they survive any
+# frontend build quirk; browsers request /favicon.ico on their own)
+# ----------------------------------------------------------------------------
+BRAND_DIR = Path(__file__).resolve().parent / "static" / "brand"
+BRAND_FILES = {
+    "favicon.ico": "image/x-icon",
+    "favicon.png": "image/png",
+    "apple-touch-icon.png": "image/png",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+    "manifest.webmanifest": "application/manifest+json",
+}
+
+
+@app.get("/{name}", include_in_schema=False)
+def brand_asset(name: str):
+    media = BRAND_FILES.get(name)
+    path = BRAND_DIR / name
+    if not media or not path.is_file():
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=86400"})
+
+
+# ----------------------------------------------------------------------------
 # Route manifest (served for platform tooling)
 # ----------------------------------------------------------------------------
 @app.get("/manus-routes.json", include_in_schema=False)

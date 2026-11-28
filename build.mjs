@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
-import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -14,8 +14,13 @@ const minify = !process.argv.includes("--dev");
 // build without running the icon generator again.
 const staticDir = path.join(fe, "static");
 if (existsSync(staticDir)) {
+  await mkdir(dist, { recursive: true });
   for (const name of await readdir(staticDir)) {
-    await copyFile(path.join(staticDir, name), path.join(dist, name));
+    try {
+      await copyFile(path.join(staticDir, name), path.join(dist, name));
+    } catch (err) {
+      console.warn(`static asset skipped: ${name} (${err.code || err.message})`);
+    }
   }
 }
 
