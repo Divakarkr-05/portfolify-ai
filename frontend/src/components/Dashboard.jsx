@@ -4,7 +4,7 @@ import { Portfolio } from "./Portfolio.jsx";
 import { Scaled, LazyMount, Modal, navigate, toast, ConfirmDialog, Toggle, copyText, InitialsAvatar } from "./ui.jsx";
 import AIAssistant from "./AIAssistant.jsx";
 import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName, startBackup, pushBackup, restoreBackup, disconnectBackup } from "../lib/store.js";
-import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
+import { THEMES, ACCENTS, themeById, THEME_COUNT } from "../lib/themes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { timeAgo, formatDate, auditPortfolio, demoPortfolio, isUrl } from "../lib/profile.js";
 import { api } from "../lib/api.js";
@@ -747,6 +747,7 @@ function Settings({ health, onReset }) {
   const fileRef = useRef(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [restoreCode, setRestoreCode] = useState("");
+  const [themeLibrary, setThemeLibrary] = useState(false);
 
   return (
     <>
@@ -783,9 +784,17 @@ function Settings({ health, onReset }) {
                 <div className="s-label">Default theme for new portfolios</div>
                 <div className="s-desc">Applied when you start a portfolio without choosing a template.</div>
               </div>
-              <select className="select" style={{ width: 210 }} value={s.defaultTheme} onChange={(e) => updateSettings({ defaultTheme: e.target.value })}>
-                {ALL_THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
+              <div className="row gap-8" style={{ alignItems: "center" }}>
+                <select className="select" style={{ width: 210 }} value={s.defaultTheme} onChange={(e) => updateSettings({ defaultTheme: e.target.value })}>
+                  {THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  {themeById(s.defaultTheme) && !THEMES.some((t) => t.id === s.defaultTheme) && (
+                    <option value={s.defaultTheme}>{themeById(s.defaultTheme).name}</option>
+                  )}
+                </select>
+                <button className="btn btn-ghost btn-sm" onClick={() => setThemeLibrary(true)}>
+                  All {(THEMES.length + THEME_COUNT).toLocaleString()} rooms
+                </button>
+              </div>
             </div>
             <div className="setting-row">
               <div>
@@ -967,6 +976,12 @@ function Settings({ health, onReset }) {
         </div>
       </div>
 
+      {themeLibrary && (
+        <Modal title="Default theme" subtitle={`${(THEMES.length + THEME_COUNT).toLocaleString()} rooms · pick a default for new portfolios`} wide onClose={() => setThemeLibrary(false)}
+          footer={<button className="btn btn-ghost btn-sm" onClick={() => setThemeLibrary(false)}>Done</button>}>
+          <ThemeBrowser value={s.defaultTheme} onChange={(id) => updateSettings({ defaultTheme: id })} />
+        </Modal>
+      )}
       {confirmReset && (
         <ConfirmDialog
           title="Reset the whole workspace?"

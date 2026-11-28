@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Portfolio } from "./Portfolio.jsx";
 import { Icon, Wordmark } from "./Icons.jsx";
 import { LazyMount, Scaled, navigate, useReveal } from "./ui.jsx";
-import { THEMES, THEME_COUNT, themeById, ALL_THEMES } from "../lib/themes.js";
+import { THEMES, THEME_COUNT, themeById, ALL_THEMES, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
 import { ThemeCard } from "./ThemeGallery.jsx";
 import { demoPortfolio } from "../lib/profile.js";
 
@@ -412,7 +412,7 @@ export default function Landing() {
             <span className="eyebrow">Templates</span>
             <h2>Choose the room<br />that sounds like <em>you.</em></h2>
           </div>
-          <p>Every card below is rendered from the same demonstration profile, live. Behind them: <strong>{(THEMES.length + THEME_COUNT).toLocaleString()} themes</strong> — each layout recomposed with 24 palettes, 6 type systems and 3 corner styles. Hover to look closer; open to walk through it.</p>
+          <p>Every card below is rendered from the same demonstration profile, live. Behind them: <strong>{(THEMES.length + THEME_COUNT).toLocaleString()} themes</strong> — each layout recomposed with {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Hover to look closer; open to walk through it.</p>
         </div>
         <div className="tpl-grid reveal">
           {THEMES.map((t, i) => (

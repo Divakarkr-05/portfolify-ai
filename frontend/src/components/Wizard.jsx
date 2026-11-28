@@ -15,7 +15,7 @@ import {
   CertificatesPanel,
 } from "./Editors.jsx";
 import { emptyPortfolio, emptyProfile, auditPortfolio, isEmail, slugify, SECTION_DEFS } from "../lib/profile.js";
-import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
+import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
 import { api, extractPdfTextLocal } from "../lib/api.js";
 import { parseResumeText } from "../lib/localAI.js";
@@ -639,14 +639,14 @@ export default function Wizard({ initialTheme }) {
               <div className="wizard-title">
                 <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Theme</span>
                 <h1>Choose a <em>room.</em></h1>
-                <p>{(THEMES.length + THEME_COUNT).toLocaleString()} rooms — five layout engines recomposed with 24 palettes, six type systems and three corner styles. Search, filter, pick any one.</p>
+                <p>{(THEMES.length + THEME_COUNT).toLocaleString()} rooms — five hand-built layout engines recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Search, filter, pick any one.</p>
               </div>
 
-              <div className="card card-pad" style={{ marginBottom: 24 }}>
+              <div className="card card-pad" id="theme-library" style={{ marginBottom: 24 }}>
                 <div className="theme-library-head">
                   <div>
                     <div className="panel-title">Browse all {(THEMES.length + THEME_COUNT).toLocaleString()} rooms</div>
-                    <p className="field-hint">Search by palette, typography, corners or layout. Every card is a real, selectable theme.</p>
+                    <p className="field-hint">Search by palette, typography, corners or layout. Every card is a real, selectable room — {THEME_COUNT.toLocaleString()} generated rooms plus the five signature originals.</p>
                   </div>
                   <div className="row gap-8" style={{ alignItems: "center" }}>
                     <span className="count">{(THEMES.length + THEME_COUNT).toLocaleString()} rooms</span>
@@ -661,8 +661,16 @@ export default function Wizard({ initialTheme }) {
               <div className="sig-block">
                 <div className="theme-library-head" style={{ marginBottom: 12 }}>
                   <div>
-                    <div className="panel-title">The five signature rooms</div>
-                    <p className="field-hint">Hand-built originals — every other room is one of these five layouts recomposed.</p>
+                    <div className="panel-title">The five signature layouts</div>
+                    <p className="field-hint">Hand-built originals. Each one is recomposed into {Math.round(THEME_COUNT / THEMES.length).toLocaleString()} rooms — {THEME_COUNT.toLocaleString()} generated rooms in all, every one of them browsable in the library above.</p>
+                  </div>
+                  <div className="row gap-8" style={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <span className="count">{PALETTES.length} palettes</span>
+                    <span className="count">{VARIANT_FONTS.length} type systems</span>
+                    <span className="count">{VARIANT_RADII.length} corner styles</span>
+                    <button className="btn btn-ghost btn-sm" onClick={() => document.getElementById("theme-library")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                      <Icon name="grid" size={13} />Browse all {(THEMES.length + THEME_COUNT).toLocaleString()}
+                    </button>
                   </div>
                 </div>
                 <div className="theme-grid">

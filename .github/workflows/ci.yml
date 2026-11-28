@@ -18,6 +18,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: node build.mjs
+      - name: Verify theme library size
+        run: |
+          node --input-type=module -e "
+          import('./frontend/src/lib/themeEngine.js').then((m) => {
+            const rooms = m.THEME_COUNT + 5;
+            console.log('rooms:', rooms, '| palettes:', m.PALETTES.length, '| fonts:', m.VARIANT_FONTS.length, '| radii:', m.VARIANT_RADII.length);
+            if (rooms <= 1000) { console.error('Theme library dropped below 1000 rooms'); process.exit(1); }
+          });"
       - uses: actions/upload-artifact@v4
         with:
           name: dist

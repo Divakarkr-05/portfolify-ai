@@ -9,7 +9,7 @@ Live: https://portfolify-ytqmy3en.manus.space
 ## Highlights
 
 - **Four ways in** — upload a resume PDF (AI extraction), type it manually, analyse a public portfolio URL, or combine a reference URL with a resume upload (design from the site, content from the PDF).
-- **1,121 rooms** — five hand-built layout engines recomposed across 24 palettes, six type systems and three corner styles, with search, filters, "show more" and "surprise me" in the wizard, editor and dashboard.
+- **2,949 rooms** — five hand-built layout engines recomposed across 36 palettes, eight type systems and four corner styles, with search, filters, "show more" and "surprise me" in the wizard, editor and dashboard.
 - **Profile photo** — upload a portrait at step 1 or in review; it is cropped square, downscaled and rendered beside the headline in the themes that use a portrait.
 - **Live inspiration feed** — real portfolios sampled from the public [developer-portfolios](https://github.com/emmabostian/developer-portfolios) directory, screenshotted, palette-matched to a theme, searchable, and one click from "use this look".
 - **Review-first editing** — every extracted field is editable, addable and removable; the extraction prompt forbids inventing employers, dates, metrics or awards.

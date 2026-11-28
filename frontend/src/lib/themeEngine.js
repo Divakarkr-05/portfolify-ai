@@ -47,6 +47,12 @@ export const PALETTES = [
   { id: "slate", name: "Slate", mode: "dark", bg: "#16161a", ink: "#ece9e4", accent: "#e0b04c", strong: "#202027", tags: ["Neutral", "Warm"] },
   { id: "terminal", name: "Terminal", mode: "dark", bg: "#0a0f0a", ink: "#d8f0d8", accent: "#5ef08a", strong: "#111a11", tags: ["Green", "Tech"] },
   { id: "royal", name: "Royal", mode: "dark", bg: "#0d0b1f", ink: "#e9e7f7", accent: "#9d8bff", strong: "#151330", tags: ["Purple", "Bold"] },
+  { id: "aurora", name: "Aurora", mode: "dark", bg: "#07120f", ink: "#e6fff6", accent: "#5ff2b6", strong: "#0e1c18", tags: ["Green", "Electric"] },
+  { id: "copper", name: "Copper", mode: "dark", bg: "#140f0c", ink: "#f6e8dd", accent: "#d98a4e", strong: "#201812", tags: ["Warm", "Bold"] },
+  { id: "indigo", name: "Indigo", mode: "dark", bg: "#0b0d1a", ink: "#e8eaf8", accent: "#8f9dff", strong: "#12152a", tags: ["Blue", "Calm"] },
+  { id: "charcoal", name: "Charcoal", mode: "dark", bg: "#0d0d0e", ink: "#eaeaea", accent: "#ffb238", strong: "#17171a", tags: ["Neutral", "Warm"] },
+  { id: "rose-noir", name: "Rose Noir", mode: "dark", bg: "#140b10", ink: "#fbe9f0", accent: "#ff7aa8", strong: "#1f1119", tags: ["Pink", "Bold"] },
+  { id: "arctic", name: "Arctic", mode: "dark", bg: "#0a1116", ink: "#e6f2f8", accent: "#6fd3f0", strong: "#101b22", tags: ["Cool", "Tech"] },
   // light
   { id: "paper", name: "Paper", mode: "light", bg: "#faf7f0", ink: "#23221f", accent: "#b4552d", strong: "#2b2620", tags: ["Warm", "Editorial"] },
   { id: "snow", name: "Snow", mode: "light", bg: "#ffffff", ink: "#1a1a1c", accent: "#2563eb", strong: "#14203a", tags: ["Neutral", "Clean"] },
@@ -58,6 +64,12 @@ export const PALETTES = [
   { id: "graphite", name: "Graphite", mode: "light", bg: "#f5f5f4", ink: "#1c1c1b", accent: "#d04a2a", strong: "#232323", tags: ["Neutral", "Bold"] },
   { id: "lilac", name: "Lilac", mode: "light", bg: "#f8f5fc", ink: "#241b33", accent: "#7048c8", strong: "#2a1f42", tags: ["Purple", "Soft"] },
   { id: "corporate", name: "Navy", mode: "light", bg: "#ffffff", ink: "#1f2a3d", accent: "#b8863b", strong: "#13294b", tags: ["Formal", "Structured"] },
+  { id: "linen", name: "Linen", mode: "light", bg: "#f7f3ec", ink: "#26221c", accent: "#7a5c3e", strong: "#2a241c", tags: ["Warm", "Editorial"] },
+  { id: "sage", name: "Sage", mode: "light", bg: "#f2f6f0", ink: "#1d2a1f", accent: "#4f7d55", strong: "#1f2f22", tags: ["Green", "Calm"] },
+  { id: "porcelain", name: "Porcelain", mode: "light", bg: "#f9f9f8", ink: "#202020", accent: "#0f766e", strong: "#1d1d1d", tags: ["Neutral", "Clean"] },
+  { id: "peach", name: "Peach", mode: "light", bg: "#fef6f0", ink: "#33241c", accent: "#e26a3c", strong: "#3a281e", tags: ["Warm", "Soft"] },
+  { id: "ice", name: "Ice", mode: "light", bg: "#f3f7fb", ink: "#172335", accent: "#3d7ecf", strong: "#16283f", tags: ["Cool", "Clean"] },
+  { id: "sand", name: "Sand", mode: "light", bg: "#f8f4e9", ink: "#2a2519", accent: "#b08948", strong: "#322b1c", tags: ["Warm", "Earthy"] },
 ];
 
 /* ---------- layout engines ---------- */
@@ -77,12 +89,15 @@ export const VARIANT_FONTS = [
   { id: "mono", short: "Mono", label: "IBM Plex Mono", css: '"IBM Plex Mono", monospace', mood: "Terminal" },
   { id: "display", short: "Display", label: "Instrument Serif", css: '"Instrument Serif", Georgia, serif', mood: "Expressive" },
   { id: "manrope", short: "Manrope", label: "Manrope", css: '"Manrope", ui-sans-serif, sans-serif', mood: "Neutral" },
+  { id: "code", short: "Code", label: "JetBrains Mono", css: '"JetBrains Mono", "IBM Plex Mono", monospace', mood: "Code" },
+  { id: "fraunces", short: "Fraunces", label: "Fraunces", css: '"Fraunces", "Newsreader", Georgia, serif', mood: "Literary" },
 ];
 
 export const VARIANT_RADII = [
   { id: "sharp", label: "Sharp", sm: "0px", md: "2px", lg: "4px" },
   { id: "soft", label: "Soft", sm: "8px", md: "14px", lg: "22px" },
   { id: "round", label: "Round", sm: "14px", md: "22px", lg: "30px" },
+  { id: "pill", label: "Pill", sm: "999px", md: "20px", lg: "28px" },
 ];
 
 /* ---------- derived tokens ---------- */
