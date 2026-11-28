@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ipaddress
 import io
+import mimetypes
 import json
 import os
 import re
@@ -39,6 +40,9 @@ try:
     from . import db as store
 except ImportError:  # pragma: no cover - direct script execution
     import db as store  # type: ignore
+
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("image/svg+xml", ".svg")
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
