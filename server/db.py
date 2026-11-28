@@ -39,6 +39,14 @@ def dsn() -> dict:
 
 def connect():
     cfg = dsn()
+    # TiDB Cloud Serverless rejects plaintext sessions. Local sandbox proxies
+    # speak cleartext, so remote hosts get a certificate-verified TLS context.
+    if cfg["host"] not in ("127.0.0.1", "localhost", "::1"):
+        try:
+            import certifi
+            cfg["ssl"] = {"ca": certifi.where()}
+        except Exception:
+            cfg["ssl"] = {}
     return pymysql.connect(
         **cfg,
         autocommit=True,
