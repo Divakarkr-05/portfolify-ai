@@ -31,7 +31,7 @@ import httpx
 from bs4 import BeautifulSoup
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -1226,6 +1226,25 @@ if INSP_DIR.exists():
     app.mount("/inspiration", StaticFiles(directory=str(INSP_DIR)), name="inspiration")
 
 if DIST.exists():
+    DIST_RESOLVED = DIST.resolve()
+
+    # SPA fallback: client-side routes (/app/dashboard, /app/editor/...) must
+    # return index.html on a hard refresh or direct link, otherwise users get a
+    # raw 404. Real files are still served directly; unknown asset paths 404.
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa_fallback(full_path: str, request: Request):
+        if full_path.startswith(("api/", "inspiration/")):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = (DIST / full_path).resolve()
+        if full_path and str(candidate).startswith(str(DIST_RESOLVED)) and candidate.is_file():
+            return FileResponse(candidate)
+        if full_path and "." in full_path.rsplit("/", 1)[-1]:
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(
+            DIST / "index.html",
+            headers={"Cache-Control": "no-cache, must-revalidate"},
+        )
+
     app.mount("/", StaticFiles(directory=str(DIST), html=True), name="app")
 else:  # pragma: no cover
     @app.get("/")

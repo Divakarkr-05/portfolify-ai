@@ -189,3 +189,16 @@ def test_security_headers(client):
     assert headers["x-content-type-options"] == "nosniff"
     assert "content-security-policy" in headers
     assert headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_spa_deep_links_serve_the_app(client):
+    # Hard refresh on a client-side route must return the SPA shell, not a 404.
+    page = client.get("/app/dashboard")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert page.headers.get("cache-control", "").startswith("no-cache")
+
+
+def test_unknown_assets_and_api_paths_stay_404(client):
+    assert client.get("/nope.js").status_code == 404
+    assert client.get("/api/nope").status_code == 404
