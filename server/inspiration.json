@@ -4,22 +4,6 @@
  "updatedAt": "2026-11-28T12:44:12Z",
  "items": [
   {
-   "id": "ins-01",
-   "name": "Random Portfolio",
-   "url": "https://s111ew.github.io/random-button-redirector",
-   "image": "/inspiration/ins-01.jpg",
-   "mode": "dark",
-   "accent": "#7b5f51",
-   "swatches": [
-    "#20262b",
-    "#584436",
-    "#010202",
-    "#060606"
-   ],
-   "palette": "obsidian",
-   "theme": "v-md-obsidian-grotesk-sharp"
-  },
-  {
    "id": "ins-02",
    "name": "Abdullah Waheed",
    "url": "https://abdullahw-portfolio.vercel.app",
