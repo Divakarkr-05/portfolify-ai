@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -9,6 +9,15 @@ const fe = path.join(root, "frontend");
 const dist = path.join(root, "dist");
 
 const minify = !process.argv.includes("--dev");
+
+// Static files (icons, web manifest) are copied verbatim so a fresh clone can
+// build without running the icon generator again.
+const staticDir = path.join(fe, "static");
+if (existsSync(staticDir)) {
+  for (const name of await readdir(staticDir)) {
+    await copyFile(path.join(staticDir, name), path.join(dist, name));
+  }
+}
 
 await build({
   entryPoints: [path.join(fe, "src/main.jsx")],

@@ -272,3 +272,20 @@ def test_badge_and_qr_for_a_published_portfolio(client):
 
 def test_badge_is_404_when_not_published(client):
     assert client.get("/api/badge/nope-1234.svg").status_code == 404
+
+
+def test_brand_icons_and_manifest_are_real_files(client):
+    # The browser asks for /favicon.ico on its own; returning HTML there makes
+    # the console log "resource isn't a valid image".
+    ico = client.get("/favicon.ico")
+    assert ico.status_code == 200
+    assert ico.content[:4] == b"\x00\x00\x01\x00"
+    assert "icon" in ico.headers["content-type"]
+    for path in ("/favicon.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"):
+        res = client.get(path)
+        assert res.status_code == 200 and res.content[:8] == b"\x89PNG\r\n\x1a\n", path
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    body = manifest.json()
+    assert body["name"] == "Portfolify AI"
+    assert {i["sizes"] for i in body["icons"]} >= {"192x192", "512x512"}
