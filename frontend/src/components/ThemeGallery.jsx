@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { THEMES, VARIANT_THEMES, THEME_COUNT, FEATURED_VARIANTS, FACETS, themeById } from "../lib/themes.js";
+import { THEMES, VARIANT_THEMES, THEME_COUNT, FEATURED_VARIANTS, FACETS, PALETTES, themeById } from "../lib/themes.js";
 import { Portfolio } from "./Portfolio.jsx";
 import { LazyMount, Modal, Scaled } from "./ui.jsx";
 import { Icon } from "./Icons.jsx";
@@ -61,6 +61,7 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
   const [q, setQ] = useState("");
   const [mode, setMode] = useState("all");
   const [engine, setEngine] = useState("all");
+  const [palette, setPalette] = useState("all");
   const [font, setFont] = useState("all");
   const [radius, setRadius] = useState("all");
   const [shown, setShown] = useState(PAGE);
@@ -68,6 +69,7 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
   const [studio, setStudio] = useState(false);
   const { variants: customVariants, palettes: customPalettes } = useCustomPalettes();
 
+  const paletteOptions = useMemo(() => [...customPalettes, ...PALETTES], [customPalettes]);
   const pool = useMemo(
     () => (showSignature ? [...customVariants, ...THEMES, ...VARIANT_THEMES] : [...customVariants, ...VARIANT_THEMES]),
     [showSignature, customVariants]
@@ -77,14 +79,15 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
       (!mine || t.custom) &&
       (mode === "all" || t.mode === mode) &&
       (engine === "all" || (t.layout || t.id) === engine) &&
+      (palette === "all" || t.palette?.id === palette) &&
       (font === "all" || t.font?.id === font) &&
       (radius === "all" || t.radius?.id === radius) &&
       matches(t, q)
     );
     return list;
-  }, [pool, q, mode, engine, font, radius, mine]);
+  }, [pool, q, mode, engine, palette, font, radius, mine]);
 
-  useEffect(() => { setShown(PAGE); }, [q, mode, engine, font, radius, mine]);
+  useEffect(() => { setShown(PAGE); }, [q, mode, engine, palette, font, radius, mine]);
 
   const visible = limit ? results.slice(0, limit) : results.slice(0, shown);
   const active = value;
@@ -101,6 +104,10 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
           {["all", "dark", "light"].map((m) => (
             <button key={m} className={`tg-chip ${mode === m ? "on" : ""}`} onClick={() => setMode(m)}>{m === "all" ? "All" : m === "dark" ? "Dark" : "Light"}</button>
           ))}
+          <select value={palette} onChange={(e) => setPalette(e.target.value)} aria-label="Palette">
+            <option value="all">Any palette</option>
+            {paletteOptions.map((p) => <option key={p.id} value={p.id}>{p.name}{p.custom ? " · custom" : ""}</option>)}
+          </select>
           <select value={engine} onChange={(e) => setEngine(e.target.value)} aria-label="Layout">
             <option value="all">Any layout</option>
             {FACETS.engines.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -130,7 +137,7 @@ export function ThemeBrowser({ value, onChange, onPreview, limit, showSignature 
       {visible.length === 0 ? (
         <div className="empty-state" style={{ padding: "40px 0" }}>
           <p className="muted">No theme matches those filters.</p>
-          <button className="btn btn-ghost btn-sm mt-12" onClick={() => { setQ(""); setMode("all"); setEngine("all"); setFont("all"); setRadius("all"); }}>Reset filters</button>
+          <button className="btn btn-ghost btn-sm mt-12" onClick={() => { setQ(""); setMode("all"); setPalette("all"); setEngine("all"); setFont("all"); setRadius("all"); }}>Reset filters</button>
         </div>
       ) : (
         <div className="tg-grid">
