@@ -11,6 +11,7 @@ import {
   EducationEditor,
   CertificationsEditor,
   AchievementsEditor,
+  CertificatesPanel,
 } from "./Editors.jsx";
 import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
 import { THEMES, ACCENTS, FONT_STACKS, themeById, THEME_COUNT, randomVariant } from "../lib/themes.js";
@@ -263,7 +264,12 @@ export default function Editor({ id, onExit }) {
                       </button>
                       {isOpen && (
                         <div className="acc-body">
-                          {g.id === "profile" && <ProfileFields profile={p.profile} onChange={(profile) => update({ profile }, false)} />}
+                          {g.id === "profile" && (
+                            <div className="profile-columns">
+                              <ProfileFields profile={p.profile} onChange={(profile) => update({ profile }, false)} />
+                              <CertificatesPanel items={p.certifications} onChange={(certifications) => update({ certifications }, false)} />
+                            </div>
+                          )}
                           {g.id === "links" && <LinksEditor links={p.profile.links} onChange={(links) => update({ profile: { ...p.profile, links } }, false)} />}
                           {g.id === "skills" && <SkillsEditor items={p.skills} onChange={(skills) => update({ skills }, false)} />}
                           {g.id === "projects" && <ProjectsEditor items={p.projects} onChange={(projects) => update({ projects })} />}

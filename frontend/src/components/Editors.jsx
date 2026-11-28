@@ -106,6 +106,51 @@ export function PhotoField({ profile, onChange }) {
   );
 }
 
+/* compact "add certificates" column, used beside the profile fields */
+export function CertificatesPanel({ items = [], onChange }) {
+  const [draft, setDraft] = useState({ name: "", issuer: "", year: "" });
+  const add = () => {
+    if (!draft.name.trim()) return;
+    onChange([...items, { name: draft.name.trim(), issuer: draft.issuer.trim(), year: draft.year.trim() }]);
+    setDraft({ name: "", issuer: "", year: "" });
+  };
+  const remove = (i) => onChange(items.filter((_, j) => j !== i));
+  return (
+    <div className="cert-panel">
+      <div className="cert-head">
+        <span className="rb-ico"><Icon name="award" size={15} /></span>
+        <div>
+          <strong>Certificates</strong>
+          <span className="field-hint">{items.length ? `${items.length} added — shown in every theme that lists credentials.` : "Add your credentials as you go."}</span>
+        </div>
+      </div>
+      {items.length > 0 && (
+        <ul className="cert-list">
+          {items.map((c, i) => (
+            <li key={i}>
+              <div>
+                <span className="cert-name">{c.name}</span>
+                <span className="cert-meta">{[c.issuer, c.year].filter(Boolean).join(" · ") || "—"}</span>
+              </div>
+              <button className="mini-icon danger" onClick={() => remove(i)} aria-label={`Remove ${c.name}`}><Icon name="x" size={12} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="cert-form">
+        <input className="input" value={draft.name} placeholder="Certificate name" onInput={(e) => setDraft({ ...draft, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && add()} />
+        <div className="cert-form-row">
+          <input className="input" value={draft.issuer} placeholder="Issuer" onInput={(e) => setDraft({ ...draft, issuer: e.target.value })} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <input className="input" value={draft.year} placeholder="Year" onInput={(e) => setDraft({ ...draft, year: e.target.value })} onKeyDown={(e) => e.key === "Enter" && add()} style={{ width: 74 }} />
+        </div>
+        <button className="btn btn-ghost btn-sm cert-add" onClick={add} disabled={!draft.name.trim()}>
+          <Icon name="plus" size={12} />Add certificate
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ProfileFields({ profile, onChange }) {
   const set = (k) => (v) => onChange({ ...profile, [k]: v });
   return (

@@ -12,6 +12,7 @@ import {
   CertificationsEditor,
   AchievementsEditor,
   PhotoField,
+  CertificatesPanel,
 } from "./Editors.jsx";
 import { emptyPortfolio, emptyProfile, auditPortfolio, isEmail, slugify, SECTION_DEFS } from "../lib/profile.js";
 import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES } from "../lib/themes.js";
@@ -560,7 +561,10 @@ export default function Wizard({ initialTheme }) {
                   {reviewTab === "profile" && (
                     <div className="review-section">
                       <div className="review-section-head"><h3><span className="idx">01</span>Profile</h3><span className="chip demo">Required: name</span></div>
-                      <ProfileFields profile={draft.profile} onChange={patchProfile} />
+                      <div className="profile-columns">
+                        <ProfileFields profile={draft.profile} onChange={patchProfile} />
+                        <CertificatesPanel items={draft.certifications} onChange={(certifications) => patch({ certifications })} />
+                      </div>
                     </div>
                   )}
 
