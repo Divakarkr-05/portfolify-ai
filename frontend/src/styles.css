@@ -1164,3 +1164,19 @@ body:has(.wizard-foot) .toast-wrap { bottom: 96px; }
 .landing-search input { flex: 1; border: 0; background: transparent; color: var(--paper); font-size: 15px; outline: none; }
 .landing-search .hint { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute-2); }
 .theme-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+
+/* ---------- resume picker inside the reference flow ---------- */
+.resume-boost { margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--line-2); }
+.rb-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.rb-ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; border: 1px solid var(--line-2); color: var(--amber); background: rgba(0,0,0,.3); flex: none; }
+.rb-head strong { display: block; font-size: 13.5px; font-weight: 600; color: var(--paper); }
+.rb-head .field-hint { display: block; margin-top: 3px; line-height: 1.5; }
+.rb-drop { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 13px 16px; border: 1px dashed var(--line-2); border-radius: 10px; background: rgba(0,0,0,.22); color: var(--mute); font-size: 12.5px; cursor: pointer; transition: border-color .2s, background .2s; }
+.rb-drop:hover, .rb-drop.drag { border-color: var(--amber-line); background: rgba(233,169,63,.05); color: var(--paper); }
+.rb-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.rb-drop svg { color: var(--amber); flex: none; }
+.rb-drop.done { border-style: solid; border-color: rgba(127,212,122,.35); color: var(--paper); }
+.rb-drop.done svg { color: #7fd47a; }
+.rb-drop .rb-hint { margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute-2); }
+.rb-drop .rb-replace { margin-left: auto; color: var(--amber); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.rb-drop .spinner { width: 14px; height: 14px; }

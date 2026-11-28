@@ -22,7 +22,7 @@ import { createPortfolio } from "../lib/store.js";
 const METHODS = [
   { id: "upload", icon: "file", title: "Upload a resume", desc: "A PDF resume is read and mapped into structured fields you can review.", foot: "PDF · up to 8 MB" },
   { id: "manual", icon: "edit", title: "Enter it manually", desc: "Start from a blank profile and fill in only what you want to show.", foot: "Full control" },
-  { id: "reference", icon: "globe", title: "Import a reference", desc: "Analyse a public portfolio you admire and get an original design direction.", foot: "URL · public pages" },
+  { id: "reference", icon: "globe", title: "Import a reference", desc: "Analyse a public portfolio you admire — and add your resume so the content fills itself in.", foot: "URL + PDF · best of both" },
 ];
 
 const REVIEW_TABS = [
@@ -35,6 +35,12 @@ const REVIEW_TABS = [
   { id: "achievements", label: "Achievements", icon: "trophy", count: (d) => d.achievements.length },
 ];
 
+const inkOn = (hex) => {
+  const h = (hex || "#000").replace("#", "");
+  if (h.length < 6) return "#fff";
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#1a1a1a" : "#f5f2ea";
+};
 function Stepper({ steps, current }) {
   return (
     <div className="wizard-steps" aria-label="Progress">
@@ -139,6 +145,49 @@ export default function Wizard({ initialTheme }) {
     });
   }
 
+  /* compact resume picker, shared by the reference panels */
+  const resumePicker = (id) => (
+    <div className="resume-boost" key={id}>
+      <div className="rb-head">
+        <span className="rb-ico"><Icon name="file" size={15} /></span>
+        <div>
+          <strong>Add your resume — we'll fill in the content</strong>
+          <span className="field-hint">The reference sets the look; the PDF fills in your name, skills, projects and experience. Optional: you can still type or edit everything in the review step.</span>
+        </div>
+      </div>
+      <label
+        className={`rb-drop ${drag ? "drag" : ""} ${extract.status === "done" ? "done" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); handleFile(e.dataTransfer.files?.[0]); }}
+      >
+        <input type="file" accept="application/pdf,.pdf" onChange={(e) => handleFile(e.target.files?.[0])} />
+        {extract.status === "working" ? (
+          <>
+            <span className="spinner" />
+            <span>{extract.stage || "Reading your resume"}…</span>
+          </>
+        ) : extract.status === "done" ? (
+          <>
+            <Icon name="check" size={14} />
+            <span>{extract.file?.name} · extracted{extract.engine === "ai" ? " (AI)" : " (local parser)"}</span>
+            <span className="rb-replace">Replace</span>
+          </>
+        ) : extract.status === "error" ? (
+          <>
+            <Icon name="alert" size={14} />
+            <span>{extract.error} — try another PDF</span>
+          </>
+        ) : (
+          <>
+            <Icon name="upload" size={14} />
+            <span>Drop your resume PDF here, or click to browse</span>
+            <span className="rb-hint">PDF · up to 8 MB</span>
+          </>
+        )}
+      </label>
+    </div>
+  );
   /* ---------- reference ---------- */
   async function analyze() {
     const url = ref.url.trim();
@@ -363,6 +412,7 @@ export default function Wizard({ initialTheme }) {
                   <p className="field-hint" style={{ marginTop: 12 }}>
                     You'll analyse this site on the next step, then choose a theme. Only public pages can be read — internal and private addresses are blocked.
                   </p>
+                  {resumePicker("s1")}
                 </div>
               )}
             </>
@@ -403,6 +453,7 @@ export default function Wizard({ initialTheme }) {
                   <p className="field-hint mt-16">
                     The analyser fetches only the page HTML with a short timeout and a size cap. It never copies code, copy or assets from the site.
                   </p>
+                  {resumePicker("s2")}
                 </div>
 
                 <div className="card card-pad" style={{ minHeight: 320 }}>
@@ -424,7 +475,12 @@ export default function Wizard({ initialTheme }) {
                         <h4>Palette</h4>
                         <div className="palette-row">
                           {(ref.result.analysis.palette || []).slice(0, 6).map((c) => (
-                            <span className="palette-chip" key={c} style={{ background: c }}>{c}</span>
+                            <span
+                              className="palette-chip"
+                              key={c}
+                              style={{ background: c, color: inkOn(c) }}
+                              title={c}
+                            >{c}</span>
                           ))}
                         </div>
                       </div>
