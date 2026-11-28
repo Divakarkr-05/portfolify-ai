@@ -390,23 +390,23 @@ export default function Landing() {
         </div>
         <div className="tpl-grid reveal">
           {THEMES.map((t, i) => (
-            <article
-              className={`tpl-card ${i < 2 ? "wide" : ""}`}
-              key={t.id}
-              tabIndex={0}
-              role="button"
-              aria-label={`Preview ${t.name}`}
-              onClick={() => navigate(`/preview/${t.id}`)}
-              onKeyDown={(e) => e.key === "Enter" && navigate(`/preview/${t.id}`)}
-            >
-              <div className="tpl-thumb">
-                <Scaled designWidth={1280} fill>
-                  <Portfolio p={{ ...DEMO, theme: t.id }} />
-                </Scaled>
-                <div className="tpl-thumb-overlay">
-                  <span className="btn btn-light btn-xs">Open preview <Icon name="arrowUpRight" size={12} /></span>
+            <article className={`tpl-card ${i < 2 ? "wide" : ""}`} key={t.id}>
+              <button
+                type="button"
+                className="tpl-thumb tpl-thumb-btn"
+                aria-label={`Open preview of the ${t.name} theme`}
+                onClick={() => navigate(`/preview/${t.id}`)}
+              >
+                {/* the miniature is decorative: inert keeps its links out of the tab order */}
+                <div className="tpl-thumb-art" inert>
+                  <Scaled designWidth={1280} fill>
+                    <Portfolio p={{ ...DEMO, theme: t.id }} />
+                  </Scaled>
                 </div>
-              </div>
+                <span className="tpl-thumb-overlay">
+                  <span className="btn btn-light btn-xs">Open preview <Icon name="arrowUpRight" size={12} /></span>
+                </span>
+              </button>
               <div className="tpl-meta">
                 <div>
                   <h3>{t.name}</h3>

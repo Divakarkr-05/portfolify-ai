@@ -45,7 +45,7 @@ function useDebouncedSave(portfolio, setSaveState) {
       setSaveState("saved");
       // keep a published copy in sync
       if (saved.status === "published" && saved.slug) {
-        api.publish(saved.slug, saved).catch(() => {
+        api.publish(saved.slug, saved, saved.editKey).catch(() => {
           /* server unavailable — the local draft is still saved */
         });
       }
@@ -143,9 +143,19 @@ export default function Editor({ id, onExit }) {
   async function doPublish() {
     setPub((x) => ({ ...x, status: "working", error: "" }));
     try {
-      const slug = p.slug || `${(p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34)}-${Math.random().toString(36).slice(2, 6)}`;
-      const res = await api.publish(slug, { ...p, slug, status: "published", publishedAt: Date.now(), publishedUrl: "" });
-      const next = { ...p, slug, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() };
+      const baseSlug = (p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34);
+      const fresh = () => `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+      let slug = p.slug || fresh();
+      let res;
+      try {
+        res = await api.publish(slug, { ...p, slug, status: "published", publishedAt: Date.now(), publishedUrl: "" }, p.editKey);
+      } catch (err) {
+        // 409 = this address already belongs to another browser. Take a new one.
+        if (err.status !== 409) throw err;
+        slug = fresh();
+        res = await api.publish(slug, { ...p, slug, status: "published", publishedAt: Date.now(), publishedUrl: "" }, "");
+      }
+      const next = { ...p, slug, editKey: res.editKey || p.editKey, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() };
       setP(next);
       savePortfolio(next, { touch: false });
       setPub({ status: "published", url: res.url, error: "" });
@@ -159,7 +169,7 @@ export default function Editor({ id, onExit }) {
   async function doUnpublish() {
     setPub((x) => ({ ...x, status: "working" }));
     try {
-      await api.unpublish(p.slug);
+      await api.unpublish(p.slug, p.editKey);
       const next = { ...p, status: "draft", publishedUrl: "" };
       setP(next);
       savePortfolio(next, { touch: false });

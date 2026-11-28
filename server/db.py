@@ -64,6 +64,7 @@ SCHEMA = [
         published_at VARCHAR(40) NULL,
         updated_at VARCHAR(40) NULL,
         unpublished_at VARCHAR(40) NULL
+        ,edit_key VARCHAR(64) NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS portfolio_views (
         id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -88,6 +89,14 @@ def init(retries: int = 20) -> bool:
                     with conn.cursor() as cur:
                         for stmt in SCHEMA:
                             cur.execute(stmt)
+                        # migration for databases created before edit keys existed
+                        cur.execute(
+                            """SELECT COUNT(*) FROM information_schema.COLUMNS
+                               WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='portfolios'
+                               AND COLUMN_NAME='edit_key'"""
+                        )
+                        if not int(cur.fetchone()[0] or 0):
+                            cur.execute("ALTER TABLE portfolios ADD COLUMN edit_key VARCHAR(64) NULL")
                     _ready = True
                     _last_error = ""
                     return True
@@ -116,7 +125,7 @@ def get_portfolio(slug: str) -> dict | None:
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT slug, data, published, published_at, updated_at, unpublished_at FROM portfolios WHERE slug=%s",
+                "SELECT slug, data, published, published_at, updated_at, unpublished_at, edit_key FROM portfolios WHERE slug=%s",
                 (slug,),
             )
             row = cur.fetchone()
@@ -131,39 +140,48 @@ def get_portfolio(slug: str) -> dict | None:
         "publishedAt": row[3],
         "updatedAt": row[4],
         "unpublishedAt": row[5],
+        "editKey": row[6],
     }
 
 
-def save_portfolio(slug: str, data: dict) -> dict:
+def save_portfolio(slug: str, data: dict, edit_key: str) -> dict:
     init()
     existing = get_portfolio(slug)
+    # A published link belongs to whoever created it: a different edit key may
+    # never overwrite it (otherwise any visitor could hijack someone's URL).
+    if existing and existing.get("editKey") and existing["editKey"] != edit_key:
+        raise PermissionError("That public link is already in use by another portfolio.")
     published_at = (existing or {}).get("publishedAt") or _now()
     now = _now()
     conn = connect()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                """INSERT INTO portfolios (slug, data, published, published_at, updated_at)
-                   VALUES (%s, %s, 1, %s, %s)
-                   ON DUPLICATE KEY UPDATE data=VALUES(data), published=1, updated_at=VALUES(updated_at)""",
-                (slug, json.dumps(data, ensure_ascii=False), published_at, now),
+                """INSERT INTO portfolios (slug, data, published, published_at, updated_at, edit_key)
+                   VALUES (%s, %s, 1, %s, %s, %s)
+                   ON DUPLICATE KEY UPDATE data=VALUES(data), published=1, updated_at=VALUES(updated_at),
+                   edit_key=VALUES(edit_key)""",
+                (slug, json.dumps(data, ensure_ascii=False), published_at, now, edit_key),
             )
     finally:
         conn.close()
-    return {"slug": slug, "publishedAt": published_at, "updatedAt": now}
+    return {"slug": slug, "publishedAt": published_at, "updatedAt": now, "editKey": edit_key}
 
 
-def set_published(slug: str, published: bool) -> bool:
+def set_published(slug: str, published: bool, edit_key: str = "") -> bool:
     init()
     conn = connect()
     try:
         with conn.cursor() as cur:
             if published:
-                cur.execute("UPDATE portfolios SET published=1, updated_at=%s WHERE slug=%s", (_now(), slug))
+                cur.execute(
+                    "UPDATE portfolios SET published=1, updated_at=%s WHERE slug=%s AND edit_key=%s",
+                    (_now(), slug, edit_key),
+                )
             else:
                 cur.execute(
-                    "UPDATE portfolios SET published=0, unpublished_at=%s WHERE slug=%s",
-                    (_now(), slug),
+                    "UPDATE portfolios SET published=0, unpublished_at=%s WHERE slug=%s AND edit_key=%s",
+                    (_now(), slug, edit_key),
                 )
             return cur.rowcount > 0
     finally:

@@ -79,12 +79,12 @@ export const api = {
     return request("/api/analyze/reference", { method: "POST", body: JSON.stringify({ url }) });
   },
 
-  async publish(slug, data) {
-    return request("/api/publish", { method: "POST", body: JSON.stringify({ slug, data }) });
+  async publish(slug, data, editKey) {
+    return request("/api/publish", { method: "POST", body: JSON.stringify({ slug, data, editKey: editKey || "" }) });
   },
 
-  async unpublish(slug) {
-    return request("/api/unpublish", { method: "POST", body: JSON.stringify({ slug }) });
+  async unpublish(slug, editKey) {
+    return request("/api/unpublish", { method: "POST", body: JSON.stringify({ slug, editKey: editKey || "" }) });
   },
 
   async getPublished(slug) {

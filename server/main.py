@@ -17,6 +17,7 @@ import json
 import os
 import re
 import socket
+import secrets
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
@@ -75,6 +76,26 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Baseline hardening headers for every response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith("/p/"):
+        # The public portfolio page is self-contained inline HTML.
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'",
+        )
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 # ----------------------------------------------------------------------------
 # AI provider (OpenAI-compatible). Configured via environment.
@@ -727,6 +748,7 @@ def analyze_reference(request: Request, payload: ReferencePayload) -> dict:
 class PublishPayload(BaseModel):
     slug: str
     data: dict
+    editKey: str | None = None
 
 
 def valid_slug(slug: str) -> str:
@@ -748,22 +770,42 @@ def publish(request: Request, payload: PublishPayload) -> dict:
     if len(blob.encode("utf-8")) > MAX_PUBLISH_BYTES:
         raise HTTPException(status_code=413, detail="This portfolio is too large to publish (over 1.5 MB). Try removing the uploaded photo.")
     valid_slug(payload.slug)
+    key = (payload.editKey or "").strip()
+    if not key or len(key) > 64 or not re.fullmatch(r"[A-Za-z0-9_-]+", key):
+        key = secrets.token_urlsafe(18)
+    # The edit key never leaves the author's browser inside the public data blob.
+    data = {k: v for k, v in payload.data.items() if k != "editKey"}
     try:
-        record = store.save_portfolio(payload.slug, payload.data)
+        record = store.save_portfolio(payload.slug, data, key)
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail="That public link is already in use. Publish again to get a new address.") from exc
     except Exception as exc:  # database unavailable
         raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now. Please try again in a moment.") from exc
-    return {"slug": payload.slug, "url": f"{public_base(request)}/p/{payload.slug}", "publishedAt": record["publishedAt"], "updatedAt": record["updatedAt"]}
+    return {
+        "slug": payload.slug,
+        "url": f"{public_base(request)}/p/{payload.slug}",
+        "publishedAt": record["publishedAt"],
+        "updatedAt": record["updatedAt"],
+        "editKey": key,
+    }
 
 
 class SlugPayload(BaseModel):
     slug: str
+    editKey: str = ""
 
 
 @app.post("/api/unpublish")
-def unpublish(payload: SlugPayload) -> dict:
+def unpublish(request: Request, payload: SlugPayload) -> dict:
+    rate_limit(request, "unpublish", limit=20)
     valid_slug(payload.slug)
     try:
-        ok = store.set_published(payload.slug, False)
+        record = store.get_portfolio(payload.slug)
+        if record and record.get("editKey") and record["editKey"] != payload.editKey:
+            raise HTTPException(status_code=403, detail="This public link belongs to a different portfolio.")
+        ok = store.set_published(payload.slug, False, payload.editKey)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
     if not ok:
@@ -852,25 +894,19 @@ def analytics_for(slug: str) -> dict:
 
 
 @app.get("/api/analytics/{slug}")
-def analytics(slug: str) -> dict:
+def analytics(request: Request, slug: str) -> dict:
+    rate_limit(request, "analytics", limit=60)
     return analytics_for(slug)
-
-
 @app.get("/api/analytics")
-def analytics_all() -> dict:
+def analytics_all(request: Request) -> dict:
+    """Site-wide totals only: per-portfolio names and view counts stay private."""
+    rate_limit(request, "analytics", limit=60)
     try:
         rows = store.published_portfolios()
     except Exception as exc:
         raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
-    total = 0
-    items = []
-    for rec in rows:
-        slug = rec["slug"]
-        a = analytics_for(slug)
-        total += a["views"]
-        name = ((rec.get("data", {}) or {}).get("profile", {}) or {}).get("name") or slug
-        items.append({"slug": slug, "name": name, "views": a["views"]})
-    return {"totalViews": total, "portfolios": sorted(items, key=lambda x: -x["views"])}
+    total = sum(store.views_summary(rec["slug"])["views"] for rec in rows)
+    return {"totalViews": total, "published": len(rows), "portfolios": []}
 
 
 # ----------------------------------------------------------------------------

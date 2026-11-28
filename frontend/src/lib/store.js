@@ -118,6 +118,7 @@ export function duplicatePortfolio(id) {
     name: `${src.name} (copy)`,
     status: "draft",
     slug: "",
+    editKey: "",
     publishedAt: null,
     publishedUrl: "",
     createdAt: Date.now(),

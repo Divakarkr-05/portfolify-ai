@@ -349,9 +349,11 @@ function Templates({ portfolios, onUse }) {
         {THEMES.map((t, i) => (
           <article className={`tpl-card-lg ${theme === t.id ? "selected" : ""}`} key={t.id}>
             <div className="tpl-thumb" style={{ cursor: "pointer" }} onClick={() => setTheme(t.id)}>
-              <Scaled designWidth={1280} fill>
-                <Portfolio p={{ ...demo, theme: t.id }} />
-              </Scaled>
+              <div className="tpl-thumb-art" inert>
+                <Scaled designWidth={1280} fill>
+                  <Portfolio p={{ ...demo, theme: t.id }} />
+                </Scaled>
+              </div>
               <span className="tpl-badge chip">{t.mode === "dark" ? "Dark" : "Light"}</span>
             </div>
             <div className="tpl-body">
@@ -983,9 +985,18 @@ export default function Dashboard({ section }) {
 
   async function publish(p) {
     try {
-      const slug = p.slug || `${(p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34)}-${Math.random().toString(36).slice(2, 6)}`;
-      const res = await api.publish(slug, { ...p, slug, status: "published" });
-      savePortfolio({ ...p, slug, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() }, { touch: false });
+      const baseSlug = (p.profile.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34);
+      const fresh = () => `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+      let slug = p.slug || fresh();
+      let res;
+      try {
+        res = await api.publish(slug, { ...p, slug, status: "published" }, p.editKey);
+      } catch (err) {
+        if (err.status !== 409) throw err;
+        slug = fresh();
+        res = await api.publish(slug, { ...p, slug, status: "published" }, "");
+      }
+      savePortfolio({ ...p, slug, editKey: res.editKey || p.editKey, status: "published", publishedUrl: res.url, publishedAt: p.publishedAt || Date.now(), lastPublish: Date.now() }, { touch: false });
       logActivity("publish", `Published “${p.name}”`, p.id);
       toast("Published — link copied to your clipboard");
       copyText(res.url);
@@ -996,7 +1007,7 @@ export default function Dashboard({ section }) {
 
   async function unpublish(p) {
     try {
-      await api.unpublish(p.slug);
+      await api.unpublish(p.slug, p.editKey);
       savePortfolio({ ...p, status: "draft", publishedUrl: "" }, { touch: false });
       logActivity("unpublish", `Unpublished “${p.name}”`, p.id);
       toast("Portfolio unpublished", "info");
