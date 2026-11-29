@@ -43,50 +43,6 @@
    }
   ]
  },
- "https://www.adhamdannaway.com": {
-  "hero": "centered",
-  "media": "left",
-  "nav": "none",
-  "bg": "#ffffff",
-  "renders": [
-   {
-    "cv": "experienced-software",
-    "w": 1440,
-    "hero": "rp-hero rp-hero-centered rp-media-left",
-    "navNone": true,
-    "overflow": 0,
-    "errors": [],
-    "failed": []
-   },
-   {
-    "cv": "experienced-software",
-    "w": 390,
-    "hero": "rp-hero rp-hero-centered rp-media-left",
-    "navNone": true,
-    "overflow": 0,
-    "errors": [],
-    "failed": []
-   },
-   {
-    "cv": "designer",
-    "w": 1440,
-    "hero": "rp-hero rp-hero-centered rp-media-left",
-    "navNone": true,
-    "overflow": 0,
-    "errors": [],
-    "failed": []
-   },
-   {
-    "cv": "designer",
-    "w": 390,
-    "hero": "rp-hero rp-hero-centered rp-media-left",
-    "navNone": true,
-    "overflow": 0,
-    "errors": [],
-    "failed": []
-   }
-  ]
- },
  "https://emilkowal.ski": {
   "hero": "minimal",
   "media": "none",

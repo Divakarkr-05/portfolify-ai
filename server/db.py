@@ -95,6 +95,11 @@ def init(retries: int = 20) -> bool:
     with _lock:
         if _ready:
             return True
+        if not os.getenv("DATABASE_URL", "").strip():
+            # Nothing to retry: report unavailable at once instead of blocking
+            # every publish/backup request for the whole retry budget.
+            _last_error = "RuntimeError: DATABASE_URL is not configured."
+            return False
         for attempt in range(retries):
             try:
                 conn = connect()
