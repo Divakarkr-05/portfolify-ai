@@ -71,6 +71,13 @@ function NotFound() {
   );
 }
 
+/* Every hash route the app actually renders. Anything else must show the 404
+   page instead of an empty dashboard shell. */
+const APP_SECTIONS = new Set([
+  "overview", "create", "portfolios", "templates", "references",
+  "inspiration", "seo", "quality", "assistant", "analytics", "settings",
+]);
+
 function App() {
   const ws = useWorkspace();
   const raw = useRoute();
@@ -82,12 +89,15 @@ function App() {
   if (!parts.length) view = <Landing />;
   else if (parts[0] === "app") {
     const section = parts[1] || "overview";
-    if (section === "create") view = <Wizard initialTheme={params.get("theme") || undefined} />;
+    if (parts.length > 3) view = <NotFound />;
+    else if (section === "create") view = <Wizard initialTheme={params.get("theme") || undefined} />;
     else if (section === "editor" && parts[2]) view = <Editor id={parts[2]} onExit={() => navigate("/app/portfolios")} />;
-    else view = <Dashboard section={section} />;
+    else if (APP_SECTIONS.has(section)) view = <Dashboard section={section} />;
+    else view = <NotFound />;
   } else if (parts[0] === "preview") {
-    if (parts[1] === "p" && parts[2]) view = <PortfolioPreview id={parts[2]} />;
-    else if (THEMES.some((t) => t.id === parts[1]) || themeById(parts[1])?.id === parts[1]) view = <DemoPreview theme={parts[1]} />;
+    if (parts.length > 3) view = <NotFound />;
+    else if (parts[1] === "p" && parts[2]) view = <PortfolioPreview id={parts[2]} />;
+    else if (parts.length === 2 && (THEMES.some((t) => t.id === parts[1]) || themeById(parts[1])?.id === parts[1])) view = <DemoPreview theme={parts[1]} />;
     else view = <NotFound />;
   } else view = <NotFound />;
 
@@ -97,7 +107,20 @@ function App() {
 
   return (
     <>
-      <a className="skip-link" href="#main">Skip to content</a>
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          const main = document.getElementById("main");
+          if (!main) return;
+          main.setAttribute("tabindex", "-1");
+          main.focus({ preventScroll: true });
+          main.scrollIntoView({ block: "start" });
+        }}
+      >
+        Skip to content
+      </a>
       <StorageBanner />
       <main id="main">{view}</main>
       <Toaster />

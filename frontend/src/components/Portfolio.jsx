@@ -802,7 +802,7 @@ function Corporate({ p, demo = false }) {
 
   return (
     <div className="pf-corp">
-      <header className="pco-header">
+      <header className="pco-header" id="top">
         <div className="pco-header-inner">
           <div className="pco-id">
             {pr.avatar && <div className="pco-avatar"><img src={pr.avatar} alt={`${displayName(p)} portrait`} /></div>}
@@ -1045,6 +1045,30 @@ const RENDERERS = {
   "modern-glass": ModernGlass,
 };
 
+/* The app uses hash routing (#/preview/p/...), so a plain section anchor like
+   href="#projects" would be read by the router as the route "projects" and
+   show the 404 page. In-page links must scroll without touching the route. */
+export function handleSectionAnchor(event) {
+  const node = event.target;
+  const anchor = node && node.closest ? node.closest("a[href]") : null;
+  if (!anchor) return;
+  const href = anchor.getAttribute("href") || "";
+  if (!href.startsWith("#") || href.startsWith("#/")) return;
+  event.preventDefault();
+  const raw = href.slice(1);
+  if (!raw) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  let id = raw;
+  try { id = decodeURIComponent(raw); } catch { /* keep raw */ }
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 export function Portfolio({ p, className = "", demo = false }) {
   if (!p) return null;
   if (p.blueprint?.recipe) ensureReferenceTheme(p);
@@ -1060,14 +1084,14 @@ export function Portfolio({ p, className = "", demo = false }) {
   const layout = d.layout || p.theme;
   if (layout === "template") {
     return (
-      <div className={`pf-scroll pf-theme-template ${className}`} style={style}>
+      <div className={`pf-scroll pf-theme-template ${className}`} style={style} onClick={handleSectionAnchor}>
         <TemplatePortfolio p={p} />
       </div>
     );
   }
   const Theme = RENDERERS[layout] || MinimalDark;
   return (
-    <div className={`pf-scroll pf-theme-${layout} ${className}`} style={style}>
+    <div className={`pf-scroll pf-theme-${layout} ${className}`} style={style} onClick={handleSectionAnchor}>
       <Theme p={p} demo={demo} />
     </div>
   );

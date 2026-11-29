@@ -666,3 +666,125 @@ def test_manual_wizard_generation_applies_content_plan(page):
     assert set(plan["order"]) == {t for t, row in rows.items() if row.get("visible")}
     for section in ("publications", "research", "leadership", "extracurricular"):
         assert section in rows, f"new section {section} missing from generated portfolio"
+
+
+# ---------------------------------------------------------------------------
+# Navigation regressions: in-page anchors must never hijack the hash router
+# ---------------------------------------------------------------------------
+SECTION_LINKS = "a[href^='#']:not([href^='#/'])"
+
+
+def _assert_section_links_scroll_without_leaving(page, scope):
+    links = page.locator(f"{scope} {SECTION_LINKS}")
+    count = min(links.count(), 10)
+    assert count > 0, f"no in-page section links found in {scope}"
+    before = page.url
+    for i in range(count):
+        href = links.nth(i).get_attribute("href")
+        target = href[1:]
+        if not target:
+            continue
+        assert page.locator(f"#{target}").count() >= 1, f"{href} has no matching element"
+        links.nth(i).evaluate("el => el.click()")
+        page.wait_for_timeout(150)
+        assert page.url == before, f"clicking {href} changed the route to {page.url}"
+        assert "This page moved on" not in page.content()
+
+
+def test_regression_surprise_me_theme_nav_stays_inside_editor(page):
+    open_regression_editor(page)
+    page.get_by_role("tab", name="Design").click()
+    page.wait_for_timeout(300)
+    page.get_by_role("button", name="Surprise me").first.click()
+    page.wait_for_timeout(700)
+    assert page.url.endswith("/#/app/editor/pf_smoke"), page.url
+    _assert_section_links_scroll_without_leaving(page, ".canvas-frame")
+
+
+def test_regression_surprise_me_keeps_working_across_theme_switches(page):
+    open_regression_editor(page)
+    page.get_by_role("tab", name="Design").click()
+    page.wait_for_timeout(300)
+    for _ in range(6):
+        page.get_by_role("button", name="Surprise me").first.click()
+        page.wait_for_timeout(350)
+        assert "This page moved on" not in page.content()
+        assert page.locator(".canvas-frame").count() == 1
+    assert page.url.endswith("/#/app/editor/pf_smoke"), page.url
+
+
+def test_regression_preview_route_section_nav_does_not_404(page):
+    seed_regressions(page)
+    page.goto(BASE + "/#/app/overview", wait_until="networkidle")
+    page.wait_for_timeout(400)
+    page.goto(BASE + "/#/preview/p/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    _assert_section_links_scroll_without_leaving(page, ".pf-scroll")
+    page.go_back()
+    page.wait_for_timeout(500)
+    assert page.url.endswith("/#/app/overview"), page.url
+    page.go_forward()
+    page.wait_for_timeout(500)
+    assert page.url.endswith("/#/preview/p/pf_smoke"), page.url
+
+
+def test_regression_skip_link_does_not_change_route(page):
+    seed_regressions(page)
+    page.goto(BASE + "/#/preview/p/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(600)
+    before = page.url
+    page.locator("a.skip-link").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(250)
+    assert page.url == before
+    assert "This page moved on" not in page.content()
+
+
+@pytest.mark.parametrize("theme", ["minimal-dark", "minimal-light", "creative-dev", "corporate", "modern-glass"])
+def test_regression_every_theme_nav_anchor_has_a_target(page, theme):
+    page.goto(BASE + f"/#/preview/{theme}", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    missing = page.evaluate(
+        """() => [...document.querySelectorAll('a[href^="#"]')]
+          .map(a => a.getAttribute('href'))
+          .filter(h => h.length > 1 && !h.startsWith('#/') && !document.getElementById(h.slice(1)))"""
+    )
+    assert not missing, f"{theme} links to missing anchors: {sorted(set(missing))}"
+
+
+def test_regression_unknown_app_sections_show_404(page):
+    seed(page)
+    for route in ("/#/app/not-a-section", "/#/preview/nope", "/#/nope", "/#/app/editor"):
+        page.goto(BASE + route, wait_until="networkidle")
+        page.wait_for_timeout(350)
+        assert "This page moved on" in page.content(), f"{route} did not show the 404 page"
+        assert page.locator(".nav-item").count() == 0, f"{route} rendered the dashboard shell"
+
+
+def test_regression_direct_path_redirects_to_hash_route(page):
+    seed(page)
+    page.goto(BASE + "/app/create", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    assert page.url.endswith("/#/app/create"), page.url
+    assert page.locator(".wizard, [class*=wizard]").count() > 0
+
+
+@pytest.mark.parametrize("section,heading", [
+    ("overview", "Overview"),
+    ("portfolios", "My portfolios"),
+    ("templates", "Templates"),
+    ("references", "Reference designs"),
+    ("inspiration", "Inspiration"),
+    ("quality", "Portfolio score"),
+    ("seo", "Search & visibility"),
+    ("assistant", "AI assistant"),
+    ("analytics", "Analytics"),
+    ("settings", "Settings"),
+])
+def test_regression_every_dashboard_section_renders(page, section, heading):
+    seed(page)
+    page.goto(BASE + f"/#/app/{section}", wait_until="networkidle")
+    page.wait_for_timeout(600)
+    assert "This page moved on" not in page.content()
+    assert heading in page.locator("#main").inner_text()
+    assert page.locator(".nav-item.active").count() == 1

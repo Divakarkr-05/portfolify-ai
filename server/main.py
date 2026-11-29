@@ -31,7 +31,7 @@ import httpx
 from bs4 import BeautifulSoup
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -1835,6 +1835,28 @@ if DIST.exists():
             return FileResponse(candidate)
         if full_path and "." in full_path.rsplit("/", 1)[-1]:
             raise HTTPException(status_code=404, detail="Not Found")
+        # Client routes live in the hash (#/app/create), so a typed path such
+        # as /app/create must be forwarded to the hash equivalent instead of
+        # silently rendering the landing page.
+        if full_path in ("app", "preview") or full_path.startswith(("app/", "preview/")):
+            query = request.url.query
+            target = f"/#/{full_path}" + (f"?{query}" if query else "")
+            return RedirectResponse(target, status_code=307)
+        # Unknown path: a genuine 404 (not a catch-all that pretends to work).
+        if full_path:
+            page = (
+                "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+                "<meta name=\"robots\" content=\"noindex\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                "<title>Page not found — Portfolify AI</title>"
+                "<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;"
+                "background:#0e0e10;color:#f4f4f5}main{text-align:center;padding:32px}h1{font-size:44px;margin:8px 0 12px}"
+                "p{color:#a1a1aa;margin:0 0 24px}a{display:inline-block;margin:0 6px;padding:10px 18px;border-radius:999px;"
+                "background:#f4f4f5;color:#0e0e10;text-decoration:none;font-weight:600}a.ghost{background:transparent;color:#f4f4f5;"
+                "border:1px solid #3f3f46}</style></head><body><main><span style=\"letter-spacing:.2em;color:#a1a1aa\">404</span>"
+                "<h1>This page moved on.</h1><p>The address you opened doesn't exist in this build.</p>"
+                "<a href=\"/\">Back to the site</a><a class=\"ghost\" href=\"/#/app/overview\">Open workspace</a></main></body></html>"
+            )
+            return HTMLResponse(page, status_code=404, headers={"Cache-Control": "no-store"})
         index = (DIST / "index.html").read_text("utf-8")
         base = seo_base(request)
         is_public_home = full_path in ("", "index.html")

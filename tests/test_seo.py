@@ -105,15 +105,23 @@ def test_robots_txt_allows_public_and_blocks_app(client):
     assert "Sitemap: http://testserver/sitemap.xml" in text
 
 
-def test_spa_routes_are_noindex_but_home_is_canonical(client):
+def test_direct_client_routes_redirect_to_hash_routes(client):
     home = client.get("/")
     assert home.status_code == 200
     assert '<link rel="canonical" href="http://testserver/">' in home.text
-    app = client.get("/app/dashboard")
-    assert app.status_code == 200
-    assert '<meta name="robots" content="noindex,nofollow">' in app.text
-    assert app.headers.get("x-robots-tag", "").startswith("noindex")
-    assert '<link rel="canonical"' not in app.text
+    app = client.get("/app/dashboard", follow_redirects=False)
+    assert app.status_code == 307
+    assert app.headers["location"].endswith("/#/app/dashboard")
+    preview = client.get("/preview/minimal-dark", follow_redirects=False)
+    assert preview.status_code == 307
+    assert preview.headers["location"].endswith("/#/preview/minimal-dark")
+
+
+def test_unknown_paths_return_a_real_404(client):
+    page = client.get("/definitely-not-a-route")
+    assert page.status_code == 404
+    assert "This page moved on." in page.text
+    assert "noindex" in page.text
 
 
 def test_not_found_page_is_noindex(client):
