@@ -125,14 +125,19 @@ def fetch_static(url: str) -> FetchResult:
                     ctype = resp.headers.get("content-type", "")
                     if "html" not in ctype:
                         raise ReferenceError("That URL is not an HTML page.")
-                    chunks, size = [], 0
+                    chunks, size, truncated = [], 0, False
                     for chunk in resp.iter_bytes():
+                        if size + len(chunk) > MAX_HTML_BYTES:
+                            chunks.append(chunk[: MAX_HTML_BYTES - size])
+                            truncated = True
+                            break
                         size += len(chunk)
-                        if size > MAX_HTML_BYTES:
-                            raise ReferenceError("That page is too large to analyse (over 1.5 MB).", status=413)
                         chunks.append(chunk)
                     html = b"".join(chunks).decode("utf-8", errors="replace")
-                    return FetchResult(final_url=current, html=html, method="static")
+                    result = FetchResult(final_url=current, html=html, method="static")
+                    if truncated:
+                        result.warnings.append("The page HTML was truncated at 1.5 MB before analysis.")
+                    return result
             except ReferenceError:
                 raise
             except httpx.TimeoutException as exc:
