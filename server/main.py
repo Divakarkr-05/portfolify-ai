@@ -421,7 +421,7 @@ def health() -> dict:
     return {
         "ok": True,
         "service": "portfolify-ai",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "ai": ai_status(),
         "storage": "mysql" if db["ready"] else "unavailable",
         "database": db,
