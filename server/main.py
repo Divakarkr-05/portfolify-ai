@@ -87,7 +87,14 @@ def prepare_database() -> None:
             except Exception:
                 pass
 
+    def _browser() -> None:
+        try:
+            refengine.ensure_browser()
+        except Exception:
+            pass
+
     threading.Thread(target=_prepare, name="db-init", daemon=True).start()
+    threading.Thread(target=_browser, name="browser-init", daemon=True).start()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

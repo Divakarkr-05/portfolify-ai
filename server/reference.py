@@ -17,6 +17,9 @@ import ipaddress
 import json
 import re
 import socket
+import subprocess
+import sys
+import threading
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -276,6 +279,41 @@ def _decode_preview(png: bytes, width: int) -> str:
         return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
     except Exception:
         return ""
+
+
+_BROWSER = {"checked": False, "ok": False}
+_BROWSER_LOCK = threading.Lock()
+
+
+def _launch_probe() -> bool:
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        browser.close()
+    return True
+
+
+def ensure_browser() -> bool:
+    """Make sure Chromium is usable. Installs it once when the runtime ships Playwright without browsers."""
+    with _BROWSER_LOCK:
+        if _BROWSER["checked"]:
+            return _BROWSER["ok"]
+        _BROWSER["checked"] = True
+        try:
+            _BROWSER["ok"] = _launch_probe()
+        except Exception:
+            _BROWSER["ok"] = False
+        if not _BROWSER["ok"]:
+            for args in (["install", "chromium"], ["install", "--with-deps", "chromium"]):
+                try:
+                    subprocess.run([sys.executable, "-m", "playwright", *args], timeout=420, check=False, capture_output=True)
+                    _BROWSER["ok"] = _launch_probe()
+                except Exception:
+                    _BROWSER["ok"] = False
+                if _BROWSER["ok"]:
+                    break
+        return _BROWSER["ok"]
 
 
 def fetch_rendered(url: str) -> FetchResult:
@@ -958,6 +996,9 @@ def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
 
     fetched: FetchResult | None = None
     browser_error = ""
+    if allow_browser and not ensure_browser():
+        allow_browser = False
+        browser_error = "The browser renderer could not start on this server."
     if allow_browser:
         try:
             fetched = fetch_rendered(raw)

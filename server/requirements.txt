@@ -10,3 +10,4 @@ certifi==2024.8.30
 pillow==11.0.0
 segno==1.6.1
 reportlab>=4.2
+playwright==1.64.1
