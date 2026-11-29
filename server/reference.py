@@ -1636,7 +1636,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     hero = hero_section
     hero_images = sum(1 for s in (fetched.dom_sections or []) if s.get("images"))
     hero_columns = _column_count(hero.get("columns")) if hero else 0
-    split = bool(hero_columns >= 2 and hero and hero.get("height", 0) > 280)
+    # A split hero is copy beside media (or two copy columns). A 3+ column
+    # grid of short link blurbs inside the first block is a list, not a split.
+    split = bool(hero and hero.get("height", 0) > 280 and (hero_columns == 2 or (hero_columns >= 2 and hero.get("images"))))
     card_sections = sum(1 for s in sections if (s.get("cards") or 0) >= 2)
     grid_evidence = bool(page_columns >= 3 or card_sections >= 2)
     groups = structure.get("groups") or []

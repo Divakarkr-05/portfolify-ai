@@ -463,3 +463,18 @@ def test_reference_endpoint_maps_engine_errors(client, monkeypatch):
     res = client.post("/api/analyze/reference", json={"url": "https://example.com"})
     assert res.status_code == 502
     assert "reach" in res.json()["detail"]
+
+
+def test_public_page_csp_allows_only_platform_analytics_origins():
+    """Hosting injects Umami (manus-analytics.com) and plausible.io into every
+    HTML response; the public page CSP must allow exactly those origins and
+    nothing broader."""
+    client = TestClient(api.app)
+    r = client.get("/p/does-not-exist-csp")
+    csp = r.headers["content-security-policy"]
+    script = next(d for d in csp.split(";") if d.strip().startswith("script-src"))
+    connect = next(d for d in csp.split(";") if d.strip().startswith("connect-src"))
+    for directive in (script, connect):
+        assert "https://plausible.io" in directive and "https://manus-analytics.com" in directive
+        assert "*" not in directive.replace("'self'", "")
+    assert "frame-ancestors 'none'" in csp and "base-uri 'none'" in csp

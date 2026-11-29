@@ -230,6 +230,15 @@ def test_overflowing_wrapper_media_aside_and_prose_measure(analysed):
     assert 560 <= bp["tokens"]["layout"]["measure"] <= 620
 
 
+def test_reference_facts_report_measured_background_kind(analysed):
+    from server import main as api
+    bp = analysed["gt-split"]["blueprint"]
+    facts_src = ((bp.get("backgrounds") or {}).get("global") or {}).get("type", "")
+    assert facts_src == "layered"
+    import inspect
+    assert 'bp.get("backgrounds")' in inspect.getsource(api), "facts must read the blueprint's backgrounds key"
+
+
 def test_blueprints_contain_no_unroutable_urls(analysed):
     for name, result in analysed.items():
         text = json.dumps(result["blueprint"])

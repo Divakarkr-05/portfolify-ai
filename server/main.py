@@ -115,6 +115,9 @@ app.add_middleware(
 )
 
 
+PLATFORM_ANALYTICS = "https://manus-analytics.com https://plausible.io"
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     """Baseline hardening headers for every response."""
@@ -124,11 +127,15 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     if request.url.path.startswith("/p/"):
-        # The public portfolio page is self-contained inline HTML.
+        # The public portfolio page is self-contained inline HTML. The hosting
+        # platform injects its own analytics (Umami at manus-analytics.com and
+        # plausible.io) into every HTML response; allow exactly those two
+        # origins so visitors do not get a CSP violation on every page view.
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; "
+            f"font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' {PLATFORM_ANALYTICS}; "
+            f"connect-src 'self' {PLATFORM_ANALYTICS}; "
             "frame-ancestors 'none'; base-uri 'none'",
         )
         response.headers.setdefault("Cache-Control", "no-store")
@@ -976,7 +983,7 @@ def analyze_reference(request: Request, payload: ReferencePayload) -> dict:
         "page_layout": (bp["layout"].get("page") or {}).get("type", "single"),
         "heading_font": typo.get("heading_family") or "",
         "font_evidence": (typo.get("evidence") or ""),
-        "background_kind": ((bp.get("background") or {}).get("global") or {}).get("kind", ""),
+        "background_kind": ((bp.get("backgrounds") or {}).get("global") or {}).get("type", ""),
         "cards": (bp.get("components") or {}).get("cards", {}).get("count", 0),
         "buttons": (bp.get("components") or {}).get("buttons", {}).get("count", 0),
     }
