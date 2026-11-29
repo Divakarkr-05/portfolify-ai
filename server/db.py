@@ -368,6 +368,39 @@ def save_backup(code: str, data: dict) -> dict:
     return {"code": code, "createdAt": row[0] if row else now, "updatedAt": row[1] if row else now}
 
 
+def rotate_backup(old_code: str, new_code: str) -> dict | None:
+    """Move a backup to a new bearer code without exposing its contents.
+
+    The old code stops working immediately; the payload is never returned by
+    this operation. Returning None means there was nothing to rotate.
+    """
+    init()
+    now = _now()
+    conn = connect()
+    try:
+        conn.begin()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT data FROM workspace_backups WHERE code=%s FOR UPDATE", (old_code,))
+                row = cur.fetchone()
+                if not row:
+                    conn.rollback()
+                    return None
+                cur.execute(
+                    """INSERT INTO workspace_backups (code, data, created_at, updated_at)
+                       VALUES (%s, %s, %s, %s)""",
+                    (new_code, row[0], now, now),
+                )
+                cur.execute("DELETE FROM workspace_backups WHERE code=%s", (old_code,))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+    finally:
+        conn.close()
+    return {"code": new_code, "createdAt": now, "updatedAt": now}
+
+
 def get_backup(code: str) -> dict | None:
     init()
     conn = connect()

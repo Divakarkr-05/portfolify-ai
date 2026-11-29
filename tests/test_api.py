@@ -84,12 +84,19 @@ class FakeStore:
 
     def delete_backup(self, code):
         return bool(getattr(self, "backups", {}).pop(code, None))
+    def rotate_backup(self, old_code, new_code):
+        backups = getattr(self, "backups", {})
+        if old_code not in backups:
+            return None
+        backups[new_code] = backups.pop(old_code)
+        return {"code": new_code, "createdAt": "now", "updatedAt": "now"}
 
 
 @pytest.fixture()
 def client():
     fake = FakeStore()
     api.store = fake
+    api._buckets.clear()
     return TestClient(api.app)
 
 
@@ -200,6 +207,40 @@ def test_analytics_does_not_leak_names(client):
     body = client.get("/api/analytics").json()
     assert body["portfolios"] == []
     assert "Aarav" not in json.dumps(body)
+
+
+def test_backup_code_can_be_rotated_and_old_code_revoked(client):
+    created = client.post("/api/backup", json={"data": {"portfolios": [{"id": "pf_rotate"}]}})
+    code = created.json()["code"]
+    assert len(code) >= 12
+    rotated = client.post("/api/backup/rotate", json={"code": code})
+    assert rotated.status_code == 200
+    new_code = rotated.json()["code"]
+    assert new_code != code and len(new_code) >= 12
+    assert client.get(f"/api/backup/{code}").status_code == 404
+    assert client.get(f"/api/backup/{new_code}").json()["data"]["portfolios"][0]["id"] == "pf_rotate"
+    assert client.post("/api/backup/rotate", json={"code": "short"}).status_code == 422
+    assert client.post("/api/backup/rotate", json={"code": "does-not-exist"}).status_code == 404
+    assert client.delete(f"/api/backup/{new_code}").status_code == 200
+
+
+def test_ai_check_reports_unconfigured_without_claiming_ai(client, monkeypatch):
+    monkeypatch.setattr(api, "ai_status", lambda: {"configured": False, "mode": "demo", "model": "demo-model", "reason": "No key"})
+    body = client.get("/api/ai/check").json()
+    assert body["ok"] is False
+    assert body["configured"] is False
+    assert body["mode"] == "demo"
+
+
+def test_ai_check_makes_a_real_provider_call(client, monkeypatch):
+    monkeypatch.setattr(api, "ai_status", lambda: {"configured": True, "mode": "live", "model": "test-model"})
+    monkeypatch.setattr(api, "call_ai", lambda *a, **k: "OK")
+    body = client.get("/api/ai/check").json()
+    assert body["ok"] is True
+    assert body["configured"] is True
+    assert body["model"] == "test-model"
+    assert body["reply"] == "OK"
+    assert body["latencyMs"] >= 0
 
 
 def test_backup_roundtrip(client):

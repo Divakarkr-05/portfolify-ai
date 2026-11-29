@@ -110,7 +110,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -471,6 +471,37 @@ def health() -> dict:
     }
 
 
+@app.get("/api/ai/check")
+def ai_check(request: Request) -> dict:
+    """Make one tiny live model call so Settings can verify real connectivity.
+
+    This deliberately does not report "connected" from an environment variable
+    alone: a configured key with an unavailable model must fail visibly.
+    """
+    rate_limit(request, "ai-check", limit=6)
+    status = ai_status()
+    if not status["configured"]:
+        return {**status, "ok": False, "error": status.get("reason") or "No AI provider is configured.", "checkedAt": datetime.now(timezone.utc).isoformat()}
+    started = time.perf_counter()
+    try:
+        reply = call_ai(
+            [
+                {"role": "system", "content": "Reply with exactly: OK"},
+                {"role": "user", "content": "Connectivity check."},
+            ],
+            max_tokens=16,
+        )
+    except AIError as exc:
+        return {"ok": False, "configured": True, "mode": "live", "model": status["model"], "error": str(exc), "checkedAt": datetime.now(timezone.utc).isoformat()}
+    return {
+        "ok": True,
+        "configured": True,
+        "mode": "live",
+        "model": status["model"],
+        "latencyMs": round((time.perf_counter() - started) * 1000),
+        "reply": str(reply)[:80],
+        "checkedAt": datetime.now(timezone.utc).isoformat(),
+    }
 # ----------------------------------------------------------------------------
 # Resume extraction
 # ----------------------------------------------------------------------------
@@ -1701,6 +1732,22 @@ def save_backup(request: Request, payload: BackupPayload) -> dict:
     return record
 
 
+class BackupRotatePayload(BaseModel):
+    code: str
+@app.post("/api/backup/rotate")
+def rotate_backup(request: Request, payload: BackupRotatePayload) -> dict:
+    rate_limit(request, "backup", limit=12)
+    code = (payload.code or "").strip()
+    if not BACKUP_CODE_RE.match(code):
+        raise HTTPException(status_code=422, detail="That sync code is not valid.")
+    new_code = secrets.token_urlsafe(9)
+    try:
+        record = store.rotate_backup(code, new_code)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Backup storage is unavailable right now.") from exc
+    if not record:
+        raise HTTPException(status_code=404, detail="No backup matches that sync code.")
+    return record
 @app.get("/api/backup/{code}")
 def get_backup(request: Request, code: str) -> dict:
     rate_limit(request, "backup", limit=30)

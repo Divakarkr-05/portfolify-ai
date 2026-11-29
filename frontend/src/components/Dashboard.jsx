@@ -3,7 +3,7 @@ import { Icon, Wordmark } from "./Icons.jsx";
 import { Portfolio } from "./Portfolio.jsx";
 import { Scaled, LazyMount, Modal, navigate, toast, ConfirmDialog, Toggle, copyText, InitialsAvatar } from "./ui.jsx";
 import AIAssistant from "./AIAssistant.jsx";
-import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName, startBackup, pushBackup, restoreBackup, disconnectBackup } from "../lib/store.js";
+import { useWorkspace, stats as storeStats, deletePortfolio, duplicatePortfolio, loadDemoWorkspace, updateSettings, resetWorkspace, importWorkspace, exportWorkspace, logActivity, savePortfolio, displayName, startBackup, pushBackup, restoreBackup, disconnectBackup, rotateBackup } from "../lib/store.js";
 import { THEMES, ACCENTS, themeById, THEME_COUNT, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
 import { useCustomPalettes, useRoomTotal } from "../lib/customPalettes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
@@ -753,13 +753,40 @@ function Analytics({ portfolios }) {
 }
 
 /* ---------------- settings ---------------- */
-function Settings({ health, onReset }) {
+function Settings({ health, onReset, onRefreshHealth }) {
   const ws = useWorkspace();
   const s = ws.settings;
   const fileRef = useRef(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [restoreCode, setRestoreCode] = useState("");
   const [themeLibrary, setThemeLibrary] = useState(false);
+
+  const [aiCheck, setAiCheck] = useState(null);
+  const [checkingAI, setCheckingAI] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  async function refreshHealth() {
+    setRefreshing(true);
+    try {
+      const next = await onRefreshHealth?.();
+      if (next) toast(next.online ? "Server status refreshed" : "The app server is still unreachable", next.online ? "ok" : "err");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  async function testAI() {
+    setCheckingAI(true);
+    setAiCheck(null);
+    try {
+      const res = await api.checkAI();
+      setAiCheck(res);
+      toast(res.ok ? `AI replied in ${res.latencyMs} ms` : (res.error || "AI check failed"), res.ok ? "ok" : "err");
+    } catch (err) {
+      setAiCheck({ ok: false, error: err.message || "AI check failed" });
+      toast(err.message || "AI check failed", "err");
+    } finally {
+      setCheckingAI(false);
+    }
+  }
 
   return (
     <>
@@ -830,9 +857,12 @@ function Settings({ health, onReset }) {
             <div className="setting-row mt-16">
               <div>
                 <div className="s-label">Service status</div>
-                <div className="s-desc">{health?.online ? `Backend online · ${health.storage} storage` : "The app server isn't reachable from this page."}</div>
+                <div className="s-desc">{health == null ? "Checking server status…" : health.online ? `Backend online · ${health.storage} storage` : "The app server isn't reachable from this page."}</div>
               </div>
-              <span className={`chip ${health?.ai?.configured ? "published" : "draft"}`}><span className="dot" />{health?.online ? (health.ai?.configured ? "Connected" : "Demo mode") : "Offline"}</span>
+              <div className="row gap-8" style={{ alignItems: "center" }}>
+                <span className={`chip ${health?.ai?.configured ? "published" : "draft"}`}><span className="dot" />{health == null ? "Checking" : health.online ? (health.ai?.configured ? "Connected" : "Demo mode") : "Offline"}</span>
+                <button className="btn btn-ghost btn-xs" disabled={refreshing || !onRefreshHealth} onClick={refreshHealth}>{refreshing ? "Checking…" : "Retry"}</button>
+              </div>
             </div>
             <div className="setting-row">
               <div>
@@ -840,6 +870,21 @@ function Settings({ health, onReset }) {
                 <div className="s-desc">Used for resume extraction, reference synthesis and writing assistance.</div>
               </div>
               <span className="mono" style={{ fontSize: 12, color: "var(--paper-2)" }}>{health?.ai?.model || "—"}</span>
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="s-label">Live model check</div>
+                <div className="s-desc">
+                  {aiCheck
+                    ? aiCheck.ok
+                      ? `Verified · ${aiCheck.model} replied in ${aiCheck.latencyMs} ms: “${aiCheck.reply || "OK"}”`
+                      : `Not verified · ${aiCheck.error || "The provider did not answer."}`
+                    : "Makes one tiny real model call. A configured key alone is not proof that the provider is reachable."}
+                </div>
+              </div>
+              <button className="btn btn-ghost btn-sm" disabled={checkingAI || !health?.online} onClick={testAI}>
+                {checkingAI ? "Testing…" : "Test connection"}
+              </button>
             </div>
             <div className="setting-row">
               <div>
@@ -852,7 +897,7 @@ function Settings({ health, onReset }) {
 
           <section className="settings-panel" id="set-2">
             <h3>Data</h3>
-            <p>Everything in this workspace is stored locally in this browser. Publishing is the only action that sends content to a server.</p>
+            <p>Everything in this workspace is stored locally in this browser. Publishing and an optional workspace backup are the only actions that store content on a server.</p>
             <div className="setting-row mt-16">
               <div>
                 <div className="s-label">Export workspace</div>
@@ -907,6 +952,15 @@ function Settings({ health, onReset }) {
                       const res = await pushBackup();
                       toast(res ? "Workspace backed up" : "Backup failed — is the server reachable?", res ? "ok" : "err");
                     }}>Back up now</button>
+                    <button className="btn btn-ghost btn-sm" onClick={async () => {
+                      try {
+                        const next = await rotateBackup();
+                        copyText(next);
+                        toast(`Sync code rotated — the old code no longer works. New code: ${next}`, "ok");
+                      } catch (err) {
+                        toast(err.message || "Could not rotate the sync code", "err");
+                      }
+                    }}>Rotate</button>
                   </div>
                 </div>
                 <div className="setting-row">
@@ -922,9 +976,18 @@ function Settings({ health, onReset }) {
                     <div className="s-desc">Disconnects this browser and deletes the server copy.</div>
                   </div>
                   <button className="btn btn-danger btn-sm" onClick={async () => {
-                    const code = disconnectBackup();
-                    if (code) { try { await api.deleteBackup(code); } catch { /* already gone */ } }
-                    toast("Backup disconnected and deleted", "info");
+                    const code = s.syncCode;
+                    if (!code) return;
+                    try {
+                      await api.deleteBackup(code);
+                      disconnectBackup();
+                      toast("Backup disconnected and deleted", "info");
+                    } catch (err) {
+                      // Keep the code locally if the server copy could not be
+                      // deleted, otherwise the user would lose the only way to
+                      // revoke it.
+                      toast(err.message || "Could not delete the server backup; the sync code was kept", "err");
+                    }
                   }}>Disconnect</button>
                 </div>
               </>
@@ -1094,7 +1157,7 @@ export default function Dashboard({ section }) {
   const meta = PAGE_META[section] || PAGE_META.overview;
 
   useEffect(() => {
-    api.health().then(setHealth);
+    api.health(true).then(setHealth);
     const t = setInterval(() => api.health(true).then(setHealth), 45000);
     return () => clearInterval(t);
   }, [section]);
@@ -1153,7 +1216,7 @@ export default function Dashboard({ section }) {
             {section === "references" && <References />}
           {section === "inspiration" && <Inspiration onUse={(theme) => navigate(`/app/create?theme=${theme}`)} />}
             {section === "analytics" && <Analytics portfolios={ws.portfolios} />}
-            {section === "settings" && <Settings health={health} />}
+            {section === "settings" && <Settings health={health} onRefreshHealth={async () => { const next = await api.health(true); setHealth(next); return next; }} />}
             {section === "assistant" && <AssistantPage portfolios={ws.portfolios} />}
             {section === "quality" && <Quality />}
             {section === "seo" && <SearchVisibility />}

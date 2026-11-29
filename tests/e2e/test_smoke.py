@@ -104,6 +104,25 @@ def saved_draft(page, portfolio_id):
     )
 
 
+def seed_with_activity(page):
+    data = json.loads(json.dumps(DEMO))
+    data["activity"] = [{"id": "act_seed", "type": "edit", "text": "Seeded workspace activity", "portfolioId": "pf_smoke", "ts": 1700000000000}]
+    page.add_init_script(
+        "localStorage.setItem('portfolify.workspace.v1', %s)" % json.dumps(json.dumps(data))
+    )
+def saved_workspace(page):
+    return page.evaluate(
+        """() => new Promise((resolve, reject) => {
+          const req = indexedDB.open('portfolify', 1);
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const db = req.result;
+            const get = db.transaction('workspace', 'readonly').objectStore('workspace').get('state');
+            get.onerror = () => reject(get.error);
+            get.onsuccess = () => resolve(get.result || null);
+          };
+        })"""
+    )
 def wait_for_published_draft(page, portfolio_id, timeout=20000):
     deadline = time.time() + timeout / 1000
     while time.time() < deadline:
@@ -232,6 +251,147 @@ def test_settings_exposes_backup_section(page):
     page.wait_for_timeout(800)
     assert page.locator("#set-3").inner_text().startswith("Backup")
     assert page.locator("text=Restore from a sync code").count() == 1
+
+
+def test_settings_health_and_live_ai_check(page):
+    seed(page)
+    page.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    panel = page.locator("#set-1").inner_text()
+    assert "Backend online" in panel, panel
+    assert "isn't reachable" not in panel, panel
+    health = page.evaluate("() => fetch('/api/health').then(r => r.json())")
+    assert health["ok"] is True
+    if not health["ai"]["configured"]:
+        pytest.skip("AI provider is not configured in this environment")
+    with page.expect_response("**/api/ai/check", timeout=30000) as checked:
+        page.get_by_role("button", name="Test connection").click()
+    assert checked.value.status == 200
+    page.wait_for_timeout(500)
+    panel = page.locator("#set-1").inner_text()
+    assert "Verified" in panel, panel
+    assert health["ai"]["model"] in panel
+
+
+def test_workspace_export_and_import_roundtrip(page, browser, tmp_path):
+    seed_with_activity(page)
+    page.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    with page.expect_download(timeout=20000) as dl:
+        page.get_by_role("button", name="Export JSON").click()
+    target = tmp_path / "workspace-export.json"
+    dl.value.save_as(str(target))
+    exported = json.loads(target.read_text())
+    assert exported["portfolios"][0]["id"] == "pf_smoke"
+    assert exported["activity"] and exported["settings"]["workspaceName"]
+
+    fresh = browser.new_context(viewport={"width": 1280, "height": 900})
+    other = fresh.new_page()
+    other.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    other.wait_for_timeout(800)
+    other.locator('input[type=file][accept="application/json"]').set_input_files(str(target))
+    other.wait_for_timeout(1200)
+    restored = saved_workspace(other)
+    assert restored and restored["portfolios"][0]["id"] == "pf_smoke"
+    assert restored["portfolios"][0]["profile"]["name"] == "Smoke Tester"
+    assert restored["activity"], "activity was not restored"
+    fresh.close()
+
+
+def test_workspace_backup_restores_on_a_second_device_without_a_loop(page, browser):
+    seed_with_activity(page)
+    page.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    page.wait_for_timeout(800)
+    posts = []
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" and r.url.endswith("/api/backup") else None)
+    with page.expect_response("**/api/backup", timeout=20000) as created:
+        page.get_by_role("button", name="Create code").click()
+    assert created.value.status == 200
+    code = created.value.json()["code"]
+    assert len(code) >= 12
+    page.wait_for_timeout(6500)
+    # The backup timestamp update must not schedule another upload.
+    assert len(posts) == 1, posts
+    # A real workspace change is backed up automatically, once.
+    page.locator("#set-0 input").first.fill("Backup Test Workspace")
+    page.wait_for_timeout(6500)
+    assert len(posts) == 2, posts
+    assert code in page.locator("#set-3").inner_text()
+    backup = page.evaluate("(c) => fetch('/api/backup/' + encodeURIComponent(c)).then(r => r.json())", code)
+    assert backup["data"]["portfolios"][0]["id"] == "pf_smoke"
+    assert backup["data"]["activity"]
+    assert backup["data"]["settings"]["syncCode"] == ""
+    assert backup["data"]["settings"]["workspaceName"] == "Backup Test Workspace"
+
+    fresh = browser.new_context(viewport={"width": 1280, "height": 900})
+    other = fresh.new_page()
+    other.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    other.wait_for_timeout(700)
+    other.get_by_placeholder("Paste sync code").fill(code)
+    with other.expect_response(lambda r: "/api/backup/" in r.url and r.request.method == "GET", timeout=20000) as restored_res:
+        other.get_by_role("button", name="Restore", exact=True).click()
+    assert restored_res.value.status == 200
+    other.wait_for_timeout(1200)
+    restored = saved_workspace(other)
+    assert restored and restored["portfolios"][0]["id"] == "pf_smoke"
+    assert restored["portfolios"][0]["profile"]["name"] == "Smoke Tester"
+    assert restored["activity"], "activity was not restored from the backup"
+    assert restored["settings"]["syncCode"] == code
+    fresh.close()
+    page.evaluate("(c) => fetch('/api/backup/' + encodeURIComponent(c), {method: 'DELETE'})", code)
+
+
+def test_rotating_a_sync_code_revokes_the_old_code(page):
+    seed(page)
+    page.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    page.wait_for_timeout(800)
+    with page.expect_response("**/api/backup", timeout=20000) as created:
+        page.get_by_role("button", name="Create code").click()
+    old_code = created.value.json()["code"]
+    with page.expect_response("**/api/backup/rotate", timeout=20000) as rotated:
+        page.get_by_role("button", name="Rotate", exact=True).click()
+    new_code = rotated.value.json()["code"]
+    assert new_code != old_code
+    page.wait_for_timeout(800)
+    assert new_code in page.locator("#set-3").inner_text()
+    assert page.evaluate("(c) => fetch('/api/backup/' + encodeURIComponent(c)).then(r => r.status)", old_code) == 404
+    assert page.evaluate("(c) => fetch('/api/backup/' + encodeURIComponent(c)).then(r => r.status)", new_code) == 200
+    page.evaluate("(c) => fetch('/api/backup/' + encodeURIComponent(c), {method: 'DELETE'})", new_code)
+
+
+@pytest.mark.skipif(os.getenv("PF_E2E_PUBLISH") != "1", reason="set PF_E2E_PUBLISH=1 with a writable database")
+def test_reset_workspace_keeps_published_portfolios_live(page, browser):
+    seed(page)
+    page.goto(BASE + "/#/app/editor/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    page.get_by_role("button", name="Publish", exact=True).first.click()
+    page.wait_for_timeout(700)
+    with page.expect_response("**/api/publish", timeout=30000) as published:
+        page.get_by_role("button", name="Publish now").click()
+    assert published.value.status == 200
+    row = wait_for_published_draft(page, "pf_smoke")
+    assert row["slug"] and row["editKey"]
+    page.goto(BASE + "/#/app/settings", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    page.get_by_role("button", name="Reset", exact=True).click()
+    page.get_by_role("button", name="Reset workspace", exact=True).click()
+    page.wait_for_timeout(1000)
+    reset = saved_workspace(page)
+    assert reset and reset["portfolios"] == []
+    visitor = browser.new_context(viewport={"width": 1280, "height": 900})
+    public = visitor.new_page()
+    response = public.goto(BASE + f"/p/{row['slug']}", wait_until="networkidle")
+    assert response.status == 200
+    assert "Smoke Tester" in public.content()
+    assert row["editKey"] not in public.content()
+    visitor.close()
+    page.evaluate(
+        """({ slug, key }) => fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, editKey: key }),
+        })""",
+        {"slug": row["slug"], "key": row["editKey"]},
+    )
 
 
 def test_mobile_has_no_horizontal_scroll(page):

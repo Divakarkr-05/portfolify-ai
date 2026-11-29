@@ -181,10 +181,10 @@ function persistNow() {
     });
 }
 
-function persist() {
+function persist({ backup = true } = {}) {
   clearTimeout(persistTimer);
   persistTimer = setTimeout(persistNow, 250);
-  if (state.settings.syncCode && state.settings.autoBackup) scheduleBackup();
+  if (backup && state.settings.syncCode && state.settings.autoBackup) scheduleBackup();
 }
 
 /* cloud backup (sync code) — debounced, fire-and-forget */
@@ -198,7 +198,11 @@ export async function pushBackup() {
   if (!code) return null;
   try {
     const res = await api.saveBackup(code, { version: VERSION, portfolios: state.portfolios, activity: state.activity, settings: { ...state.settings, syncCode: "" } });
-    updateSettings({ lastBackupAt: Date.now() });
+    // Recording the timestamp must not schedule another backup: doing so
+    // created an endless four-second upload loop on every workspace.
+    state = { ...state, settings: { ...state.settings, lastBackupAt: Date.now() } };
+    persist({ backup: false });
+    emit();
     return res;
   } catch {
     return null;
@@ -212,7 +216,7 @@ export async function startBackup() {
     activity: state.activity,
     settings: { ...state.settings, syncCode: "" },
   });
-  updateSettings({ syncCode: res.code, autoBackup: true, lastBackupAt: Date.now() });
+  updateSettings({ syncCode: res.code, autoBackup: true, lastBackupAt: Date.now() }, { backup: false });
   return res.code;
 }
 
@@ -229,6 +233,13 @@ export async function restoreBackup(code) {
   return restored.portfolios.length;
 }
 
+export async function rotateBackup() {
+  const code = state.settings.syncCode;
+  if (!code) throw new Error("Create a sync code first.");
+  const res = await api.rotateBackup(code);
+  updateSettings({ syncCode: res.code, autoBackup: true, lastBackupAt: Date.parse(res.updatedAt) || Date.now() }, { backup: false });
+  return res.code;
+}
 export function disconnectBackup() {
   const code = state.settings.syncCode;
   updateSettings({ syncCode: "", autoBackup: false, lastBackupAt: 0 });
@@ -239,8 +250,8 @@ function emit() {
   listeners.forEach((fn) => fn(state));
 }
 
-function commit() {
-  persist();
+function commit({ backup = true } = {}) {
+  persist({ backup });
   emit();
 }
 
@@ -330,9 +341,9 @@ export function logActivity(type, text, portfolioId = null, skipCommit = false) 
   return entry;
 }
 
-export function updateSettings(patch) {
+export function updateSettings(patch, { backup = true } = {}) {
   state = { ...state, settings: { ...state.settings, ...patch } };
-  commit();
+  commit({ backup });
 }
 
 export function resetWorkspace() {

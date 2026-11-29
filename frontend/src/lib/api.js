@@ -57,6 +57,20 @@ async function request(path, opts = {}) {
 
 export const api = {
   health,
+  async checkAI() {
+    /* A live provider call can be slow; never leave the button saying
+       "Testing…" forever if the provider or network stalls. */
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      return await request("/api/ai/check", { signal: ctrl.signal });
+    } catch (err) {
+      if (err && err.name === "AbortError") throw new Error("The model check timed out after 25 seconds.");
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
 
   async extractResume(file) {
     const fd = new FormData();
@@ -163,6 +177,9 @@ export const api = {
 
   async getBackup(code) {
     return request(`/api/backup/${encodeURIComponent(code)}`);
+  },
+  async rotateBackup(code) {
+    return request("/api/backup/rotate", { method: "POST", body: JSON.stringify({ code }) });
   },
 
   async deleteBackup(code) {
