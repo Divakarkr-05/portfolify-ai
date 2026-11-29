@@ -128,6 +128,25 @@ def test_publish_escapes_markup(client):
     assert "&lt;/script&gt;" in page.text
 
 
+def test_publish_strips_owner_only_fields_at_any_depth(client):
+    payload = {
+        "profile": {"name": "Public Name", "title": "Designer"},
+        "sourceNote": "Inspired by a private dashboard",
+        "meta": {"editKey": "NESTED-SECRET", "keep": "visible"},
+    }
+    res = publish(client, slug="private-fields-1", data=payload)
+    assert res.status_code == 200
+    key = res.json()["editKey"]
+    body = client.get("/api/published/private-fields-1").json()["data"]
+    assert "sourceNote" not in body
+    assert "editKey" not in body["meta"]
+    assert body["meta"]["keep"] == "visible"
+    page = client.get("/p/private-fields-1").text
+    assert key not in page
+    assert "NESTED-SECRET" not in page
+    assert "private dashboard" not in page
+
+
 def test_publish_rejects_bad_slug_and_size(client):
     assert publish(client, slug="--bad--").status_code == 422
     big = {"profile": {"name": "x" * 200}, "projects": [{"description": "y" * 1_600_000}]}

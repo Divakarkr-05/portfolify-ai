@@ -961,6 +961,23 @@ class PublishPayload(BaseModel):
     editKey: str | None = None
 
 
+PRIVATE_PUBLISH_KEYS = {"editKey", "sourceNote"}
+
+
+def public_portfolio_data(value: Any) -> Any:
+    """Strip owner-only fields before a portfolio is stored for public view.
+
+    The edit key is a bearer credential: it must never appear at any depth of
+    the public payload. Source notes can contain the author's private import
+    context and are not needed to render the portfolio.
+    """
+    if isinstance(value, dict):
+        return {k: public_portfolio_data(v) for k, v in value.items() if k not in PRIVATE_PUBLISH_KEYS}
+    if isinstance(value, list):
+        return [public_portfolio_data(v) for v in value]
+    return value
+
+
 def valid_slug(slug: str) -> str:
     if not SLUG_RE.match(slug):
         raise HTTPException(status_code=422, detail="Invalid portfolio address.")
@@ -1000,7 +1017,7 @@ def publish(request: Request, payload: PublishPayload) -> dict:
     if not key or len(key) > 64 or not re.fullmatch(r"[A-Za-z0-9_-]+", key):
         key = secrets.token_urlsafe(18)
     # The edit key never leaves the author's browser inside the public data blob.
-    data = {k: v for k, v in payload.data.items() if k != "editKey"}
+    data = public_portfolio_data(payload.data)
     try:
         record = store.save_portfolio(payload.slug, data, key)
     except PermissionError as exc:

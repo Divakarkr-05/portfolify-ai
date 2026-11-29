@@ -194,23 +194,31 @@ def get_portfolio(slug: str) -> dict | None:
 
 def save_portfolio(slug: str, data: dict, edit_key: str) -> dict:
     init()
-    existing = get_portfolio(slug)
-    # A published link belongs to whoever created it: a different edit key may
-    # never overwrite it (otherwise any visitor could hijack someone's URL).
-    if existing and existing.get("editKey") and existing["editKey"] != edit_key:
-        raise PermissionError("That public link is already in use by another portfolio.")
-    published_at = (existing or {}).get("publishedAt") or _now()
     now = _now()
     conn = connect()
     try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """INSERT INTO portfolios (slug, data, published, published_at, updated_at, edit_key)
-                   VALUES (%s, %s, 1, %s, %s, %s)
-                   ON DUPLICATE KEY UPDATE data=VALUES(data), published=1, updated_at=VALUES(updated_at),
-                   edit_key=VALUES(edit_key)""",
-                (slug, json.dumps(data, ensure_ascii=False), published_at, now, edit_key),
-            )
+        conn.begin()
+        try:
+            with conn.cursor() as cur:
+                # Lock the row before claiming the address. Two browsers racing
+                # for the same slug must not both pass the ownership check.
+                cur.execute("SELECT edit_key, published_at FROM portfolios WHERE slug=%s FOR UPDATE", (slug,))
+                row = cur.fetchone()
+                if row and row[0] and row[0] != edit_key:
+                    conn.rollback()
+                    raise PermissionError("That public link is already in use by another portfolio.")
+                published_at = (row[1] if row else None) or _now()
+                cur.execute(
+                    """INSERT INTO portfolios (slug, data, published, published_at, updated_at, edit_key)
+                       VALUES (%s, %s, 1, %s, %s, %s)
+                       ON DUPLICATE KEY UPDATE data=VALUES(data), published=1, updated_at=VALUES(updated_at),
+                       edit_key=VALUES(edit_key)""",
+                    (slug, json.dumps(data, ensure_ascii=False), published_at, now, edit_key),
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
     finally:
         conn.close()
     return {"slug": slug, "publishedAt": published_at, "updatedAt": now, "editKey": edit_key}

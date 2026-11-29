@@ -6,6 +6,7 @@ They are skipped automatically when Playwright or Chromium is unavailable.
 """
 import json
 import os
+import time
 import random
 import string
 from pathlib import Path
@@ -80,6 +81,37 @@ def seed(page):
     page.add_init_script(
         "localStorage.setItem('portfolify.workspace.v1', %s)" % json.dumps(json.dumps(DEMO))
     )
+
+
+def saved_draft(page, portfolio_id):
+    """Read the real persisted workspace from IndexedDB (localStorage is only
+    a fallback mirror, so it goes stale once IndexedDB works)."""
+    return page.evaluate(
+        """(pid) => new Promise((resolve, reject) => {
+          const req = indexedDB.open('portfolify', 1);
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const db = req.result;
+            const get = db.transaction('workspace', 'readonly').objectStore('workspace').get('state');
+            get.onerror = () => reject(get.error);
+            get.onsuccess = () => {
+              const rows = (get.result && get.result.portfolios) || [];
+              resolve(rows.find(p => p.id === pid) || null);
+            };
+          };
+        })""",
+        portfolio_id,
+    )
+
+
+def wait_for_published_draft(page, portfolio_id, timeout=20000):
+    deadline = time.time() + timeout / 1000
+    while time.time() < deadline:
+        row = saved_draft(page, portfolio_id)
+        if row and row.get("status") == "published" and row.get("slug") and row.get("editKey"):
+            return row
+        page.wait_for_timeout(300)
+    return saved_draft(page, portfolio_id)
 
 
 def test_landing_renders_headline(page):
@@ -221,15 +253,70 @@ def test_publish_roundtrip(page):
     page.wait_for_timeout(900)
     page.get_by_role("button", name="Publish", exact=True).first.click()
     page.wait_for_timeout(800)
-    page.get_by_role("button", name="Publish now").click()
-    page.wait_for_timeout(3500)
-    slug = page.evaluate(
-        "() => { const raw = JSON.parse(localStorage.getItem('portfolify.workspace.v1'));"
-        " return (raw.portfolios.find(p => p.id === 'pf_smoke') || {}).slug; }"
-    )
+    with page.expect_response("**/api/publish", timeout=30000) as published:
+        page.get_by_role("button", name="Publish now").click()
+    assert published.value.status == 200
+    row = wait_for_published_draft(page, "pf_smoke")
+    slug = saved_draft(page, "pf_smoke")["slug"]
     assert slug
     page.goto(f"{BASE}/p/{slug}", wait_until="networkidle")
     assert "Smoke Tester" in page.content()
+    page.evaluate(
+        """({ slug, key }) => fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, editKey: key }),
+        })""",
+        {"slug": slug, "key": row["editKey"]},
+    )
+
+
+def test_published_page_is_cross_device(page, browser):
+    seed(page)
+    page.goto(BASE + "/#/app/editor/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    page.locator('input[type=file][accept*="image"]').set_input_files(
+        str(Path(__file__).resolve().parent / "assets" / "style-sample.png")
+    )
+    page.wait_for_timeout(900)
+    page.get_by_role("button", name="Publish", exact=True).first.click()
+    page.wait_for_timeout(700)
+    with page.expect_response("**/api/publish", timeout=30000) as published:
+        page.get_by_role("button", name="Publish now").click()
+    assert published.value.status == 200
+    row = wait_for_published_draft(page, "pf_smoke")
+    assert "editKey" in row, {"keys": sorted(row.keys()), "row": {k: row.get(k) for k in ("status", "slug", "publishedUrl")}}
+    saved = {"slug": row["slug"], "key": row["editKey"], "status": row["status"], "url": row["publishedUrl"]}
+    assert saved["slug"] and saved["key"] and saved["status"] == "published", saved
+    # Publishing must not destroy the local draft.
+    assert saved["url"].endswith(f"/p/{saved['slug']}")
+
+    # A second, completely empty browser context: no localStorage, no IndexedDB.
+    fresh = browser.new_context(viewport={"width": 1280, "height": 900})
+    visitor = fresh.new_page()
+    response = visitor.goto(BASE + f"/p/{saved['slug']}", wait_until="networkidle")
+    visitor.wait_for_timeout(900)
+    assert response.status == 200
+    assert "Smoke Tester" in visitor.content()
+    assert saved["key"] not in visitor.content(), "edit key leaked into the public page"
+    avatar = visitor.locator(".pf-scroll img").first
+    assert avatar.count() == 1
+    assert avatar.evaluate("el => el.naturalWidth") > 0, "published avatar did not load"
+    assert visitor.locator("text=Back to editor").count() == 0
+    visitor.set_viewport_size({"width": 390, "height": 844})
+    visitor.reload(wait_until="networkidle")
+    visitor.wait_for_timeout(400)
+    overflow = visitor.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"public page overflows by {overflow}px at 390px"
+    fresh.close()
+
+    # Clean up the test publication; the draft stays in the first browser.
+    page.evaluate(
+        """({ slug, key }) => fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, editKey: key }),
+        })""",
+        {"slug": saved["slug"], "key": saved["key"]},
+    )
 
 
 def test_portfolio_score_page_grades_the_workspace(page):
