@@ -483,6 +483,9 @@ def test_reference_mode_builds_blueprint_and_offers_design_options(page):
     assert "reference" in h1.lower(), "theme step did not switch to reference mode"
     assert page.locator(".ref-option").count() == 4, "four design combinations expected"
     assert page.locator(".tm-card").count() == 0, "marketplace must not be forced in reference mode"
+    assert page.get_by_text("Reference design validation").count() == 1, "generation validation missing"
+    assert page.locator(".ref-check").count() >= 8, "validation checklist is incomplete"
+    assert page.locator(".ref-check.fail").count() == 0, "reference design failed its own generation validation"
 
     preview = page.locator(".preview-stage .pf-scroll").first
     base_bg = preview.evaluate("el => getComputedStyle(el).getPropertyValue('--pf-bg').trim()")
