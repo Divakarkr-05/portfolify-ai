@@ -584,6 +584,78 @@ def _regression_workspace():
             },
         },
     })
+    layered_css = "radial-gradient(circle at 18% 8%, rgba(125, 86, 255, 0.65), rgba(0, 0, 0, 0) 38%), radial-gradient(circle at 82% 18%, rgba(0, 220, 255, 0.42), rgba(0, 0, 0, 0) 42%), linear-gradient(rgb(8, 11, 24) 0%, rgb(17, 26, 51) 55%, rgb(5, 7, 15) 100%)"
+    data["portfolios"].append({
+        "id": "pf_bg",
+        "name": "Layered Background Regression",
+        "theme": "tpl-ref-bgtest",
+        "status": "draft",
+        "slug": "",
+        "profile": {"name": "Mira Chen", "title": "Product Designer", "email": "mira@example.com", "intro": "Designing calm interfaces for complex systems.", "about": "Product designer focused on systems, motion and accessible interfaces.", "location": "Singapore", "links": []},
+        "skills": [{"name": "Design systems", "category": "Design"}, {"name": "Prototyping", "category": "Design"}],
+        "projects": [{"name": "Aurora console", "description": "A layered, accessible product surface.", "tech": ["Figma", "React"]}],
+        "experience": [], "education": [], "certifications": [], "achievements": [],
+        "sections": [{"id": f"bg-{t}", "type": t, "label": t.title(), "visible": True} for t in ("about", "projects", "contact")],
+        "design": {},
+        "blueprint": {
+            "source_url": "https://layered.example.com/",
+            "themeId": "tpl-ref-bgtest",
+            "section_order": ["about", "projects", "contact"],
+            "recipe": {
+                "id": "reference", "name": "Reference design", "hero": "centered", "nav": "top",
+                "projectStyle": "grid", "skillStyle": "chips", "heading": "plain", "density": "regular",
+                "sections": ["about", "projects", "contact"], "font": "sans", "fontFamily": "Manrope",
+                "radius": "soft",
+                "palette": {"id": "reference", "name": "Reference palette", "mode": "dark", "bg": "#080b18", "ink": "#eef1ff", "accent": "#7d56ff", "strong": "#111a33"},
+            },
+            "backgrounds": {
+                "global": {
+                    "type": "layered", "color": "#080b18", "css": layered_css, "fixed": True,
+                    "layers": [
+                        {"source": "body::before", "pseudo": "::before", "kind": "gradient", "color": "", "image": "radial-gradient(circle at 18% 8%, rgba(125, 86, 255, 0.65), rgba(0, 0, 0, 0) 38%)", "size": "auto", "position": "0% 0%", "attachment": "fixed", "blend": "normal", "fixed": True},
+                        {"source": "body::after", "pseudo": "::after", "kind": "gradient", "color": "", "image": "radial-gradient(circle at 82% 18%, rgba(0, 220, 255, 0.42), rgba(0, 0, 0, 0) 42%)", "size": "auto", "position": "0% 0%", "attachment": "fixed", "blend": "normal", "fixed": True},
+                        {"source": "body", "pseudo": "", "kind": "gradient", "color": "#080b18", "image": "linear-gradient(rgb(8, 11, 24) 0%, rgb(17, 26, 51) 55%, rgb(5, 7, 15) 100%)", "size": "auto", "position": "0% 0%", "attachment": "fixed", "blend": "normal", "fixed": True},
+                    ],
+                    "gradients": [{"css": "radial-gradient(circle at 18% 8%, rgba(125, 86, 255, 0.65), rgba(0, 0, 0, 0) 38%)"}, {"css": "radial-gradient(circle at 82% 18%, rgba(0, 220, 255, 0.42), rgba(0, 0, 0, 0) 42%)"}, {"css": "linear-gradient(rgb(8, 11, 24), rgb(5, 7, 15))"}],
+                    "images": [], "effects": ["glow", "fixed"], "decorative": 2, "animated": [], "particles": False,
+                },
+                "sections": {
+                    "about": {"type": "solid", "color": "#0a1026", "css": "linear-gradient(rgb(10, 16, 38), rgb(10, 16, 38))", "layers": [{"kind": "solid", "color": "#0a1026", "size": "auto", "position": "0% 0%", "attachment": "scroll", "blend": "normal", "fixed": False}], "fixed": False, "effects": [], "inherits_global": False},
+                    "projects": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True},
+                    "contact": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True},
+                },
+                "cards": {"css": "rgba(160, 180, 255, 0.09)", "color": "#a0b4ff", "type": "glass", "backdrop": "blur(12px)", "blend": "normal", "radius": "20px"},
+                "validation": {"method": "browser", "css_type": "complex", "screenshot_type": "gradient-or-image", "consistent": True, "note": "Layered gradients confirmed against the screenshot."},
+            },
+            "tokens": {
+                "colors": {"bg": "#080b18", "ink": "#eef1ff", "accent": "#7d56ff", "surface": "#111a33", "muted": "#9aa0b5", "mode": "dark", "background_css": layered_css, "background_type": "layered", "gradient": {"enabled": True, "from": "#080b18", "to": "#05070f", "css": "linear-gradient(rgb(8, 11, 24), rgb(5, 7, 15))"}},
+                "typography": {"heading_family": "Manrope", "body_family": "Manrope", "character": "sans", "heading_size": 72, "h2_size": 34, "body_size": 16, "weight": "700", "line_height": "1.05"},
+                "shape": {"radius_px": 20, "radius": "soft", "shadow": True, "border": True},
+                "layout": {
+                    "container": 1120, "columns": 2, "hero": "centered",
+                    "hero_detail": {"composition": "centered", "align": "center", "columns": 1, "backgrounds": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True}},
+                    "section_design": {
+                        "about": {"background": "#0a1026", "background_css": "linear-gradient(rgb(10, 16, 38), rgb(10, 16, 38))", "backgrounds": {"type": "solid", "color": "#0a1026", "css": "linear-gradient(rgb(10, 16, 38), rgb(10, 16, 38))", "layers": [{"kind": "solid", "color": "#0a1026", "size": "auto", "position": "0% 0%", "attachment": "scroll", "blend": "normal", "fixed": False}], "fixed": False, "effects": [], "inherits_global": False}, "padding_y": 76, "columns": 2},
+                        "projects": {"background": "", "background_css": "", "backgrounds": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True}, "padding_y": 76, "columns": 2},
+                        "contact": {"background": "", "background_css": "", "backgrounds": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True}, "padding_y": 76, "columns": 2},
+                    },
+                },
+                "spacing": {"density": "regular", "section_padding": 76, "gap": 24},
+                "nav": {"style": "top", "sticky": True, "floating": True, "radius": "999px", "background_css": "rgba(8, 12, 30, 0.52)", "backdrop": "blur(16px)", "items": 3},
+                "components": {"card_radius_px": 20, "card_radius": "soft", "button_radius": 999, "card_background_css": "rgba(160, 180, 255, 0.09)", "card_backdrop": "blur(12px)", "card_border": True},
+                "backgrounds": {
+                    "global": {"type": "layered", "color": "#080b18", "css": layered_css, "fixed": True, "layers": [{"source": "body", "pseudo": "", "kind": "gradient", "color": "#080b18", "image": "linear-gradient(rgb(8, 11, 24), rgb(5, 7, 15))", "size": "auto", "position": "0% 0%", "attachment": "fixed", "blend": "normal", "fixed": True}], "gradients": [{"css": "radial-gradient(circle at 18% 8%, rgba(125, 86, 255, 0.65), rgba(0, 0, 0, 0) 38%)"}, {"css": "radial-gradient(circle at 82% 18%, rgba(0, 220, 255, 0.42), rgba(0, 0, 0, 0) 42%)"}], "images": [], "effects": ["glow"], "particles": False},
+                    "sections": {
+                        "about": {"type": "solid", "color": "#0a1026", "css": "linear-gradient(rgb(10, 16, 38), rgb(10, 16, 38))", "layers": [{"kind": "solid", "color": "#0a1026", "size": "auto", "position": "0% 0%", "attachment": "scroll", "blend": "normal", "fixed": False}], "fixed": False, "effects": [], "inherits_global": False},
+                        "projects": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True},
+                        "contact": {"type": "transparent", "color": "", "css": "", "layers": [], "fixed": False, "effects": [], "inherits_global": True},
+                    },
+                    "cards": {"css": "rgba(160, 180, 255, 0.09)", "color": "#a0b4ff", "type": "glass", "backdrop": "blur(12px)", "blend": "normal", "radius": "20px"},
+                    "validation": {"method": "browser", "css_type": "complex", "screenshot_type": "gradient-or-image", "consistent": True, "note": "Layered gradients confirmed against the screenshot."},
+                },
+            },
+        },
+    })
     return data
 
 
@@ -922,6 +994,59 @@ def test_reference_portfolio_preview_uses_blueprint_renderer(page):
     assert design["composition"], design
 
 
+def _background_design(page, scope=".rp"):
+    return page.locator(scope).first.evaluate(
+        """el => {
+          const cs = getComputedStyle(el);
+          const nav = el.querySelector('.rp-nav');
+          const about = el.querySelector('#about');
+          const card = el.querySelector('.rp-project, .rp-card, .rp-project-card');
+          return {
+            type: el.getAttribute('data-background-type'),
+            image: cs.backgroundImage,
+            attachment: cs.backgroundAttachment,
+            navBg: nav ? getComputedStyle(nav).backgroundColor : '',
+            navBackdrop: nav ? getComputedStyle(nav).backdropFilter : '',
+            aboutBg: about ? getComputedStyle(about).backgroundColor : '',
+            aboutImage: about ? getComputedStyle(about).backgroundImage : '',
+            cardBg: card ? getComputedStyle(card).backgroundColor : '',
+            cardBackdrop: card ? getComputedStyle(card).backdropFilter : '',
+          };
+        }"""
+    )
+def _assert_layered_background(design):
+    assert design["type"] == "layered", design
+    assert design["image"].count("gradient") >= 2, design
+    assert "fixed" in design["attachment"], design
+    assert "blur" in design["navBackdrop"], design
+    assert design["navBg"].startswith("rgba"), design
+    assert design["aboutBg"] == "rgb(10, 16, 38)", design
+    assert "gradient" in design["aboutImage"], design
+    assert "blur" in design["cardBackdrop"], design
+def test_reference_layered_background_preview_and_export(page, tmp_path):
+    seed_regressions(page)
+    page.goto(BASE + "/#/preview/p/pf_bg", wait_until="networkidle")
+    page.wait_for_timeout(800)
+    assert page.locator(".rp").count() == 1
+    _assert_layered_background(_background_design(page))
+    page.goto(BASE + "/#/app/editor/pf_bg", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    assert page.locator(".canvas-frame .rp").count() == 1
+    _assert_layered_background(_background_design(page, ".canvas-frame .rp"))
+    with page.expect_download(timeout=25000) as dl:
+        page.get_by_role("button", name="Export HTML").click()
+    target = tmp_path / "layered-background.html"
+    dl.value.save_as(str(target))
+    pg = page.context.new_page()
+    pg.goto(target.as_uri(), wait_until="networkidle")
+    pg.wait_for_timeout(700)
+    _assert_layered_background(_background_design(pg))
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_timeout(500)
+    overflow = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"exported layered background overflows by {overflow}px"
+    pg.close()
 def test_reference_portfolio_preview_is_responsive_at_390px(page):
     seed_regressions(page)
     page.set_viewport_size({"width": 390, "height": 844})
@@ -982,6 +1107,35 @@ def test_published_reference_portfolio_keeps_blueprint_design(page):
     page.wait_for_timeout(500)
     overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 2, f"published reference page overflows by {overflow}px"
+    page.evaluate(
+        """({ slug, key }) => fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, editKey: key }),
+        })""",
+        {"slug": row["slug"], "key": row["editKey"]},
+    )
+
+@pytest.mark.skipif(os.getenv("PF_E2E_PUBLISH") != "1", reason="set PF_E2E_PUBLISH=1 with a writable database")
+def test_published_reference_layered_background_is_preserved(page):
+    seed_regressions(page)
+    page.goto(BASE + "/#/app/editor/pf_bg", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    page.get_by_role("button", name="Publish", exact=True).first.click()
+    page.wait_for_timeout(700)
+    with page.expect_response("**/api/publish", timeout=30000) as published:
+        page.get_by_role("button", name="Publish now").click()
+    assert published.value.status == 200
+    row = wait_for_published_draft(page, "pf_bg")
+    assert row["slug"] and row["editKey"]
+    page.goto(f"{BASE}/p/{row['slug']}", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    assert page.locator(".rp").count() == 1
+    _assert_layered_background(_background_design(page))
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload(wait_until="networkidle")
+    page.wait_for_timeout(500)
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"published layered background overflows by {overflow}px"
     page.evaluate(
         """({ slug, key }) => fetch('/api/delete', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },

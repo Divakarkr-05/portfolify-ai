@@ -106,6 +106,7 @@ class FetchResult:
     mobile: dict[str, Any] = field(default_factory=dict)
     preview: str = ""
     screenshot_px: tuple[int, int] = (0, 0)
+    screenshot_jpeg: bytes = b""
 
 
 def fetch_static(url: str) -> FetchResult:
@@ -194,6 +195,82 @@ def fetch_css(html: str, base_url: str) -> str:
 # JS evaluated inside the rendered page. Kept small and dependency-free.
 DOM_SCRIPT = r"""
 () => {
+  const alphaOf = (value) => {
+    const m = String(value || "").match(/rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+))?\s*\)/i);
+    if (!m) return /^#[0-9a-f]{3,8}$/i.test(String(value || "").trim()) ? 1 : 0;
+    return m[1] === undefined ? 1 : parseFloat(m[1]);
+  };
+  const clean = (v, n) => String(v || "").slice(0, n || 1200);
+  const pathOf = (el) => {
+    if (!el || !el.tagName) return "";
+    const id = el.id ? `#${el.id}` : "";
+    const cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+    return (el.tagName.toLowerCase() + id + cls).slice(0, 120);
+  };
+  const styleOf = (el, pseudo) => {
+    try { return pseudo ? getComputedStyle(el, pseudo) : getComputedStyle(el); } catch (e) { return null; }
+  };
+  const describe = (el, pseudo) => {
+    if (!el || !el.tagName) return null;
+    const cs = styleOf(el, pseudo || null);
+    if (!cs) return null;
+    if (pseudo && (cs.content === "none" || cs.content === "normal" || cs.display === "none")) return null;
+    const r = el.getBoundingClientRect();
+    const image = cs.backgroundImage && cs.backgroundImage !== "none" ? clean(cs.backgroundImage, 1400) : "";
+    const color = clean(cs.backgroundColor, 80);
+    const painted = alphaOf(color) > 0.005 || !!image;
+    if (pseudo && !painted) return null;
+    return {
+      source: pathOf(el) + (pseudo || ""),
+      tag: el.tagName.toLowerCase(),
+      id: el.id || "",
+      cls: (typeof el.className === "string" ? el.className : "").slice(0, 140),
+      pseudo: pseudo || "",
+      color,
+      image,
+      painted,
+      blend: clean(cs.backgroundBlendMode, 80),
+      size: clean(cs.backgroundSize, 120),
+      position_css: clean(cs.backgroundPosition, 120),
+      attachment: clean(cs.backgroundAttachment, 40),
+      clip: clean(cs.backgroundClip, 80),
+      origin: clean(cs.backgroundOrigin, 80),
+      repeat: clean(cs.backgroundRepeat, 80),
+      opacity: clean(cs.opacity, 20),
+      filter: clean(cs.filter, 160),
+      backdrop: clean(cs.backdropFilter || cs.webkitBackdropFilter || "none", 160),
+      mix_blend: clean(cs.mixBlendMode, 40),
+      z_index: clean(cs.zIndex, 20),
+      position: clean(cs.position, 30),
+      display: clean(cs.display, 30),
+      visibility: clean(cs.visibility, 20),
+      pointer_events: clean(cs.pointerEvents, 30),
+      box_shadow: clean(cs.boxShadow, 220),
+      border: clean(`${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`, 120),
+      radius: clean(cs.borderRadius, 80),
+      animation: clean(`${cs.animationName} ${cs.animationDuration}`, 120),
+      transition: clean(`${cs.transitionProperty} ${cs.transitionDuration}`, 120),
+      transform: clean(cs.transform, 120),
+      top: Math.round(r.top + window.scrollY),
+      left: Math.round(r.left),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      viewport_fixed: cs.position === "fixed",
+      full_bleed: r.width >= window.innerWidth * 0.85,
+      full_screen: r.width >= window.innerWidth * 0.75 && r.height >= window.innerHeight * 0.75,
+    };
+  };
+  const layersOf = (el) => [describe(el, ""), describe(el, "::before"), describe(el, "::after")].filter(Boolean);
+  const signature = (layer) => `${layer.color}|${layer.image}`;
+  const uniqueLayers = (layers) => {
+    const seen = new Set(), out = [];
+    for (const layer of layers) {
+      const key = signature(layer);
+      if (seen.has(key)) continue;
+      seen.add(key); out.push(layer);
+    }
+    return out.slice(0, 14);
+  };
   const pick = (el) => {
     if (!el) return null;
     const cs = getComputedStyle(el);
@@ -211,6 +288,14 @@ DOM_SCRIPT = r"""
       font: cs.fontFamily, size: cs.fontSize, weight: cs.fontWeight,
       line: cs.lineHeight, spacing: cs.letterSpacing, transform: cs.textTransform,
       color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage,
+      background_layers: layersOf(el),
+      backdrop: clean(cs.backdropFilter || "none", 160),
+      filter: clean(cs.filter, 160),
+      mix_blend: clean(cs.mixBlendMode, 40),
+      opacity: clean(cs.opacity, 20),
+      blend: clean(cs.backgroundBlendMode, 80),
+      background_size: clean(cs.backgroundSize, 120),
+      background_attachment: clean(cs.backgroundAttachment, 40),
       radius: cs.borderRadius,
       shadow: cs.boxShadow, border: cs.borderTopWidth + " " + cs.borderTopColor,
       borderBottom: cs.borderBottomWidth + " " + cs.borderBottomStyle + " " + cs.borderBottomColor,
@@ -218,10 +303,12 @@ DOM_SCRIPT = r"""
       gap: cs.gap, padding: cs.padding, margin: cs.margin,
       justify: cs.justifyContent, align_items: cs.alignItems, flex_direction: cs.flexDirection,
       max_width: cs.maxWidth, min_height: cs.minHeight,
-      position: cs.position,
+      position: cs.position, z_index: cs.zIndex,
       rows: el.querySelectorAll("li, article, tr").length,
       cards: el.querySelectorAll("article, [class*=card], [class*=project], [class*=work-item]").length,
       images: el.querySelectorAll("img, picture, video").length,
+      videos: [...el.querySelectorAll("video")].slice(0, 3).map(v => ({src: clean(v.currentSrc || v.src, 500), poster: clean(v.poster, 500), loop: !!v.loop, muted: !!v.muted})),
+      canvases: el.querySelectorAll("canvas").length,
       dates: ((el.innerText || "").match(/\b(19|20)\d{2}\b/g) || []).length
     };
   };
@@ -264,38 +351,78 @@ DOM_SCRIPT = r"""
   const link = pick(document.querySelector("a"));
   const container = pick(document.querySelector("main, [class*=container], [class*=wrapper]"));
   const headings = [...document.querySelectorAll("h1,h2,h3")].slice(0, 30).map(h => ({tag: h.tagName.toLowerCase(), text: (h.innerText || "").trim().slice(0, 80), size: getComputedStyle(h).fontSize, weight: getComputedStyle(h).fontWeight, spacing: getComputedStyle(h).letterSpacing, transform: getComputedStyle(h).textTransform}));
-  const bgCandidates = [document.documentElement, document.body, ...document.querySelectorAll("main, section, main > div, #root > div, #__next > div, [class*=wrapper], [class*=background], [class*=page]")].slice(0, 80);
+  const bgCandidates = [document.documentElement, document.body, ...document.querySelectorAll("main, section, main > div, #root > div, #__next > div, [class*=wrapper], [class*=background], [class*=page], [class*=hero], [class*=overlay], [class*=glow], [class*=noise], [class*=grain]")].slice(0, 100);
   const backgrounds = [];
+  const globalCandidates = [];
   for (const el of bgCandidates) {
-    const cs = getComputedStyle(el);
-    const c = cs.backgroundColor;
-    if (!c || c === "rgba(0, 0, 0, 0)" || backgrounds.includes(c)) continue;
-    const r = el.getBoundingClientRect();
-    if (r.width * Math.max(r.height, 400) < window.innerWidth * window.innerHeight * 0.35) continue;
-    backgrounds.push(c);
+    const layers = layersOf(el);
+    if (layers.length) backgrounds.push(...layers);
+    if (el === document.documentElement || el === document.body || el.id === "root" || el.id === "__next" || el.tagName.toLowerCase() === "main" || el.parentElement === document.body) {
+      globalCandidates.push({source: pathOf(el), layers});
+    }
   }
   const colorSamples = [...document.querySelectorAll("a, button, [class*=accent], [class*=highlight], [class*=tag], [class*=badge], h1 span, h2 span, svg, [class*=link]")].slice(0, 160).map(el => {
     const cs = getComputedStyle(el);
     return {color: cs.color, background: cs.backgroundColor, border: cs.borderTopColor};
   });
-  const pageBg = (() => {
-    for (const [x, y] of [[10, 10], [window.innerWidth - 10, 10], [window.innerWidth / 2, window.innerHeight / 2]]) {
-      let el = document.elementFromPoint(x, y);
-      while (el) {
-        const c = getComputedStyle(el).backgroundColor;
-        if (c && c !== "rgba(0, 0, 0, 0)") return c;
-        el = el.parentElement;
+  const samplePoint = (x, y) => {
+    let el = document.elementFromPoint(x, y);
+    const chain = [];
+    let node = el;
+    while (node && node !== document.documentElement && chain.length < 5) {
+      const cs = getComputedStyle(node);
+      const color = cs.backgroundColor;
+      const image = cs.backgroundImage && cs.backgroundImage !== "none" ? clean(cs.backgroundImage, 1000) : "";
+      if (alphaOf(color) > 0.01 || image) {
+        chain.push({source: pathOf(node), color, image, opacity: cs.opacity, filter: cs.filter, backdrop: cs.backdropFilter || "none", position: cs.position, z_index: cs.zIndex});
       }
+      node = node.parentElement;
     }
-    return "";
-  })();
+    return {x, y, chain};
+  };
+  const pageSamples = [
+    [10, 10], [window.innerWidth - 10, 10],
+    [10, window.innerHeight / 2], [window.innerWidth - 10, window.innerHeight / 2],
+    [window.innerWidth / 2, 80], [window.innerWidth / 2, window.innerHeight - 20]
+  ].map(([x, y]) => samplePoint(x, y));
+  const decorative = [];
+  const animated = [];
+  const all = [...document.querySelectorAll("body *")].slice(0, 1400);
+  for (const el of all) {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const large = r.width >= window.innerWidth * 0.55 && r.height >= window.innerHeight * 0.45;
+    const fixed = cs.position === "fixed";
+    const effects = (cs.filter && cs.filter !== "none") || (cs.backdropFilter && cs.backdropFilter !== "none") || (cs.mixBlendMode && cs.mixBlendMode !== "normal") || (cs.boxShadow && cs.boxShadow !== "none");
+    const painted = (cs.backgroundColor && alphaOf(cs.backgroundColor) > 0.01) || (cs.backgroundImage && cs.backgroundImage !== "none");
+    if ((fixed || large) && (painted || effects)) {
+      const d = describe(el, "");
+      if (d) decorative.push({...d, role: fixed ? "fixed-layer" : "large-layer"});
+    }
+    if (painted && cs.animationName && cs.animationName !== "none" && cs.animationDuration && cs.animationDuration !== "0s") {
+      animated.push({source: pathOf(el), animation: clean(cs.animationName, 80), duration: clean(cs.animationDuration, 40), image: clean(cs.backgroundImage, 800), color: clean(cs.backgroundColor, 80)});
+    }
+    if (decorative.length >= 16 && animated.length >= 8) break;
+  }
+  const canvases = [...document.querySelectorAll("canvas")].slice(0, 8).map(c => {
+    const r = c.getBoundingClientRect();
+    return {source: pathOf(c), width: Math.round(r.width), height: Math.round(r.height), fixed: getComputedStyle(c).position === "fixed", cls: clean(c.className, 140)};
+  });
+  const videos = [...document.querySelectorAll("video")].slice(0, 6).map(v => {
+    const r = v.getBoundingClientRect();
+    return {source: pathOf(v), src: clean(v.currentSrc || v.src, 500), poster: clean(v.poster, 500), autoplay: !!v.autoplay, loop: !!v.loop, muted: !!v.muted, width: Math.round(r.width), height: Math.round(r.height)};
+  });
+  const particles = [...document.querySelectorAll("[class*=particle], [class*=star], [class*=confetti], [class*=snow], [class*=bubble], [class*=noise], [class*=grain], [class*=blob], [class*=orb], [class*=aurora]")].slice(0, 20).map(el => {
+    const cs = getComputedStyle(el);
+    return {source: pathOf(el), cls: clean(el.className, 140), background: clean(cs.backgroundColor, 80), image: clean(cs.backgroundImage, 800), filter: clean(cs.filter, 120), animation: clean(cs.animationName, 80), width: Math.round(el.getBoundingClientRect().width), height: Math.round(el.getBoundingClientRect().height)};
+  });
   const fontSet = [...new Set([...document.querySelectorAll("body,h1,h2,h3,p,a,button")].slice(0, 120).map(el => getComputedStyle(el).fontFamily))].slice(0, 12);
   const loadedFonts = [...document.fonts].map(f => f.family).slice(0, 20);
   const radii = [...document.querySelectorAll("a,button,[class*=card]")].slice(0, 40).map(el => getComputedStyle(el).borderRadius).filter(Boolean);
   const gradients = [];
   for (const el of bgCandidates) {
     const bi = getComputedStyle(el).backgroundImage;
-    if (bi && bi.includes("gradient") && !gradients.includes(bi)) gradients.push(bi.slice(0, 400));
+    if (bi && bi.includes("gradient") && !gradients.includes(bi)) gradients.push(bi.slice(0, 1200));
   }
   const motion = [];
   for (const el of [...document.querySelectorAll("a, button, [class*=card], [class*=hero], h1")].slice(0, 120)) {
@@ -320,10 +447,9 @@ DOM_SCRIPT = r"""
   }
   const heroImage = imgs.find(i => i.width >= 180 && i.top < 1100) || null;
   const bodySize = parseFloat(getComputedStyle(document.body).fontSize) || 16;
-  return {sections, nav: {info: navInfo, links: navLinks, tag: navEl ? navEl.tagName.toLowerCase() : ""}, h1Bg, buttons, cards, imgs, styles: {body, h1, h2, p, link, container}, headings, backgrounds, pageBg, radii, colorSamples, fontSet, loadedFonts, gradients, motion, navLink, heroImage, bodySize, bodyLine: getComputedStyle(document.body).lineHeight, page: {width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight}};
+  return {sections, nav: {info: navInfo, links: navLinks, tag: navEl ? navEl.tagName.toLowerCase() : ""}, h1Bg, buttons, cards, imgs, styles: {body, h1, h2, p, link, container}, headings, backgrounds, global_candidates: globalCandidates, page_samples: pageSamples, decorative, animated, canvases, videos, particles, radii, colorSamples, fontSet, loadedFonts, gradients, motion, navLink, heroImage, bodySize, bodyLine: getComputedStyle(document.body).lineHeight, page: {width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight}};
 }
 """
-
 MOBILE_SCRIPT = r"""
 () => {
   const nav = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header");
@@ -449,9 +575,10 @@ def fetch_rendered(url: str) -> FetchResult:
             html = page.content()
             data = page.evaluate(DOM_SCRIPT)
             preview = ""
+            screenshot = b""
             try:
-                png = page.screenshot(full_page=True, type="jpeg", quality=72, timeout=5000)
-                preview = _decode_preview(png, 720)
+                screenshot = page.screenshot(full_page=True, type="jpeg", quality=78, timeout=8000)
+                preview = _decode_preview(screenshot, 720)
             except Exception:
                 preview = ""
             # mobile pass
@@ -469,6 +596,13 @@ def fetch_rendered(url: str) -> FetchResult:
                 computed={
                     **(data.get("styles") or {}),
                     "backgrounds": data.get("backgrounds") or [],
+                    "global_candidates": data.get("global_candidates") or [],
+                    "page_samples": data.get("page_samples") or [],
+                    "decorative": data.get("decorative") or [],
+                    "animated": data.get("animated") or [],
+                    "canvases": data.get("canvases") or [],
+                    "videos": data.get("videos") or [],
+                    "particles": data.get("particles") or [],
                     "pageBg": data.get("pageBg") or "",
                     "radii": data.get("radii") or [],
                     "buttons": data.get("buttons") or [],
@@ -490,6 +624,7 @@ def fetch_rendered(url: str) -> FetchResult:
                 mobile=mobile,
                 preview=preview,
                 screenshot_px=(1440, int((data.get("page") or {}).get("height") or 0)),
+                screenshot_jpeg=screenshot,
             )
         finally:
             browser.close()
@@ -651,8 +786,13 @@ def static_styles(html: str, css: str) -> dict[str, Any]:
     m = re.search(r"(?:^|[}}\s])h1[^{]{0,30}\{[^}]{0,300}?font-size\s*:\s*([^;}}]+)", text)
     if m:
         heading_size = m.group(1)
+    bg_image = first("background-image")
+    if not bg_image:
+        bg_decl = first("background")
+        if "gradient(" in bg_decl or "url(" in bg_decl:
+            bg_image = bg_decl
     return {
-        "body": {"font": font_names[0] if font_names else "", "background": bg, "color": ink},
+        "body": {"font": font_names[0] if font_names else "", "background": bg, "background_image": bg_image, "color": ink},
         "h1": {"size": heading_size, "transform": first("text-transform")},
         "radii": [radius] if radius else [],
         "palette": palette,
@@ -689,6 +829,388 @@ def gradient_tokens(values: list[Any] | str) -> dict[str, Any]:
             angle = int(float(angle_match.group(1))) if angle_match else 135
             return {"enabled": True, "from": stops[0], "to": stops[-1], "angle": angle, "stops": stops[:4], "css": match.group(0)[:300]}
     return {"enabled": False}
+
+
+
+GRADIENT_ANY_RE = re.compile(r"(repeating-)?(linear|radial|conic)-gradient\(((?:[^()]|\([^()]*\))*)\)", re.I)
+CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.I)
+
+
+def safe_css_url(value: str, base_url: str = "") -> str:
+    """Only keep inert image URLs in generated inline styles."""
+    value = str(value or "").strip()
+    if not value:
+        return ""
+    if value.startswith(("http://", "https://", "data:image/")):
+        return value[:1200]
+    if base_url and not value.startswith(("javascript:", "data:")):
+        resolved = urljoin(base_url, value)
+        if resolved.startswith(("http://", "https://")):
+            return resolved[:1200]
+    return ""
+
+
+def parse_gradients(image: str) -> list[dict[str, Any]]:
+    """Parse every linear/radial/conic gradient in a computed background-image."""
+    out: list[dict[str, Any]] = []
+    for match in GRADIENT_ANY_RE.finditer(str(image or "")):
+        prefix = (match.group(1) or "") + match.group(2)
+        kind = match.group(2).lower()
+        inner = match.group(3)
+        colour_re = re.compile(r"rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}\b|\btransparent\b", re.I)
+        ordered = sorted((m.start(), m.group(0).lower()) for m in colour_re.finditer(inner))
+        stops = [colour for _, colour in ordered]
+        if len(stops) < 2:
+            continue
+        before = inner[: max(0, inner.find(stops[0].lstrip("#")))] if stops else ""
+        angle_match = re.search(r"(-?[\d.]+)deg", inner[:120])
+        token: dict[str, Any] = {
+            "type": kind,
+            "css": match.group(0)[:1200],
+            "from": stops[0],
+            "to": stops[-1],
+            "stops": stops[:8],
+        }
+        if kind == "linear":
+            token["angle"] = int(float(angle_match.group(1))) if angle_match else 180
+        else:
+            shape = re.search(r"\b(circle|ellipse)\b", inner[:160], re.I)
+            at = re.search(r"\bat\s+([^,]+)", inner[:200], re.I)
+            token["shape"] = (shape.group(1).lower() if shape else "ellipse")
+            token["position"] = (at.group(1).strip() if at else "center")
+        if "repeating-" in prefix.lower():
+            token["repeating"] = True
+        out.append(token)
+    return out
+
+
+def background_layer_tokens(layer: dict[str, Any]) -> dict[str, Any]:
+    """Normalise one computed background layer (element or pseudo-element)."""
+    colour_raw = str(layer.get("color") or "")
+    colour = to_hex(colour_raw)
+    image = str(layer.get("image") or "")
+    gradients = parse_gradients(image)
+    urls = [safe_css_url(m.group(2)) for m in CSS_URL_RE.finditer(image)]
+    urls = [u for u in urls if u]
+    image_type = "image" if urls else "gradient" if gradients else "solid" if colour else "transparent"
+    effects: list[str] = []
+    for key, label in (("filter", "filter"), ("backdrop", "backdrop-filter"), ("mix_blend", "blend-mode")):
+        value = str(layer.get(key) or "")
+        if value and value not in ("none", "normal", "initial"):
+            effects.append(label)
+    shadow = str(layer.get("box_shadow") or "")
+    if shadow and shadow != "none":
+        effects.append("shadow")
+    if float(layer.get("opacity") or 1) < 0.99:
+        effects.append("transparency")
+    return {
+        "source": layer.get("source") or "",
+        "tag": layer.get("tag") or "",
+        "pseudo": layer.get("pseudo") or "",
+        "kind": image_type,
+        "color": colour,
+        "color_css": colour_raw if colour_raw.startswith(("rgb", "#")) else "",
+        "image": image[:1400],
+        "gradients": gradients,
+        "image_url": urls[0] if urls else "",
+        "image_urls": urls[:4],
+        "blend": layer.get("blend") or "",
+        "size": layer.get("size") or "",
+        "position": layer.get("position_css") or "",
+        "attachment": layer.get("attachment") or "",
+        "clip": layer.get("clip") or "",
+        "opacity": layer.get("opacity") or "1",
+        "filter": layer.get("filter") or "",
+        "backdrop": layer.get("backdrop") or "",
+        "mix_blend": layer.get("mix_blend") or "",
+        "z_index": layer.get("z_index") or "",
+        "position_css": layer.get("position") or "",
+        "fixed": bool(layer.get("viewport_fixed") or "fixed" in (layer.get("attachment") or "").lower()),
+        "full_screen": bool(layer.get("full_screen")),
+        "box_shadow": shadow[:220] if shadow != "none" else "",
+        "radius": layer.get("radius") or "",
+        "animation": layer.get("animation") or "",
+        "transition": layer.get("transition") or "",
+        "effects": effects,
+    }
+
+
+def background_css(layers: list[dict[str, Any]], base_url: str = "") -> str:
+    """Build a safe layered CSS background-image from measured layers."""
+    parts = []
+    for layer in layers:
+        image = str(layer.get("image") or "")
+        if image and image != "none":
+            # Strip any unsafe url() targets while retaining gradients.
+            def repl(match):
+                target = safe_css_url(match.group(2), base_url)
+                return f"url({match.group(1)}{target}{match.group(1)})" if target else "none"
+            image = CSS_URL_RE.sub(repl, image)
+            if "none" not in image or "gradient" in image:
+                parts.append(image[:1400])
+        elif layer.get("kind") == "solid" and layer.get("color"):
+            solid = layer.get("color_css") or layer["color"]
+            parts.append(f"linear-gradient({solid}, {solid})")
+    return ", ".join(parts)[:2600]
+
+
+def _visual_background_stats(jpeg: bytes, crop: tuple[int, int, int, int] | None = None) -> dict[str, Any]:
+    """Sample screenshot borders to classify flat vs gradient/image surfaces."""
+    try:
+        import io
+        from PIL import Image
+        img = Image.open(io.BytesIO(jpeg)).convert("RGB")
+        if crop:
+            left, top, right, bottom = crop
+            left = max(0, min(img.width - 1, left)); right = max(left + 1, min(img.width, right))
+            top = max(0, min(img.height - 1, top)); bottom = max(top + 1, min(img.height, bottom))
+            img = img.crop((left, top, right, bottom))
+        w, h = img.size
+        if w < 8 or h < 8:
+            return {}
+        # Border strips avoid headings, body copy and cards.
+        xs = [max(0, int(w * 0.02)), max(0, int(w * 0.06)), min(w - 1, int(w * 0.94)), min(w - 1, int(w * 0.98))]
+        ys = [max(0, int(h * 0.02)), max(0, int(h * 0.08)), min(h - 1, int(h * 0.92)), min(h - 1, int(h * 0.98))]
+        pixels = []
+        for x in xs:
+            step = max(1, h // 90)
+            for y in range(0, h, step):
+                pixels.append(img.getpixel((x, y)))
+        for y in ys:
+            step = max(1, w // 90)
+            for x in range(0, w, step):
+                pixels.append(img.getpixel((x, y)))
+        quant = [(r // 8 * 8, g // 8 * 8, b // 8 * 8) for r, g, b in pixels]
+        counts = Counter(quant)
+        dominant, dom_count = counts.most_common(1)[0]
+        share = dom_count / max(1, len(quant))
+        colours = ["#%02x%02x%02x" % c for c, _ in counts.most_common(6)]
+        means = [sum(p[i] for p in pixels) / len(pixels) for i in range(3)]
+        variance = sum((p[i] - means[i]) ** 2 for p in pixels for i in range(3)) / max(1, len(pixels) * 3)
+        if share >= 0.9:
+            kind = "flat"
+        elif share >= 0.62:
+            kind = "subtle-gradient"
+        else:
+            kind = "gradient-or-image"
+        return {
+            "type": kind,
+            "dominant": "#%02x%02x%02x" % dominant,
+            "colors": colours,
+            "dominant_share": round(share, 3),
+            "variation": round(variance ** 0.5, 1),
+            "samples": len(pixels),
+        }
+    except Exception:
+        return {}
+
+
+def _visual_crop(section: dict[str, Any], screenshot_px: tuple[int, int]) -> tuple[int, int, int, int] | None:
+    if not screenshot_px or not screenshot_px[0]:
+        return None
+    scale = 1.0
+    top = int(section.get("top") or 0)
+    height = int(section.get("height") or 0)
+    if height < 20:
+        return None
+    return (0, max(0, top - 4), screenshot_px[0], top + height + 4)
+
+
+def background_system(
+    fetched: FetchResult,
+    sections: list[dict[str, Any]],
+    cards: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Resolve the page's background hierarchy from computed CSS plus screenshot evidence."""
+    computed = fetched.computed or {}
+    raw_layers: list[dict[str, Any]] = []
+    for candidate in computed.get("global_candidates") or []:
+        for layer in candidate.get("layers") or []:
+            raw_layers.append(layer)
+    if not raw_layers:
+        # Degraded pages may not expose wrapper candidates; fall back to large
+        # painted layers only, never to every card or section.
+        raw_layers = [layer for layer in (computed.get("backgrounds") or []) if layer.get("full_bleed") or layer.get("full_screen")]
+    # Prefer gradients/images over flat ancestors; keep pseudo overlays after their base.
+    layers = [background_layer_tokens(layer) for layer in raw_layers]
+    dedup, seen = [], set()
+    for layer in layers:
+        key = (layer["kind"], layer["color"], layer["image"])
+        if key in seen:
+            continue
+        seen.add(key)
+        dedup.append(layer)
+    layers = dedup[:10]
+    gradients = [g for layer in layers for g in layer.get("gradients") or []]
+    images = [u for layer in layers for u in layer.get("image_urls") or []]
+    colours = [layer["color"] for layer in layers if layer.get("color")]
+    screenshot_stats = _visual_background_stats(fetched.screenshot_jpeg) if fetched.screenshot_jpeg else {}
+    if gradients and not colours:
+        colours = [gradients[0].get("from") or ""]
+    if not colours and screenshot_stats.get("dominant"):
+        colours = [screenshot_stats["dominant"]]
+    base_colour = colours[0] if colours else ""
+    css = background_css(layers)
+    animated = computed.get("animated") or []
+    particles = computed.get("particles") or []
+    canvases = computed.get("canvases") or []
+    videos = [v for v in computed.get("videos") or [] if v.get("src") or v.get("poster")]
+    fixed = any(layer.get("fixed") for layer in layers)
+    if videos:
+        kind = "video"
+    elif canvases or particles:
+        kind = "particles"
+    elif animated:
+        kind = "animated"
+    elif gradients and (images or len(gradients) > 1):
+        kind = "layered"
+    elif gradients:
+        kind = "gradient"
+    elif images:
+        kind = "image"
+    elif base_colour:
+        kind = "solid"
+    else:
+        kind = "transparent"
+    effects = sorted({effect for layer in layers for effect in layer.get("effects") or []})
+    css_visual = "flat" if kind == "solid" else "complex" if kind in ("gradient", "layered", "image", "video", "particles", "animated") else "transparent"
+    shot_visual = screenshot_stats.get("type") or ""
+    consistent = True
+    note = ""
+    if screenshot_stats:
+        if css_visual == "flat" and shot_visual in ("gradient-or-image",):
+            consistent = False
+            note = "Screenshot shows a non-flat background but computed CSS reported a flat surface."
+        elif css_visual == "complex" and shot_visual == "flat":
+            consistent = False
+            note = "Computed CSS has a complex background but the screenshot border sampled as flat (possible overlay or blocked asset)."
+        elif css_visual == "transparent" and shot_visual not in ("", "flat"):
+            consistent = False
+            note = "Page layers are transparent but the screenshot shows a visible background."
+    validation = {
+        "method": fetched.method,
+        "css_type": css_visual,
+        "screenshot_type": shot_visual,
+        "screenshot": screenshot_stats,
+        "consistent": consistent,
+        "note": note,
+        "available": bool(screenshot_stats),
+    }
+    section_backgrounds: dict[str, dict[str, Any]] = {}
+    for section in sections:
+        raw = section.get("background_layers") or []
+        own = [background_layer_tokens(layer) for layer in raw if layer.get("painted")]
+        own = [layer for layer in own if layer.get("kind") != "transparent"]
+        if own:
+            own_kind = "layered" if len(own) > 1 and any(l.get("gradients") for l in own) else own[0]["kind"]
+            section_backgrounds[section["type"]] = {
+                "type": own_kind,
+                "layers": own,
+                "css": background_css(own),
+                "color": own[0].get("color") or "",
+                "inherits_global": False,
+                "fixed": any(l.get("fixed") for l in own),
+                "effects": sorted({e for l in own for e in l.get("effects") or []}),
+                "visual": _visual_background_stats(fetched.screenshot_jpeg, _visual_crop(section, fetched.screenshot_px)) if fetched.screenshot_jpeg else {},
+            }
+        else:
+            section_backgrounds[section["type"]] = {
+                "type": "transparent",
+                "layers": [],
+                "css": "",
+                "color": "",
+                "inherits_global": True,
+                "fixed": False,
+                "effects": [],
+                "visual": _visual_background_stats(fetched.screenshot_jpeg, _visual_crop(section, fetched.screenshot_px)) if fetched.screenshot_jpeg else {},
+            }
+    if not consistent and css_visual == "flat" and any(not item.get("inherits_global") for item in section_backgrounds.values()):
+        consistent = True
+        note = "Complex screenshot is explained by measured section-level backgrounds; the global surface itself is flat."
+        validation["consistent"] = consistent
+        validation["note"] = note
+    card_surfaces = []
+    for card in (cards or [])[:6]:
+        raw = card.get("background_layers") or []
+        own = [background_layer_tokens(layer) for layer in raw if layer.get("painted")]
+        own = [layer for layer in own if layer.get("kind") != "transparent"]
+        if own:
+            card_surfaces.append({"css": background_css(own), "color": own[0].get("color") or "", "type": own[0]["kind"], "backdrop": own[0].get("backdrop") or "", "blend": own[0].get("blend") or "", "radius": own[0].get("radius") or ""})
+    return {
+        "version": 1,
+        "global": {
+            "type": kind,
+            "color": base_colour,
+            "css": css,
+            "layers": layers,
+            "gradients": gradients[:6],
+            "image": images[0] if images else "",
+            "images": images[:4],
+            "video": (videos[0].get("src") or videos[0].get("poster")) if videos else "",
+            "fixed": fixed,
+            "animated": bool(animated),
+            "particles": bool(canvases or particles),
+            "effects": effects,
+            "dominant_colors": (screenshot_stats.get("colors") or [])[:6],
+            "screenshot": screenshot_stats,
+        },
+        "sections": section_backgrounds,
+        "cards": card_surfaces,
+        "decorative": (computed.get("decorative") or [])[:12],
+        "animated": animated[:8],
+        "particles": particles[:12],
+        "canvases": canvases[:6],
+        "videos": videos[:4],
+        "validation": validation,
+    }
+
+
+def static_background_system(styles: dict[str, Any], html: str, base_url: str = "") -> dict[str, Any]:
+    """Build the same background contract from CSS when no browser render is available."""
+    body = styles.get("body") or {}
+    image = body.get("background_image") or ""
+    colour = to_hex(body.get("background") or "")
+    gradients = parse_gradients(image)
+    urls = [safe_css_url(m.group(2), base_url) for m in CSS_URL_RE.finditer(image)]
+    urls = [u for u in urls if u]
+    kind = "layered" if gradients and (urls or len(gradients) > 1) else "gradient" if gradients else "image" if urls else "solid" if colour else "transparent"
+    layer = {
+        "source": "html/body (static CSS)",
+        "kind": kind,
+        "color": colour,
+        "color_css": body.get("background") or "",
+        "image": image[:1400],
+        "gradients": gradients,
+        "image_url": urls[0] if urls else "",
+        "image_urls": urls[:4],
+        "effects": [],
+    }
+    return {
+        "version": 1,
+        "global": {
+            "type": kind,
+            "color": colour,
+            "css": background_css([layer], base_url),
+            "layers": [layer] if kind != "transparent" else [],
+            "gradients": gradients,
+            "image": urls[0] if urls else "",
+            "images": urls[:4],
+            "fixed": "fixed" in str(image),
+            "animated": False,
+            "particles": False,
+            "effects": [],
+            "dominant_colors": [colour] if colour else [],
+            "screenshot": {},
+        },
+        "sections": {},
+        "cards": [],
+        "decorative": [],
+        "animated": [],
+        "particles": [],
+        "canvases": [],
+        "videos": [],
+        "validation": {"method": "static", "css_type": kind, "screenshot_type": "", "consistent": True, "note": "No browser screenshot; visual validation unavailable.", "available": False},
+    }
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -810,7 +1332,10 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
                 "display": s.get("display", ""),
                 "padding": s.get("padding", ""),
                 "background": to_hex(s.get("background", "")),
-                "background_image": str(s.get("backgroundImage") or "")[:300],
+                "background_layers": s.get("background_layers") or [],
+                "backdrop": s.get("backdrop") or "",
+                "filter": s.get("filter") or "",
+                "background_image": str(s.get("backgroundImage") or "")[:1400],
                 "cards": s.get("cards", 0),
                 "rows": s.get("rows", 0),
                 "dates": s.get("dates", 0),
@@ -968,7 +1493,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         if to_hex(colour):
             color_counts[to_hex(colour)] += 2
     for value in (styles.get("backgrounds") or []):
-        h = to_hex(value)
+        h = to_hex(value.get("color", "") if isinstance(value, dict) else value)
         if h:
             color_counts[h] += 3
     raw_css = ""
@@ -979,7 +1504,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         for r, g, b in RGB_RE.findall(json.dumps(raw_css) + json.dumps(fetched.html[:200000])):
             color_counts["#%02x%02x%02x" % (min(255, int(r)), min(255, int(g)), min(255, int(b)))] += 1
     css_text = fetched.css or raw_css or ""
-    sampled_bg = next((to_hex(c) for c in (styles.get("backgrounds") or []) if to_hex(c)), "")
+    sampled_bg = next((to_hex(c.get("color", "") if isinstance(c, dict) else c) for c in (styles.get("backgrounds") or []) if to_hex(c.get("color", "") if isinstance(c, dict) else c)), "")
     bg = to_hex(body_style.get("background", "")) or preview_background(fetched.preview) or to_hex(styles.get("pageBg") or "") or sampled_bg or (color_counts.most_common(1)[0][0] if color_counts else "")
     ink = to_hex(h1_style.get("color", "")) or to_hex(body_style.get("color", "")) or to_hex((styles.get("p") or {}).get("color", ""))
     for sample in (styles.get("colorSamples") or []):
@@ -1020,8 +1545,15 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     # ---- spacing ----
     gaps = [px(s.get("gap", ""), 0) for s in (fetched.dom_sections or [])]
     gap = max([g for g in gaps if g] or [0])
-    paddings = [px((s.get("padding") or "").split(" ")[0], 0) for s in (fetched.dom_sections or [])]
-    section_pad = max([p for p in paddings if p] or [0])
+    # The hero often has extra breathing room that is not the page's section
+    # rhythm. Use the median of the regular <section> bands (excluding the
+    # first hero band and the header) so generated sections inherit the rhythm
+    # the rest of the page actually uses.
+    section_tags = [s for s in (fetched.dom_sections or []) if str(s.get("tag", "")).lower() == "section"]
+    regular_sections = section_tags[1:] if len(section_tags) > 1 else section_tags
+    paddings = sorted(px((s.get("padding") or "").split(" ")[0], 0) for s in regular_sections)
+    paddings = [p for p in paddings if p]
+    section_pad = paddings[len(paddings) // 2] if paddings else 0
     density = "spacious" if section_pad >= 110 or gap >= 40 else "compact" if section_pad and section_pad <= 56 else "regular"
 
     # ---- responsive ----
@@ -1053,11 +1585,32 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     project_cards = max(len(cards), project_section.get("cards") or 0)
     timeline = bool(experience_section and ((experience_section.get("rows") or 0) >= 2 or (experience_section.get("dates") or 0) >= 2))
 
+    # ---- background hierarchy (computed CSS + screenshot evidence) ----
+    if fetched.computed:
+        backgrounds = background_system(fetched, sections, cards)
+    else:
+        backgrounds = static_background_system(styles, html_for_static or fetched.html, fetched.final_url)
+    global_bg = backgrounds.get("global") or {}
+    if global_bg.get("type") in ("gradient", "layered", "image", "video", "particles", "animated"):
+        if global_bg.get("color") and (not bg or luminance(bg) > 0.9):
+            bg = global_bg["color"]
+        if contrast_ratio(ink, bg) < 3.2:
+            ink = "#f4f0e8" if luminance(bg) < 0.4 else "#1f1f1d"
+        surface = mix(bg, "#ffffff", 0.08) if luminance(bg) < 0.4 else mix(bg, "#000000", 0.05)
+    if global_bg.get("type") in ("video", "particles", "animated") and not global_bg.get("animated"):
+        global_bg["animated"] = global_bg["type"] == "animated"
+
     # ---- design tokens (measured where possible, inferred otherwise) ----
     gradient = gradient_tokens(styles.get("gradients") or [])
+    if backgrounds.get("global", {}).get("gradients"):
+        gradient = backgrounds["global"]["gradients"][0]
+        gradient["enabled"] = True
     if not gradient["enabled"] and css_text:
         gradient = gradient_tokens(css_text)
-    if gradient["enabled"] and luminance(bg) > 0.82:
+    # A gradient found in the page CSS may belong to the hero or one section.
+    # Only promote it to the global canvas when the computed global background
+    # itself is a gradient/layered surface; a solid page must stay solid.
+    if gradient["enabled"] and luminance(bg) > 0.82 and global_bg.get("type") in ("gradient", "layered"):
         bg = gradient["from"]
         if contrast_ratio(ink, bg) < 3.2:
             ink = "#f4f0e8" if luminance(bg) < 0.4 else "#1f1f1d"
@@ -1095,9 +1648,12 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         border_bottom = str(s.get("border_bottom") or "")
         border_on = border.split(" ")[0] not in ("", "0px") or border_bottom.split(" ")[0] not in ("", "0px")
         width = s.get("width") or 0
+        section_bg = (backgrounds.get("sections") or {}).get(s["type"]) or {}
         return {
-            "background": to_hex(s.get("background", "")),
-            "background_image": bg_img[:300],
+            "background": to_hex(s.get("background", "")) or section_bg.get("color") or "",
+            "background_css": section_bg.get("css") or "",
+            "backgrounds": section_bg,
+            "background_image": (section_bg.get("css") or bg_img)[:1400],
             "gradient": grad if grad.get("enabled") else None,
             "columns": cols,
             "align": s.get("align") or "",
@@ -1175,6 +1731,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         "uppercase": transform == "uppercase",
         "kicker": (hero or {}).get("align") == "center" or bool(nav_links),
         "heading_size": round(heading_size) or None,
+        "backgrounds": (backgrounds.get("sections") or {}).get("intro") or {},
     }
     tokens = {
         "colors": {
@@ -1185,7 +1742,10 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "muted": mix(ink, bg, 0.55),
             "gradient": gradient,
             "mode": "dark" if luminance(bg) < 0.4 else "light",
+            "background_css": global_bg.get("css") or "",
+            "background_type": global_bg.get("type") or "solid",
         },
+        "backgrounds": backgrounds,
         "typography": {
             "heading_family": heading_font or "",
             "body_family": body_font or heading_font or "",
@@ -1232,6 +1792,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "tracking": nav_spacing if nav_spacing not in ("normal", "") else None,
             "items": len(nav_links),
             "background": to_hex(nav_info.get("background", "")),
+            "background_css": nav_info.get("background", "") if str(nav_info.get("background", "")).startswith(("rgb", "#")) else "",
+            "backdrop": nav_info.get("backdrop") or "",
+            "blend": nav_info.get("blend") or "",
             "border": str(nav_info.get("border", "")).split(" ")[0] not in ("", "0px"),
             "height": round(nav_info.get("height") or 0) or None,
             "width": round(nav_width) if nav_width and nav_width < 1400 else None,
@@ -1252,6 +1815,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "card_radius": card0.get("radius") or radius,
             "card_radius_px": round(px(card0.get("radius", ""), card_radius)) if card0.get("radius") else round(card_radius),
             "card_background": to_hex(card0.get("background", "")) or "",
+            "card_background_css": card0.get("background", "") if str(card0.get("background", "")).startswith(("rgb", "#")) else "",
+            "card_background_image": card0.get("backgroundImage", "") if card0.get("backgroundImage") not in ("none", "") else "",
+            "card_backdrop": card0.get("backdrop") or "",
             "card_shadow": bool(card0.get("shadow")) and "none" not in str(card0.get("shadow")),
             "card_border": str(card0.get("border", "")).split(" ")[0] not in ("", "0px"),
             "card_padding": card0.get("padding") or "",
@@ -1318,6 +1884,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
                 "rows": s.get("rows", 0),
                 "columns": s.get("columns", 0),
                 "background": section_design.get(s["type"], {}).get("background", ""),
+                "backgrounds": section_design.get(s["type"], {}).get("backgrounds", {}),
                 "design": section_design.get(s["type"], {}),
             }
             for i, s in enumerate(detected)
@@ -1363,6 +1930,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         "spacing": {"density": density, "section_padding": section_pad or None, "gap": gap or None},
         "responsive": responsive,
         "tokens": tokens,
+        "backgrounds": backgrounds,
         "fidelity": fidelity,
         "analysis": {
             "engine": fetched.method,

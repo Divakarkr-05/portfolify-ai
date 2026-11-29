@@ -81,7 +81,11 @@ function designVars(p) {
   const nv = t.nav || {};
   const comp = t.components || {};
   const hero = lay.hero_detail || {};
+  const globalBg = t.backgrounds?.global || {};
+  const bgLayers = globalBg.layers || [];
+  const topLayer = bgLayers.find((l) => l.image) || bgLayers[0] || {};
   const gradient = c.gradient?.enabled ? (c.gradient.css || `linear-gradient(${Number(c.gradient.angle) || 135}deg, ${c.gradient.from}, ${c.gradient.to})`) : "";
+  const backgroundCss = globalBg.css || c.background_css || gradient;
   const bodyFallback = "ui-sans-serif, system-ui, sans-serif";
   const headingFallback = ty.character === "serif" ? "Georgia, serif" : ty.character === "mono" ? "ui-monospace, monospace" : bodyFallback;
   const cardRadius = comp.card_radius_px ?? comp.card_radius ?? sh.radius_px;
@@ -107,7 +111,9 @@ function designVars(p) {
     "--rp-section-pad": sp.section_padding ? `${sp.section_padding}px` : "clamp(48px, 6vw, 96px)",
     "--rp-gap": sp.gap ? `${sp.gap}px` : "24px",
     "--rp-card-radius": cardRadius != null ? `${cardRadius}px` : "12px",
-    "--rp-card-bg": comp.card_background || "var(--rp-surface)",
+    "--rp-card-bg": comp.card_background_css || comp.card_background || "var(--rp-surface)",
+    "--rp-card-bg-image": comp.card_background_image || "none",
+    "--rp-card-backdrop": comp.card_backdrop && comp.card_backdrop !== "none" ? comp.card_backdrop : "none",
     "--rp-card-border": sh.border || comp.card_border ? "1px solid color-mix(in srgb, var(--rp-ink) 16%, transparent)" : "1px solid transparent",
     "--rp-card-shadow": sh.shadow || comp.card_shadow ? "0 24px 60px -36px rgba(0,0,0,0.55)" : "none",
     "--rp-card-pad": comp.card_padding || "22px 24px",
@@ -115,7 +121,8 @@ function designVars(p) {
     "--rp-btn-bg": comp.button_fill || "var(--rp-accent)",
     "--rp-btn-ink": comp.button_color || "var(--rp-bg)",
     "--rp-btn-border": comp.button_border ? "1px solid color-mix(in srgb, var(--rp-ink) 30%, transparent)" : "1px solid transparent",
-    "--rp-nav-bg": nv.background || "color-mix(in srgb, var(--rp-bg) 88%, transparent)",
+    "--rp-nav-bg": nv.background_css || nv.background || "color-mix(in srgb, var(--rp-bg) 88%, transparent)",
+    "--rp-nav-backdrop": nv.backdrop && nv.backdrop !== "none" ? nv.backdrop : "none",
     "--rp-nav-size": nv.font_size || "12px",
     "--rp-nav-weight": nv.weight || "500",
     "--rp-nav-radius": nv.floating ? (nv.radius || "999px") : "0px",
@@ -125,9 +132,17 @@ function designVars(p) {
     "--rp-hero-bg": hero.background || "transparent",
     "--rp-hero-media": hero.media_side || "right",
     "--rp-radius-sm": cardRadius != null ? `${Math.max(0, Number(cardRadius) * 0.55)}px` : "6px",
-    backgroundColor: c.bg || "#faf7f0",
-    backgroundImage: gradient || undefined,
-    backgroundSize: gradient ? "cover" : undefined,
+    "--rp-bg-image": backgroundCss || "none",
+    "--rp-bg-attachment": globalBg.fixed ? "fixed" : "scroll",
+    "--rp-bg-size": topLayer.size && topLayer.size !== "auto" ? topLayer.size : backgroundCss ? "cover" : "auto",
+    "--rp-bg-blend": topLayer.blend && topLayer.blend !== "normal" ? topLayer.blend : "normal",
+    "--rp-bg-position": topLayer.position && topLayer.position !== "0% 0%" ? topLayer.position : "center",
+    backgroundColor: globalBg.color || c.bg || "#faf7f0",
+    backgroundImage: backgroundCss || undefined,
+    backgroundSize: topLayer.size && topLayer.size !== "auto" ? topLayer.size : backgroundCss ? "cover" : undefined,
+    backgroundAttachment: globalBg.fixed ? "fixed" : undefined,
+    backgroundBlendMode: topLayer.blend && topLayer.blend !== "normal" ? topLayer.blend : undefined,
+    backgroundPosition: topLayer.position || undefined,
   };
   return Object.fromEntries(Object.entries(vars).filter(([, v]) => v != null));
 }
@@ -135,9 +150,19 @@ function designVars(p) {
 function sectionStyle(p, type) {
   const d = sectionDesign(p.blueprint, type);
   if (!d) return undefined;
+  const b = d.backgrounds || {};
+  const layer = (b.layers || [])[0] || {};
   const style = {};
-  if (d.background) style.background = d.background;
-  if (d.background_image && /gradient|url\(/i.test(d.background_image)) style.backgroundImage = d.background_image;
+  if (b.color || d.background) style.backgroundColor = b.color || d.background;
+  const image = b.css || d.background_css || (d.background_image && /gradient|url\(/i.test(d.background_image) ? d.background_image : "");
+  if (image) {
+    style.backgroundImage = image;
+    style.backgroundSize = layer.size && layer.size !== "auto" ? layer.size : "cover";
+    style.backgroundPosition = layer.position || "center";
+    style.backgroundAttachment = b.fixed ? "fixed" : undefined;
+    style.backgroundBlendMode = layer.blend && layer.blend !== "normal" ? layer.blend : undefined;
+  }
+  if (b.type && b.type !== "transparent") style.position = "relative";
   if (d.padding_y) {
     style.paddingTop = `${d.padding_y}px`;
     style.paddingBottom = `${d.padding_y}px`;
@@ -210,10 +235,15 @@ function HeroPanel({ p, t }) {
 function RefHero({ p, t }) {
   const pr = p.profile;
   const hero = t.layout?.hero_detail || {};
+  const heroBg = hero.backgrounds || {};
+  const heroLayer = (heroBg.layers || [])[0] || {};
   const composition = hero.composition || t.layout?.hero || "editorial";
   const style = {
-    background: hero.background || undefined,
-    backgroundImage: hero.background_image && /gradient|url\(/i.test(hero.background_image) ? hero.background_image : undefined,
+    backgroundColor: heroBg.color || hero.background || undefined,
+    backgroundImage: heroBg.css || (hero.background_image && /gradient|url\(/i.test(hero.background_image) ? hero.background_image : undefined),
+    backgroundSize: heroLayer.size && heroLayer.size !== "auto" ? heroLayer.size : "cover",
+    backgroundPosition: heroLayer.position || "center",
+    backgroundAttachment: heroBg.fixed ? "fixed" : undefined,
     minHeight: hero.min_height ? `${hero.min_height}px` : undefined,
     textAlign: hero.align || undefined,
   };
@@ -514,6 +544,7 @@ export default function ReferencePortfolio({ p }) {
     : (bp.section_order || ["about", "projects", "experience", "skills", "education", "certifications", "achievements", "contact"])
         .filter((key) => RENDERERS[key] && has[key]?.(p));
 
+  const globalBg = t.backgrounds?.global || {};
   const classes = [
     "rp",
     `rp-nav-${nav.style || "top"}`,
@@ -522,10 +553,16 @@ export default function ReferencePortfolio({ p }) {
     typo.uppercase ? "rp-caps" : "",
     nav.uppercase ? "rp-navcaps" : "",
     t.motion?.enabled ? `rp-motion-${t.motion.kind || "transition"}` : "",
+    globalBg.type === "animated" ? "rp-bg-animated" : "",
+    globalBg.particles || globalBg.type === "particles" ? "rp-bg-particles" : "",
   ].filter(Boolean).join(" ");
 
   return (
-    <div className={classes} style={designVars(p)} data-design="reference" data-reference-layout={layout.hero_detail?.composition || layout.hero || "editorial"}>
+    <div className={classes} style={designVars(p)} data-design="reference" data-reference-layout={layout.hero_detail?.composition || layout.hero || "editorial"} data-background-type={globalBg.type || "solid"}>
+      {(globalBg.particles || globalBg.type === "particles") && <span className="rp-particle-field" aria-hidden="true" />}
+      {globalBg.video && /^https?:\/\//i.test(globalBg.video) && (
+        <video className="rp-bg-video" src={globalBg.video} autoPlay muted loop playsInline aria-hidden="true" />
+      )}
       <RefNav p={p} t={t} />
       <details className="pf-menu rp-mobile-menu">
         <summary aria-label="Open navigation">Menu</summary>

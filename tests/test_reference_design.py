@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = sorted((ROOT / "tests" / "eval" / "references").glob("*.html"))
 
 
-def test_ten_structurally_different_fixtures_exist():
-    assert len(FIXTURES) == 10
+def test_structurally_different_fixtures_exist():
+    assert len(FIXTURES) >= 14
     signatures = set()
     for path in FIXTURES:
         html = path.read_text()
@@ -78,7 +78,7 @@ def test_saved_visual_report_passes_when_present():
     if not report_path.exists():
         pytest.skip("visual evaluation has not been run")
     report = json.loads(report_path.read_text())
-    assert report["summary"]["fixtures"] == 10
+    assert report["summary"]["fixtures"] >= 14
     assert report["summary"]["browser_measured"] == report["summary"]["portfolios"]
     assert report["summary"]["checks_passed"] == report["summary"]["checks"]
     for row in report["results"]:
@@ -145,7 +145,7 @@ def test_saved_visual_report_covers_multiple_cvs():
         pytest.skip("visual evaluation has not been run")
     report = json.loads(report_path.read_text())
     assert report["summary"]["portfolios"] == len(report["results"])
-    assert report["summary"]["portfolios"] >= 30
+    assert report["summary"]["portfolios"] >= 42
     cvs = {row["cv"] for row in report["results"]}
     assert len(cvs) >= 3, "fidelity must be measured against multiple CVs"
     for row in report["results"]:
@@ -153,3 +153,71 @@ def test_saved_visual_report_covers_multiple_cvs():
         assert row["screenshots"].get("reference")
         assert row["checks"].get("reference_renderer_used"), row["fixture"]
         assert row["checks"].get("mobile_no_overflow"), row["fixture"]
+
+
+def test_parse_layered_and_radial_gradients():
+    css = ("radial-gradient(circle at 20% 10%, rgba(120,80,255,.5), transparent 40%), "
+           "linear-gradient(135deg, #2b1055 0%, #7597de 100%), "
+           "conic-gradient(from 90deg, #ff0000, #00ff00, #0000ff)")
+    gradients = reference.parse_gradients(css)
+    assert [g["type"] for g in gradients] == ["radial", "linear", "conic"]
+    assert gradients[0]["position"].startswith("20%")
+    assert gradients[1]["angle"] == 135
+    assert gradients[2]["stops"][0] == "#ff0000"
+
+
+def test_background_layers_keep_transparency_and_effect_metadata():
+    layer = reference.background_layer_tokens({
+        "source": "header",
+        "color": "rgba(10, 14, 34, 0.42)",
+        "image": "linear-gradient(90deg, rgba(1,2,3,.2), rgba(4,5,6,.8))",
+        "backdrop": "blur(12px)",
+        "blend": "multiply",
+        "opacity": "0.8",
+        "attachment": "fixed, fixed",
+        "position_css": "center",
+        "box_shadow": "0 0 40px rgba(0,0,0,.5)",
+    })
+    assert layer["kind"] == "gradient"
+    assert layer["color_css"] == "rgba(10, 14, 34, 0.42)"
+    assert layer["backdrop"] == "blur(12px)"
+    assert layer["blend"] == "multiply"
+    assert layer["fixed"] is True
+    assert "transparency" in layer["effects"] and "shadow" in layer["effects"]
+    css = reference.background_css([layer])
+    assert "rgba(10, 14, 34, 0.42)" in css or "linear-gradient" in css
+
+
+@pytest.mark.parametrize("name,kind", [
+    ("gradient-saas", "gradient"),
+    ("bg-multilayer", "layered"),
+    ("bg-image", "image"),
+])
+def test_static_background_contract_for_complex_pages(name, kind):
+    fixture = ROOT / "tests" / "eval" / "references" / f"{name}.html"
+    bp = reference.blueprint_from(reference.FetchResult(final_url=f"https://fixture.test/{name}", html=fixture.read_text(), method="static"))
+    bg = bp["backgrounds"]["global"]
+    assert bg["type"] == kind, bg
+    assert bg["css"]
+    assert bp["tokens"]["backgrounds"] == bp["backgrounds"]
+
+
+def test_static_image_background_resolves_relative_url():
+    fixture = ROOT / "tests" / "eval" / "references" / "bg-image.html"
+    bp = reference.blueprint_from(reference.FetchResult(
+        final_url="https://fixture.test/bg-image", html=fixture.read_text(), method="static"
+    ))
+    bg = bp["backgrounds"]["global"]
+    assert bg["type"] == "image"
+    assert bg["images"] == ["https://fixture.test/assets/bg.svg"]
+    assert "url('https://fixture.test/assets/bg.svg')" in bg["css"]
+
+
+def test_section_gradient_does_not_replace_solid_global_background():
+    fixture = ROOT / "tests" / "eval" / "references" / "bg-sections.html"
+    bp = reference.blueprint_from(reference.FetchResult(
+        final_url="https://fixture.test/bg-sections", html=fixture.read_text(), method="static"
+    ))
+    assert bp["backgrounds"]["global"]["type"] == "solid"
+    assert bp["tokens"]["colors"]["bg"] == "#f7f7f4"
+    assert bp["tokens"]["colors"]["background_type"] == "solid"

@@ -11,6 +11,12 @@ export function tokensForBlueprint(bp) {
   if (t?.colors && t?.typography) {
     return {
       ...t,
+      colors: {
+        ...t.colors,
+        background_css: t.colors.background_css || t.backgrounds?.global?.css || "",
+        background_type: t.colors.background_type || t.backgrounds?.global?.type || "solid",
+      },
+      backgrounds: t.backgrounds || bp?.backgrounds || null,
       layout: {
         ...(t.layout || {}),
         hero_detail: t.layout?.hero_detail || {
@@ -40,8 +46,11 @@ export function tokensForBlueprint(bp) {
       surface: c.surface || c.strong || "#ffffff",
       muted: "color-mix(in srgb, var(--rp-ink) 58%, transparent)",
       gradient: c.gradient && typeof c.gradient === "object" ? c.gradient : { enabled: false },
+      background_css: bp?.backgrounds?.global?.css || "",
+      background_type: bp?.backgrounds?.global?.type || "solid",
       mode: c.dark ? "dark" : "light",
     },
+    backgrounds: bp?.backgrounds || null,
     typography: {
       heading_family: ty.heading_family || recipe.fontFamily || "",
       body_family: ty.body_family || recipe.bodyFamily || ty.heading_family || recipe.fontFamily || "",

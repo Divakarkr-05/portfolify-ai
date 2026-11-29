@@ -1010,7 +1010,7 @@
 /* navigation */
 .rp-mark { position: absolute; top: 26px; left: clamp(24px, 5vw, 72px); z-index: 8; font-family: var(--rp-heading); font-size: 20px; }
 .rp-mark span { color: var(--rp-accent); }
-.rp-nav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: var(--rp-nav-pad, 16px clamp(24px, 5vw, 72px)); background: var(--rp-nav-bg); border-bottom: 1px solid color-mix(in srgb, var(--rp-ink) 12%, transparent); backdrop-filter: blur(14px); }
+.rp-nav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: var(--rp-nav-pad, 16px clamp(24px, 5vw, 72px)); background: var(--rp-nav-bg); border-bottom: 1px solid color-mix(in srgb, var(--rp-ink) 12%, transparent); backdrop-filter: var(--rp-nav-backdrop, blur(14px)); }
 .rp-nav-sticky { position: sticky; top: 0; z-index: 20; }
 .rp-nav-floating { max-width: min(calc(100% - 32px), var(--rp-nav-max)); margin: 16px auto 0; border: 1px solid color-mix(in srgb, var(--rp-ink) 18%, transparent); border-radius: var(--rp-nav-radius); top: 16px; }
 .rp-nav-name { font-family: var(--rp-heading); font-size: 17px; letter-spacing: -0.01em; }
@@ -1091,7 +1091,7 @@
 .rp-project-grid { display: grid; gap: var(--rp-gap); }
 .rp-project-grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rp-project-grid-list { grid-template-columns: 1fr; }
-.rp-project { border: var(--rp-card-border); border-radius: var(--rp-card-radius); padding: var(--rp-card-pad); background: var(--rp-card-bg); box-shadow: var(--rp-card-shadow); display: flex; flex-direction: column; gap: 9px; transition: transform .2s ease, border-color .2s ease; }
+.rp-project { border: var(--rp-card-border); border-radius: var(--rp-card-radius); padding: var(--rp-card-pad); background-color: var(--rp-card-bg); background-image: var(--rp-card-bg-image, none); background-size: cover; backdrop-filter: var(--rp-card-backdrop, none); box-shadow: var(--rp-card-shadow); display: flex; flex-direction: column; gap: 9px; transition: transform .2s ease, border-color .2s ease; }
 .rp-project:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rp-accent) 55%, transparent); }
 .rp-project-media { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: calc(var(--rp-card-radius) * .7); background: color-mix(in srgb, var(--rp-accent) 18%, var(--rp-card-bg)); margin: -6px -6px 4px; }
 .rp-project-media img { width: 100%; height: 100%; object-fit: cover; }
@@ -1156,3 +1156,14 @@
   .rp-main { padding: 0 20px; }
   .rp-hero-band { margin-left: -20px; margin-right: -20px; padding-left: 20px; padding-right: 20px; }
 }
+
+
+/* Background-system layers measured from the reference site. */
+.rp { position: relative; background-attachment: var(--rp-bg-attachment, scroll); background-blend-mode: var(--rp-bg-blend, normal); }
+.rp-bg-video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; }
+.rp-particle-field { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .55; background-image: radial-gradient(circle at 18% 24%, rgba(255,255,255,.55) 0 1px, transparent 2px), radial-gradient(circle at 72% 16%, rgba(255,255,255,.4) 0 1px, transparent 2px), radial-gradient(circle at 44% 68%, rgba(255,255,255,.45) 0 1px, transparent 2px), radial-gradient(circle at 86% 78%, rgba(255,255,255,.35) 0 1px, transparent 2px); background-size: 190px 170px, 240px 210px, 310px 260px, 280px 230px; animation: rp-particle-drift 24s linear infinite; }
+.rp-main, .rp-nav, .rp-rail { position: relative; z-index: 1; }
+.rp-bg-animated { background-size: 180% 180% !important; animation: rp-bg-drift 22s ease-in-out infinite; }
+@keyframes rp-bg-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes rp-particle-drift { from { background-position: 0 0, 0 0, 0 0, 0 0; } to { background-position: 120px 80px, -90px 140px, 160px -110px, -140px -90px; } }
+@media (prefers-reduced-motion: reduce) { .rp-bg-animated, .rp-particle-field { animation: none; } }

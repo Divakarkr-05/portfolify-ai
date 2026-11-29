@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layered Background Portfolio</title><style>
+body{margin:0;background-color:#080b18;background-image:radial-gradient(circle at 18% 8%,rgba(125,86,255,.65),transparent 38%),radial-gradient(circle at 82% 18%,rgba(0,220,255,.42),transparent 42%),linear-gradient(180deg,#080b18 0%,#111a33 55%,#05070f 100%);background-attachment:fixed;color:#eef1ff;font-family:'Manrope',sans-serif;font-size:16px;line-height:1.6;min-height:100vh}
+.nav{position:sticky;top:14px;z-index:9;display:flex;justify-content:space-between;align-items:center;max-width:1080px;margin:14px auto 0;padding:12px 20px;border-radius:999px;background:rgba(8,12,30,.52);backdrop-filter:blur(16px);border:1px solid rgba(160,190,255,.2)}
+.nav a{color:#dfe7ff;text-decoration:none;margin-left:18px;font-size:13px}.brand{font-weight:700;margin-left:0!important}
+main{max-width:1080px;margin:0 auto;padding:0 6vw}
+.hero{position:relative;text-align:center;padding:130px 0 100px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-20% 10% auto;height:420px;background:radial-gradient(circle,rgba(160,120,255,.5),transparent 62%);filter:blur(20px);pointer-events:none}
+.hero h1{position:relative;font-size:86px;line-height:.98;letter-spacing:-.045em;margin:0 0 20px;background:linear-gradient(90deg,#fff,#9ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#b9c5ef;max-width:58ch;margin:0 auto 24px;position:relative}
+.btn{display:inline-block;background:linear-gradient(135deg,#7d56ff,#12c8e8);color:#fff;padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:700}
+section{padding:76px 0;border-top:1px solid rgba(160,190,255,.16)}
+h2{font-size:32px;margin:0 0 24px}
+#about{background:rgba(10,16,38,.38);backdrop-filter:blur(8px)}
+#projects{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+#projects h2{grid-column:1/-1}
+.card{background:rgba(160,180,255,.09);border:1px solid rgba(180,200,255,.2);border-radius:20px;padding:22px;backdrop-filter:blur(12px);box-shadow:0 24px 70px -30px rgba(0,0,0,.8)}
+.card h3{margin:0 0 8px}.card p{color:#b9c5ef;font-size:13px}.tag{display:inline-block;margin-top:10px;background:rgba(125,86,255,.28);border-radius:999px;padding:4px 10px;font-size:11px}
+.row{display:grid;grid-template-columns:180px 1fr;gap:20px;padding:18px 0;border-bottom:1px solid rgba(160,190,255,.15)}
+.skills{list-style:none;padding:0;display:flex;gap:10px;flex-wrap:wrap}.skills li{background:rgba(0,220,255,.12);border-radius:999px;padding:7px 14px}
+@media(max-width:800px){#projects{grid-template-columns:1fr}.hero h1{font-size:52px}.row{grid-template-columns:1fr}}
+</style></head><body><header class="nav"><a class="brand" href="#top">Mira Sol</a><nav><a href="#about">About</a><a href="#projects">Work</a><a href="#experience">Experience</a><a href="#contact">Contact</a></nav></header><main><section class="hero" id="top"><h1>Light, layers and motion.</h1><p>Product designer building interfaces that feel atmospheric rather than flat.</p><a class="btn" href="#contact">Start a project</a></section>
+<section id="about"><h2>About</h2><p>I design digital products with depth: layered surfaces, restrained glow and clear hierarchy.</p><p>Ten years across product studios and in-house teams.</p></section>
+<section id="projects"><h2>Selected Work</h2><article class="card"><h3>Atlas OS</h3><p>Analytics workspace for distributed teams.</p><span class="tag">Product</span></article><article class="card"><h3>Prism</h3><p>Design system for immersive commerce.</p><span class="tag">Systems</span></article><article class="card"><h3>Orbit</h3><p>Collaboration tool for research teams.</p><span class="tag">UX</span></article></section>
+<section id="experience"><h2>Experience</h2><div class="row"><span>2021 — Present</span><div><h3>Design Lead · Northstar</h3><p>Led the product design team and the visual language refresh.</p></div></div><div class="row"><span>2018 — 2021</span><div><h3>Senior Designer · Studio Nine</h3><p>Shipped onboarding for three fintech products.</p></div></div></section>
+<section id="skills"><h2>Skills</h2><ul class="skills"><li>Product strategy</li><li>Interaction design</li><li>Design systems</li><li>Prototyping</li><li>WebGL</li></ul></section>
+<section id="contact"><h2>Contact</h2><p>mira@example.com</p></section></main></body></html>

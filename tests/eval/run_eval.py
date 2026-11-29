@@ -15,6 +15,7 @@ from __future__ import annotations
 import functools
 import http.server
 import json
+import re
 import os
 import socketserver
 import sys
@@ -159,6 +160,14 @@ METRICS_JS = """() => {
     heroBg: hero ? getComputedStyle(hero).backgroundColor : '',
     heroBgImage: hero ? getComputedStyle(hero).backgroundImage : '',
     bg: cs.backgroundColor, bgImage: cs.backgroundImage,
+    bgType: root.getAttribute('data-background-type') || '',
+    bgAttachment: cs.backgroundAttachment, bgSize: cs.backgroundSize,
+    bgBlend: cs.backgroundBlendMode,
+    sectionBgImages: [...document.querySelectorAll('.rp-section, .tp-section')].map(s => getComputedStyle(s).backgroundImage),
+    navBg: (() => { const n = document.querySelector('.rp-nav, .tp-top'); return n ? getComputedStyle(n).backgroundColor : ''; })(),
+    navBackdrop: (() => { const n = document.querySelector('.rp-nav, .tp-top'); return n ? getComputedStyle(n).backdropFilter : ''; })(),
+    cardBg: (() => { const c = document.querySelector('.rp-project, .tp-project'); return c ? getComputedStyle(c).backgroundColor : ''; })(),
+    cardBackdrop: (() => { const c = document.querySelector('.rp-project, .tp-project'); return c ? getComputedStyle(c).backdropFilter : ''; })(),
     ink: cs.color, accent: cs.getPropertyValue('--rp-accent') || cs.getPropertyValue('--pf-accent'),
     font: hs ? hs.fontFamily : '', bodyFont: body ? getComputedStyle(body).fontFamily : '',
     h1Size: hs ? parseFloat(hs.fontSize) : 0,
@@ -176,7 +185,6 @@ METRICS_JS = """() => {
     sectionBackgrounds: [...document.querySelectorAll('.rp-section, .tp-section')].map(s => getComputedStyle(s).backgroundColor),
     sections: [...document.querySelectorAll('.rp-section, .tp-section')].map(s => s.id),
     navClass: nav ? nav.className : '',
-    navBg: ns ? ns.backgroundColor : '',
     navRadius: ns ? ns.borderTopLeftRadius : '',
     navPosition: ns ? ns.position : '',
     className: root.className,
@@ -299,13 +307,39 @@ def main() -> int:
                         if d.get("background")
                     }
                     generated_section_bgs = {b for b in ([metrics.get("heroBg")] + metrics["sectionBackgrounds"]) if b and b not in ("rgba(0, 0, 0, 0)", "transparent")}
+                    bg_model = tokens.get("backgrounds") or bp.get("backgrounds") or {}
+                    global_bg = bg_model.get("global") or {}
+                    bg_type = global_bg.get("type") or "solid"
+                    bg_validation = bg_model.get("validation") or {}
+                    expected_gradients = global_bg.get("gradients") or []
+                    expected_images = global_bg.get("images") or []
+                    expected_section_css = {
+                        (d.get("backgrounds") or {}).get("css") or ""
+                        for d in section_designs.values()
+                        if (d.get("backgrounds") or {}).get("css")
+                    }
+                    generated_section_images = [b for b in ([metrics.get("heroBgImage")] + metrics.get("sectionBgImages", [])) if b and b != "none"]
+                    def _alpha(value):
+                        m = re.search(r"rgba\([^)]*,\s*([\d.]+)\s*\)", str(value or ""))
+                        return float(m.group(1)) if m else 1.0
+                    nav_alpha = _alpha(tokens.get("nav", {}).get("background_css") or tokens.get("nav", {}).get("background"))
+                    complex_bg = bg_type in ("gradient", "layered", "image", "video", "particles", "animated")
                     checks = {
                         "browser_measured": analysis["method"] == "browser",
                         "reference_renderer_used": metrics["isReferenceRenderer"],
                         "sections_rendered": gen_sections == expected_sections,
                         "background_matches": dist(_hex(metrics["bg"]), _hex(expected_bg)) <= 12,
                         "gradient_preserved": (not (tokens.get("colors", {}).get("gradient") or {}).get("enabled")) or "gradient" in metrics["bgImage"],
+                        "background_type_matches": metrics["bgType"] == bg_type or (complex_bg and metrics["bgType"] in ("layered", "gradient", "image", "particles", "animated", "video")),
+                        "background_layers_preserved": (not complex_bg) or ("gradient" in metrics["bgImage"] or "url(" in metrics["bgImage"] or metrics["bgType"] == "particles" or metrics["bgType"] == "animated"),
+                        "background_gradient_count": len(expected_gradients) <= 1 or metrics["bgImage"].count("gradient") >= min(2, len(expected_gradients)),
+                        "background_image_preserved": (not expected_images) or "url(" in metrics["bgImage"],
+                        "background_fixed_preserved": (not global_bg.get("fixed")) or "fixed" in str(metrics["bgAttachment"]),
                         "section_backgrounds_preserved": (not expected_section_bgs) or bool(generated_section_bgs),
+                        "section_background_layers_preserved": (not expected_section_css) or bool(generated_section_images),
+                        "background_visual_validation": bool(bg_validation.get("consistent", True)),
+                        "transparent_nav_preserved": (nav_alpha >= 0.99) or metrics["navBg"] in ("", "transparent", "rgba(0, 0, 0, 0)") or _alpha(metrics["navBg"]) < 0.99,
+                        "card_surface_preserved": (not bg_model.get("cards")) or metrics["cardBg"] not in ("rgba(0, 0, 0, 0)", "transparent"),
                         "heading_font_matches": bool(heading_family) and heading_family.lower().split(",")[0].strip().strip('"') in metrics["font"].lower(),
                         "body_font_matches": bool(body_family) and body_family.lower().split(",")[0].strip().strip('"') in metrics["bodyFont"].lower(),
                         "type_scale_plausible": bool(metrics["h1Size"]) and abs(metrics["h1Size"] - expected_h1) <= max(18, expected_h1 * 0.35),
@@ -347,6 +381,12 @@ def main() -> int:
                             "hero": expected_hero,
                             "radius_px": tokens.get("shape", {}).get("radius_px"),
                             "gradient": tokens.get("colors", {}).get("gradient", {}).get("enabled"),
+                            "background_type": bg_type,
+                            "background_layers": len(global_bg.get("layers") or []),
+                            "background_gradients": len(expected_gradients),
+                            "background_images": len(expected_images),
+                            "background_fixed": bool(global_bg.get("fixed")),
+                            "background_validation": bg_validation,
                             "nav": expected_nav,
                             "sections": bp.get("section_order"),
                             "section_designs": section_designs,
