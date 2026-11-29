@@ -16,6 +16,7 @@ import base64
 import ipaddress
 import json
 import re
+import os
 import socket
 import subprocess
 import sys
@@ -285,11 +286,16 @@ _BROWSER = {"checked": False, "ok": False}
 _BROWSER_LOCK = threading.Lock()
 
 
+def _launch(pw):
+    exe = os.environ.get("CHROMIUM_PATH") or None
+    return pw.chromium.launch(headless=True, executable_path=exe, args=["--no-sandbox", "--disable-dev-shm-usage"])
+
+
 def _launch_probe() -> bool:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        browser = _launch(pw)
         browser.close()
     return True
 
@@ -322,7 +328,7 @@ def fetch_rendered(url: str) -> FetchResult:
 
     with sync_playwright() as pw:
         try:
-            browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+            browser = _launch(pw)
         except Exception as exc:  # pragma: no cover - environment dependent
             raise RuntimeError(f"Chromium is not available: {exc}") from exc
         try:
