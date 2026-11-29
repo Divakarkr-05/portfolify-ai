@@ -1,3 +1,4 @@
+import { ensureReferenceTheme } from "../lib/referenceDesign.js";
 import { resolveDesign } from "../lib/themes.js";
 import TemplatePortfolio from "./TemplatePortfolio.jsx";
 import { initials, isUrl } from "../lib/profile.js";
@@ -980,6 +981,7 @@ const RENDERERS = {
 
 export function Portfolio({ p, className = "" }) {
   if (!p) return null;
+  if (p.blueprint?.recipe) ensureReferenceTheme(p);
   const d = resolveDesign(p);
   const style = {
     ...d.tokens,

@@ -321,3 +321,67 @@ def test_pdf_export_escapes_markup_and_rejects_bad_payload(client):
     assert res.content.startswith(b"%PDF")
     bad = client.post("/api/export/pdf", json={"data": "not-an-object"})
     assert bad.status_code == 422
+
+
+def _fake_blueprint():
+    from server import reference as ref
+
+    fetched = ref.FetchResult(
+        final_url="https://example.com/",
+        html="<html><head><title>Example Person</title></head><body><section id='about'><h2>About</h2><p>hello</p></section><section id='projects'><h2>Projects</h2></section></body></html>",
+        method="browser",
+        computed={
+            "body": {"font": "Inter, sans-serif", "background": "rgb(15, 23, 42)", "color": "rgb(226, 232, 240)"},
+            "h1": {"font": "Inter, sans-serif", "color": "rgb(226, 232, 240)", "size": "64px", "weight": "700", "spacing": "-1px", "transform": "none"},
+            "p": {"color": "rgb(148, 163, 184)"},
+            "fontSet": ["Inter, sans-serif"],
+            "colorSamples": [{"color": "rgb(234, 179, 8)"}],
+        },
+        dom_sections=[
+            {"tag": "section", "id": "about", "cls": "", "role": "", "heading": "About", "top": 100, "height": 400, "text": "About me", "background": "rgba(0, 0, 0, 0)", "columns": "", "align": "left", "display": "block", "padding": "96px"},
+            {"tag": "section", "id": "projects", "cls": "", "role": "", "heading": "Projects", "top": 600, "height": 400, "text": "My work", "background": "rgba(0, 0, 0, 0)", "columns": "", "align": "left", "display": "block", "padding": "96px"},
+        ],
+        nav={"info": {"position": "fixed"}, "links": [{"text": "About", "href": "#about"}, {"text": "Work", "href": "#work"}], "tag": "nav"},
+    )
+    bp = ref.blueprint_from(fetched)
+    return bp, ref.recipe_from_blueprint(bp)
+
+
+def test_blueprint_reads_structure_and_colours():
+    bp, recipe = _fake_blueprint()
+    kinds = [s["type"] for s in bp["sections"]]
+    assert "about" in kinds and "projects" in kinds
+    assert bp["colors"]["background"] == "#0f172a"
+    assert bp["colors"]["accent"] == "#eab308"
+    assert bp["navigation"]["count"] == 2
+    assert recipe["kicker"] == "Portfolio"  # never copies the reference site's name
+    assert "projects" in recipe["sections"]
+
+
+def test_reference_endpoint_returns_blueprint(client, monkeypatch):
+    bp, recipe = _fake_blueprint()
+    result = {"blueprint": bp, "recipe": recipe, "warnings": bp.get("warnings", []), "preview": ""}
+
+    def fake_analyze(url, allow_browser=True):
+        assert url == "https://example.com"
+        return result
+
+    monkeypatch.setattr(api.refengine, "analyze", fake_analyze)
+    res = client.post("/api/analyze/reference", json={"url": "https://example.com"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["engine"] == "reference-v2"
+    assert body["blueprint"]["colors"]["accent"] == "#eab308"
+    assert body["recipe"]["sections"]
+    assert body["facts"]["detected"][:2] == ["about", "projects"]
+    assert body["analysis"]["palette"][0] == "#0f172a"
+
+
+def test_reference_endpoint_maps_engine_errors(client, monkeypatch):
+    def boom(url, allow_browser=True):
+        raise api.refengine.ReferenceError("Could not reach that site.", 502)
+
+    monkeypatch.setattr(api.refengine, "analyze", boom)
+    res = client.post("/api/analyze/reference", json={"url": "https://example.com"})
+    assert res.status_code == 502
+    assert "reach" in res.json()["detail"]

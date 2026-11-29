@@ -8,6 +8,7 @@ import json
 import os
 import random
 import string
+from pathlib import Path
 
 import pytest
 
@@ -130,10 +131,8 @@ def open_template_step(page):
     seed(page)
     page.goto(BASE + "/#/app/create", wait_until="networkidle")
     page.get_by_text("Enter it manually").first.click()
-    inputs = page.locator("input:not([type=file])")
-    inputs.nth(0).fill("Ada Lovelace")
-    inputs.nth(1).fill("Software Engineer")
-    page.get_by_role("button", name="Continue").last.click()
+    page.locator("input:not([type=file])").first.fill("Ada Lovelace")
+    page.locator(".wizard-foot .btn-primary").click()
     page.wait_for_timeout(700)
     page.get_by_role("button", name="Choose a template").last.click()
     page.wait_for_timeout(1500)
@@ -364,3 +363,47 @@ def test_editor_exports_a_pdf(page):
         page.get_by_role("button", name="Export PDF").click()
     download = dl.value
     assert download.suggested_filename.endswith(".pdf")
+
+
+def test_reference_mode_builds_blueprint_and_offers_design_options(page):
+    fixture = json.loads((Path(__file__).parent / "fixtures" / "reference_result.json").read_text())
+    page.route("**/api/analyze/reference", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(fixture)
+    ))
+    seed(page)
+    page.goto(BASE + "/#/app/create", wait_until="networkidle")
+    page.get_by_text("Import a reference").first.click()
+    page.locator("input:not([type=file])").first.fill("Ada Lovelace")
+    page.locator(".wizard-foot .btn-primary").click()
+    page.wait_for_timeout(600)
+    page.locator('input[placeholder="https://example.com"]').fill("https://brittanychiang.com")
+    page.get_by_role("button", name="Analyse reference").click()
+    page.wait_for_timeout(1200)
+
+    assert page.locator(".bp").count() >= 1, "blueprint panel missing"
+    panel = page.locator(".bp").first.inner_text()
+    for word in ("About", "Experience", "Projects"):
+        assert word.lower() in panel.lower(), f"{word} section missing from blueprint"
+    assert page.get_by_text("Reference design applied — continue").count() == 1, "reference design was not auto-applied"
+
+    page.locator(".wizard-foot .btn-primary").click()  # reference → review
+    page.get_by_text("Check every").first.wait_for()
+    page.wait_for_timeout(400)
+    page.locator(".review-layout input:visible").first.fill("Ada Lovelace")
+    page.locator(".wizard-foot .btn-primary").click()  # review → theme
+    page.wait_for_timeout(700)
+    h1 = page.locator(".wizard-title h1").inner_text()
+    assert "reference" in h1.lower(), "theme step did not switch to reference mode"
+    assert page.locator(".ref-option").count() == 4, "four design combinations expected"
+    assert page.locator(".tm-card").count() == 0, "marketplace must not be forced in reference mode"
+
+    preview = page.locator(".preview-stage .pf-scroll").first
+    base_bg = preview.evaluate("el => getComputedStyle(el).getPropertyValue('--pf-bg').trim()")
+    page.locator(".ref-palette", has_text="Navy").first.click()
+    page.wait_for_timeout(600)
+    new_bg = preview.evaluate("el => getComputedStyle(el).getPropertyValue('--pf-bg').trim()")
+    assert new_bg and new_bg != base_bg, "palette switch did not change the generated design"
+
+    page.get_by_role("button", name="Browse templates instead").click()
+    page.wait_for_timeout(800)
+    assert page.locator(".tm-card").count() >= 20, "marketplace (mode B) should still work"

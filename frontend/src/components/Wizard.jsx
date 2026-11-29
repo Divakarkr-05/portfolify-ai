@@ -23,7 +23,9 @@ import { createPortfolio } from "../lib/store.js";
 import { addPalette, paletteFromSwatches, useRoomTotal } from "../lib/customPalettes.js";
 import StyleCapture from "./StyleCapture.jsx";
 import TemplateMarketplace from "./TemplateMarketplace.jsx";
-import { TEMPLATES, CATEGORIES } from "../lib/templateCatalog.js";
+import BlueprintPanel from "./BlueprintPanel.jsx";
+import { TEMPLATES, CATEGORIES, templateById } from "../lib/templateCatalog.js";
+import { composeReferenceTheme, referenceThemeId, sectionsFromBlueprint, REF_PALETTES } from "../lib/referenceDesign.js";
 
 const METHODS = [
   { id: "upload", icon: "file", title: "Upload a resume", desc: "A PDF resume is read and mapped into structured fields you can review.", foot: "PDF · up to 8 MB" },
@@ -71,6 +73,12 @@ export default function Wizard({ initialTheme }) {
   const [drag, setDrag] = useState(false);
   const [reviewTab, setReviewTab] = useState("profile");
   const [ref, setRef] = useState({ status: "idle", url: "" });
+  const [refOpt, setRefOpt] = useState("reference");
+  const [refPalette, setRefPalette] = useState("reference");
+  const [refTemplate, setRefTemplate] = useState("tpl-atlas");
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [templateChosen, setTemplateChosen] = useState(false);
+  const appliedRef = useRef("");
   const [gen, setGen] = useState({ active: false, stage: 0 });
   const [error, setError] = useState("");
   const fileRef = useRef(null);
@@ -218,32 +226,73 @@ export default function Wizard({ initialTheme }) {
 
   /* Every analysed reference site also drops its palette into the gallery, so
      new portfolio designs keep the library growing. */
-  function applyDirection() {
-    const a = ref.result?.analysis;
-    if (!a) return;
+  function applyDirection(opts = {}) {
+    const result = ref.result;
+    const bp = result?.blueprint;
+    if (!bp) return;
+    const option = opts.option || refOpt;
+    const paletteId = opts.paletteId || refPalette;
+    const structureTemplateId = option === "structure" ? (opts.structureTemplateId || refTemplate) : "";
+    const variant = option === "structure" ? `s-${structureTemplateId}` : option === "palette" ? `p-${paletteId}` : "reference";
+    const themeId = `${referenceThemeId(bp)}-${variant}`;
+    const built = composeReferenceTheme(bp, result.recipe, {
+      themeId,
+      paletteId,
+      structureTemplateId,
+      name: option === "structure" ? `${templateById(structureTemplateId)?.name || "Template"} · reference style` : "Reference design",
+    });
+    if (!built) return;
     let host = "";
     try { host = new URL(ref.url.startsWith("http") ? ref.url : `https://${ref.url}`).hostname.replace(/^www\./, ""); } catch { host = ""; }
-    const fontMap = { serif: "serif", mono: "mono", sans: "sans", display: "display" };
     patch({
-      theme: a.theme_suggestion || draft.theme,
-      design: { ...draft.design, accent: a.accent || "", headingFont: fontMap[a.heading_font] || "default", radius: a.radius === "soft" ? "soft" : a.radius === "sharp" ? "sharp" : "default" },
+      theme: built.themeId,
+      blueprint: {
+        ...bp,
+        recipe: result.recipe,
+        themeId: built.themeId,
+        paletteId,
+        structureTemplateId,
+        option,
+        name: built.template.name,
+        appliedAt: Date.now(),
+      },
+      sections: sectionsFromBlueprint(bp, draft.sections),
+      design: { ...draft.design, accent: "", headingFont: "default", bodyFont: "default", background: "" },
       source: "reference",
       sourceNote: host ? `Inspired by ${host}` : "Inspired by your reference",
     });
-    let captured = "";
-    try {
-      const found = paletteFromSwatches({
-        name: `${host || "Reference"} palette`,
-        mode: a.mode || themeById(a.theme_suggestion || draft.theme)?.mode || "dark",
-        swatches: a.palette || [],
-        accent: a.accent,
-        source: "Reference site",
-      });
-      const res = addPalette(found);
-      if (!res.duplicate) captured = ` — its palette joined the gallery with ${res.rooms} rooms`;
-    } catch { /* capture is best-effort */ }
-    toast(`Design direction applied${captured}`, "ok");
+    appliedRef.current = `${themeId}|${bp.source_url}`;
+    if (opts.capture !== false && appliedRef.current !== `${themeId}|${bp.source_url}|captured`) {
+      let captured = "";
+      try {
+        const a = result.analysis;
+        const found = paletteFromSwatches({
+          name: `${host || "Reference"} palette`,
+          mode: a.mode || (bp.colors.dark ? "dark" : "light"),
+          swatches: a.palette || [],
+          accent: a.accent,
+          source: "Reference site",
+        });
+        const res = addPalette(found);
+        if (!res.duplicate) captured = ` — its palette joined the gallery with ${res.rooms} rooms`;
+      } catch { /* capture is best-effort */ }
+      appliedRef.current = `${themeId}|${bp.source_url}|captured`;
+      toast(`Reference design applied${captured}`, "ok");
+    } else {
+      toast(option === "structure" ? "Reference palette applied to the template" : option === "palette" ? "New palette applied to the reference layout" : "Reference design applied", "ok");
+    }
   }
+
+  /* Apply the analysed reference as soon as it is ready — no template picking required. */
+  useEffect(() => {
+    if (ref.status !== "done" || method !== "reference") return;
+    const key = `${ref.result?.blueprint?.source_url || ref.url}|reference`;
+    if (appliedRef.current.startsWith(key)) return;
+    applyDirection({ option: "reference", paletteId: "reference", capture: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ref.status, method]);
+
+  const refMode = method === "reference" && !!draft.blueprint?.recipe;
 
   /* ---------- navigation ---------- */
   function next() {
@@ -462,7 +511,7 @@ export default function Wizard({ initialTheme }) {
               <div className="wizard-title">
                 <span className="eyebrow no-rule">Step 2 · Reference</span>
                 <h1>Borrow the <em>logic,</em> not the design.</h1>
-                <p>We measure layout, palette, type and rhythm — then propose an original direction.</p>
+                <p>We render the page, read its sections, navigation, layout, typography and components — then rebuild that design language around your own content. No template selection needed.</p>
               </div>
               <div className="ref-layout">
                 <div className="ref-url-box">
@@ -489,7 +538,7 @@ export default function Wizard({ initialTheme }) {
                     </div>
                   )}
                   <p className="field-hint mt-16">
-                    The analyser fetches only the page HTML with a short timeout and a size cap. It never copies code, copy or assets from the site.
+                    Rendered in a headless browser when available, with a static HTML fallback. SSRF-guarded, size-capped and time-limited. It never copies code, text, images or branding from the site.
                   </p>
                   {resumePicker("s2")}
                 </div>
@@ -497,53 +546,20 @@ export default function Wizard({ initialTheme }) {
                 <div className="card card-pad" style={{ minHeight: 320 }}>
                   {ref.status === "done" ? (
                     <>
-                      <div className="row gap-8" style={{ justifyContent: "space-between" }}>
-                        <div>
-                          <div className="panel-title">Design read</div>
-                          <p className="field-hint">{ref.result.facts.title || ref.result.facts.final_url}</p>
-                        </div>
-                        <span className={`chip ${ref.result.engine === "ai" ? "ai" : "local"}`}>{ref.result.engine === "ai" ? "AI synthesis" : "Local heuristics"}</span>
-                      </div>
-                      <div className="analysis-block">
-                        <h4>Mood</h4>
-                        <p className="small" style={{ color: "var(--paper-2)" }}>{ref.result.analysis.mood}</p>
-                        <p className="field-hint" style={{ marginTop: 4 }}>{ref.result.analysis.summary}</p>
-                      </div>
-                      <div className="analysis-block">
-                        <h4>Palette</h4>
-                        <div className="palette-row">
-                          {(ref.result.analysis.palette || []).slice(0, 6).map((c) => (
-                            <span
-                              className="palette-chip"
-                              key={c}
-                              style={{ background: c, color: inkOn(c) }}
-                              title={c}
-                            >{c}</span>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="analysis-block">
-                        <h4>Structure</h4>
-                        <div className="kv-row"><span>Layout</span><span>{ref.result.analysis.layout}</span></div>
-                        <div className="kv-row"><span>Typography</span><span>{ref.result.analysis.heading_font} headings</span></div>
-                        <div className="kv-row"><span>Sections detected</span><span>{ref.result.facts.sections}</span></div>
-                        <div className="kv-row"><span>Navigation links</span><span>{ref.result.facts.nav_links}</span></div>
-                        <div className="kv-row"><span>Surface</span><span>{ref.result.facts.dark ? "Dark" : "Light"}</span></div>
-                        <div className="kv-row"><span>Suggested theme</span><span>{THEMES.find((t) => t.id === ref.result.analysis.theme_suggestion)?.name}</span></div>
-                      </div>
-                      <button className="btn btn-primary btn-block mt-16" onClick={applyDirection}>
-                        <Icon name="palette" size={14} />Apply this direction
+                      <BlueprintPanel result={ref.result} compact />
+                      <button className="btn btn-primary btn-block mt-16" onClick={() => applyDirection({ option: "reference", paletteId: "reference" })}>
+                        <Icon name="check" size={14} />{draft.source === "reference" ? "Reference design applied — continue" : "Use this design"}
                       </button>
                       <div className="mt-8">
                         <StyleCapture block compact label="Or import a screenshot — its colours join the gallery" />
                       </div>
-                      {draft.source === "reference" && <p className="field-hint mt-8" style={{ color: "var(--sage)" }}>Direction applied to your draft.</p>}
+                      {draft.source === "reference" && <p className="field-hint mt-8" style={{ color: "var(--sage)" }}>Applied to your draft. You can change the palette or structure in the next step.</p>}
                     </>
                   ) : (
                     <div className="empty-state" style={{ padding: "40px 12px" }}>
                       <span className="glyph"><Icon name="globe" size={22} /></span>
                       <h3>{ref.status === "working" ? "Reading the page…" : "No reference analysed yet"}</h3>
-                      <p>{ref.status === "working" ? "Measuring colours, fonts, navigation and section rhythm." : "Paste a public portfolio URL on the left. The result is a design brief, not a clone."}</p>
+                      <p>{ref.status === "working" ? "Rendering the page, scrolling to load content, then measuring sections, layout, type and colour." : "Paste a public portfolio URL on the left. The result is a design blueprint, not a clone."}</p>
                     </div>
                   )}
                 </div>
@@ -663,14 +679,83 @@ export default function Wizard({ initialTheme }) {
           {stepId === "theme" && (
             <>
               <div className="wizard-title">
-                <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Template</span>
-                <h1>Pick a <em>template.</em></h1>
-                <p>{TEMPLATES.length} professionally designed templates across {CATEGORIES.length} categories — each with its own layout, palette, typography and section order. Preview any one on desktop or mobile, save favourites, then apply it to the details you have already entered.</p>
+                <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Design</span>
+                {refMode && !templateChosen ? (
+                  <>
+                    <h1>Your <em>reference</em> design.</h1>
+                    <p>Your portfolio was generated from the structure of {draft.sourceNote?.replace("Inspired by ", "") || "the reference site"} — layout, section order, typography and colour. Keep it as measured, or adjust the palette or structure below.</p>
+                  </>
+                ) : (
+                  <>
+                    <h1>Pick a <em>template.</em></h1>
+                    <p>{TEMPLATES.length} professionally designed templates across {CATEGORIES.length} categories — each with its own layout, palette, typography and section order. Preview any one on desktop or mobile, save favourites, then apply it to the details you have already entered.</p>
+                  </>
+                )}
               </div>
 
-              <div className="card card-pad" id="template-marketplace-card" style={{ marginBottom: 24 }}>
-                <TemplateMarketplace value={draft.theme} onChange={(id) => patch({ theme: id })} sample={draft} />
-              </div>
+              {refMode && !templateChosen && !showTemplates && ref.result?.blueprint ? (
+                <div className="card card-pad ref-design-card" style={{ marginBottom: 24 }}>
+                  <div className="row gap-8" style={{ justifyContent: "space-between", flexWrap: "wrap", marginBottom: 12 }}>
+                    <div>
+                      <div className="panel-title">Built from your reference</div>
+                      <p className="field-hint">Every section below uses the content you already entered.</p>
+                    </div>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setShowTemplates(true)}>
+                      <Icon name="grid" size={13} />Browse templates instead
+                    </button>
+                  </div>
+                  <BlueprintPanel result={ref.result} />
+                  <div className="ref-options" role="radiogroup" aria-label="How to use the reference design">
+                    <button className={`ref-option ${refOpt === "reference" ? "on" : ""}`} role="radio" aria-checked={refOpt === "reference"} onClick={() => { setRefOpt("reference"); applyDirection({ option: "reference", paletteId: "reference" }); }}>
+                      <span className="ref-opt-head"><span className="radio" />Follow the reference layout &amp; styling</span>
+                      <span className="field-hint">The measured hero, navigation, section order, type and colours.</span>
+                    </button>
+                    <div className={`ref-option ${refOpt === "palette" ? "on" : ""}`}>
+                      <button className="ref-opt-head" role="radio" aria-checked={refOpt === "palette"} onClick={() => { setRefOpt("palette"); applyDirection({ option: "palette", paletteId: refPalette }); }}>
+                        <span className="radio" />Reference layout, different palette
+                      </button>
+                      <div className="ref-palettes">
+                        {REF_PALETTES.map((palette) => (
+                          <button
+                            key={palette.id}
+                            className={`ref-palette ${refPalette === palette.id ? "on" : ""}`}
+                            title={palette.label}
+                            onClick={() => { setRefPalette(palette.id); setRefOpt("palette"); applyDirection({ option: "palette", paletteId: palette.id }); }}
+                          >
+                            <i style={{ background: palette.id === "reference" ? draft.blueprint?.colors?.background || "#222" : palette.bg }} />
+                            <i style={{ background: palette.id === "reference" ? draft.blueprint?.colors?.accent || "#d7a14a" : palette.accent }} />
+                            <span>{palette.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className={`ref-option ${refOpt === "structure" ? "on" : ""}`}>
+                      <button className="ref-opt-head" role="radio" aria-checked={refOpt === "structure"} onClick={() => { setRefOpt("structure"); applyDirection({ option: "structure", structureTemplateId: refTemplate }); }}>
+                        <span className="radio" />Reference style on a Portfolify structure
+                      </button>
+                      <div className="row gap-8" style={{ marginTop: 8 }}>
+                        <select value={refTemplate} aria-label="Template structure" onChange={(e) => { setRefTemplate(e.target.value); setRefOpt("structure"); applyDirection({ option: "structure", structureTemplateId: e.target.value }); }}>
+                          {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.kicker}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <button className={`ref-option ${refOpt === "custom" ? "on" : ""}`} role="radio" aria-checked={refOpt === "custom"} onClick={() => { setRefOpt("custom"); applyDirection({ option: "reference", paletteId: "reference" }); }}>
+                      <span className="ref-opt-head"><span className="radio" />Customize the generated design</span>
+                      <span className="field-hint">Start from the reference layout, then adjust colours, type, background and sections in the editor.</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="card card-pad" id="template-marketplace-card" style={{ marginBottom: 24 }}>
+                  {refMode && (
+                    <div className="row gap-8" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+                      <p className="field-hint">Choosing a template replaces the reference layout — your reference palette and content stay.</p>
+                      <button className="btn btn-ghost btn-sm" onClick={() => { setTemplateChosen(false); setShowTemplates(false); applyDirection({ option: "reference", paletteId: "reference", capture: false }); }}>Use reference design</button>
+                    </div>
+                  )}
+                  <TemplateMarketplace value={draft.theme} onChange={(id) => { setTemplateChosen(true); patch({ theme: id }); }} sample={draft} />
+                </div>
+              )}
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 260px", gap: 20, alignItems: "start" }}>
                 <div className="preview-stage">

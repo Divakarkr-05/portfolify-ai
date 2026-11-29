@@ -1,0 +1,141 @@
+/* Reference designs — turn an analysed website blueprint into a runtime
+ * template theme that the existing template renderer can draw.
+ *
+ * A blueprint is stored on the portfolio, so published pages and the editor
+ * can rebuild the same theme after a reload without calling the analyser.
+ */
+import { registerTheme, VARIANT_FONTS, VARIANT_RADII } from "./themeEngine.js";
+import { registerRuntimeTemplate, templateById } from "./templateCatalog.js";
+import { SECTION_DEFS } from "./profile.js";
+
+export const REF_PALETTES = [
+  { id: "reference", label: "Reference palette" },
+  { id: "ink-gold", label: "Ink & gold", bg: "#0c0c0e", ink: "#f3ede2", accent: "#d7a14a", strong: "#17171a", mode: "dark" },
+  { id: "paper-rust", label: "Paper & rust", bg: "#f7f1e6", ink: "#241f19", accent: "#9c4a2f", strong: "#2b251f", mode: "light" },
+  { id: "navy-brass", label: "Navy & brass", bg: "#0d1626", ink: "#e8eef8", accent: "#c19a4b", strong: "#152036", mode: "dark" },
+  { id: "forest-sand", label: "Forest & sand", bg: "#f6f5ef", ink: "#1e2620", accent: "#2f6b4f", strong: "#232b25", mode: "light" },
+];
+
+export function referenceThemeId(bp) {
+  const seed = (bp?.source_url || "reference").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `tpl-ref-${seed.slice(-40)}`;
+}
+
+function fontFor(character, fallback = "manrope") {
+  const id = character === "mono" ? "mono" : character === "serif" ? "serif" : character === "display" ? "display" : fallback;
+  return VARIANT_FONTS.find((f) => f.id === id) || VARIANT_FONTS.find((f) => f.id === fallback) || VARIANT_FONTS[0];
+}
+
+function radiusFor(value) {
+  const id = value === "soft" || value === "pill" ? "round" : value === "sharp" ? "sharp" : "soft";
+  return VARIANT_RADII.find((r) => r.id === id) || VARIANT_RADII[1];
+}
+
+/** Build (and register) a runtime template + theme from a blueprint. */
+export function composeReferenceTheme(blueprint, recipe, opts = {}) {
+  if (!blueprint || !recipe) return null;
+  const themeId = opts.themeId || referenceThemeId(blueprint);
+  const paletteChoice = REF_PALETTES.find((p) => p.id === opts.paletteId) || REF_PALETTES[0];
+  const basePalette = recipe.palette || {
+    bg: blueprint.colors?.background || "#0b0b0c",
+    ink: blueprint.colors?.ink || "#f4f0e8",
+    accent: blueprint.colors?.accent || "#d7a14a",
+    strong: blueprint.colors?.surface || "#17171a",
+    mode: blueprint.colors?.dark ? "dark" : "light",
+  };
+  const palette = paletteChoice.id === "reference"
+    ? { ...basePalette, id: `${themeId}-palette`, name: "Reference palette", tags: ["Reference"] }
+    : { id: paletteChoice.id, name: paletteChoice.label, bg: paletteChoice.bg, ink: paletteChoice.ink, accent: paletteChoice.accent, strong: paletteChoice.strong, mode: paletteChoice.mode, tags: ["Reference"] };
+
+  let structure = null;
+  if (opts.structureTemplateId) {
+    const t = templateById(opts.structureTemplateId);
+    if (t) structure = t;
+  }
+  const character = blueprint.typography?.character || "sans";
+  const font = structure ? structure.font : fontFor(character, recipe.font);
+  const radius = structure ? structure.radius : radiusFor(recipe.radius);
+
+  const template = {
+    id: `${themeId}-template`,
+    name: opts.name || (structure ? `${structure.name} · reference style` : "Reference design"),
+    kicker: structure ? `${structure.name} structure` : (recipe.kicker || "Portfolio"),
+    blurb: structure ? "A Portfolify structure dressed in the reference site's palette and typography." : "An original layout generated from the reference site's structure.",
+    description: "Built from the measured structure of a reference page — layout, section order, typography and colours — then populated with your own content.",
+    categories: ["Professional Portfolio"],
+    styles: [palette.mode === "dark" ? "Dark" : "Light"],
+    hero: structure ? structure.hero : recipe.hero,
+    nav: structure ? structure.nav : recipe.nav,
+    projectStyle: structure ? structure.projectStyle : recipe.projectStyle,
+    skillStyle: structure ? structure.skillStyle : recipe.skillStyle,
+    heading: structure ? structure.heading : recipe.heading,
+    density: structure ? structure.density : recipe.density,
+    aboutLayout: structure?.aboutLayout,
+    sections: structure ? structure.sections : (recipe.sections || []),
+    palette,
+    font,
+    radius,
+    popularity: 0,
+    added: new Date().toISOString().slice(0, 10),
+    featured: false,
+    reference: true,
+  };
+
+  registerRuntimeTemplate(template);
+  registerTheme({
+    id: themeId,
+    name: template.name,
+    tagline: template.blurb,
+    description: template.description,
+    best: template.kicker,
+    mode: palette.mode,
+    tags: ["Reference", ...template.styles],
+    swatches: [palette.bg, palette.accent, palette.ink, palette.strong],
+    headingFont: font.label,
+    accent: palette.accent,
+    layout: "template",
+    templateId: template.id,
+    palette,
+    font,
+    radius,
+    signature: false,
+    template: true,
+    reference: true,
+  });
+  return { themeId, template, palette };
+}
+
+/** Re-register a portfolio's stored reference theme (editor, preview, publish). */
+export function ensureReferenceTheme(p) {
+  if (!p?.blueprint?.recipe) return null;
+  const themeId = p.blueprint.themeId || p.theme;
+  if (templateById(themeId)) return themeId;
+  const built = composeReferenceTheme(p.blueprint, p.blueprint.recipe, {
+    themeId,
+    paletteId: p.blueprint.paletteId || "reference",
+    structureTemplateId: p.blueprint.structureTemplateId || "",
+    name: p.blueprint.name || "Reference design",
+  });
+  return built?.themeId || null;
+}
+
+/** Map a blueprint's section order onto the wizard/editor section model. */
+export function sectionsFromBlueprint(bp, existing = []) {
+  const order = bp?.section_order?.length ? bp.section_order : ["about", "projects", "experience", "skills", "contact"];
+  const seen = new Set();
+  const out = [];
+  for (const type of order) {
+    const def = SECTION_DEFS.find((d) => d.type === type);
+    if (!def || seen.has(type)) continue;
+    seen.add(type);
+    const prev = existing.find((s) => s.type === type);
+    out.push({ id: prev?.id || `sec-${type}-${Math.random().toString(36).slice(2, 7)}`, type, label: def.label, visible: true });
+  }
+  for (const def of SECTION_DEFS) {
+    if (!seen.has(def.type)) {
+      const prev = existing.find((s) => s.type === def.type);
+      out.push({ id: prev?.id || `sec-${def.type}-${Math.random().toString(36).slice(2, 7)}`, type: def.type, label: def.label, visible: false });
+    }
+  }
+  return out;
+}

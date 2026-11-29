@@ -289,7 +289,13 @@ export const TEMPLATES = RAW.map((raw) => {
   return { ...raw, themeId: theme.id, theme };
 });
 
-export const templateById = (id) => TEMPLATES.find((t) => t.id === id || t.themeId === id) || null;
+const RUNTIME = new Map();
+export function registerRuntimeTemplate(template) {
+  if (!template?.id) return;
+  RUNTIME.set(template.id, template);
+}
+export const templateById = (id) =>
+  TEMPLATES.find((t) => t.id === id || t.themeId === id) || RUNTIME.get(id) || RUNTIME.get(`tpl-${id}`) || null;
 
 /* ---------- favourites ---------- */
 const favListeners = new Set();

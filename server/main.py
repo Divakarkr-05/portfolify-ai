@@ -38,9 +38,11 @@ from pydantic import BaseModel, Field
 
 try:
     from . import db as store
+    from . import reference as refengine
     from . import scoring
 except ImportError:  # pragma: no cover - direct script execution
     import db as store  # type: ignore
+    import reference as refengine  # type: ignore
     import scoring  # type: ignore
 
 mimetypes.add_type("image/webp", ".webp")
@@ -717,46 +719,60 @@ class ReferencePayload(BaseModel):
 
 @app.post("/api/analyze/reference")
 def analyze_reference(request: Request, payload: ReferencePayload) -> dict:
+    """Full reference analysis: render (when possible), read structure, return a blueprint."""
     rate_limit(request, "reference", limit=10)
-    raw = payload.url.strip()
-    if not re.match(r"^https?://", raw, re.I):
-        raw = "https://" + raw
-    assert_public_url(raw)
-    final_url, _, body = fetch_reference(raw)
     try:
-        html = body.decode("utf-8", errors="replace")
-    except Exception as exc:  # pragma: no cover
-        raise HTTPException(status_code=422, detail="The page could not be decoded.") from exc
-    facts = analyse_html(html, final_url)
-
-    design = heuristic_design(facts)
-    engine = "heuristic"
-    if ai_status()["configured"]:
-        try:
-            brief = call_ai(
-                [
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a design analyst for a portfolio builder. Given measured facts about a reference "
-                            "portfolio website, infer its design language and propose an ORIGINAL design direction inspired "
-                            "by it. Do not copy copy, names, branding or assets. Return hex colours only. "
-                            "heading_font must be one of: serif, sans, mono, display. radius: sharp|default|soft. "
-                            "theme_suggestion must be one of: minimal-dark, minimal-light, creative-dev, corporate, modern-glass."
-                        ),
-                    },
-                    {"role": "user", "content": json.dumps(facts, ensure_ascii=False)[:8000]},
-                ],
-                schema=DESIGN_SCHEMA,
-                name="design",
-                max_tokens=1500,
-            )
-            design = {**design, **{k: v for k, v in brief.items() if v not in (None, "", [])}}
-            engine = "ai"
-        except AIError:
-            engine = "heuristic"
-    design["_engine"] = engine
-    return {"analysis": design, "facts": facts, "engine": engine, "model": MODEL if engine == "ai" else None}
+        result = refengine.analyze(payload.url, allow_browser=True)
+    except refengine.ReferenceError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message) from exc
+    bp = result["blueprint"]
+    recipe = result["recipe"]
+    colors = bp["colors"]
+    typo = bp["typography"]
+    sections = bp.get("section_order") or []
+    palette = [colors["background"], colors["ink"], colors["accent"], colors["surface"]]
+    palette = [c for i, c in enumerate(palette) if c and c not in palette[:i]]
+    analysis = {
+        "mood": f"{'dark' if colors['dark'] else 'light'}, {typo['character']} and {bp['layout']['system'].replace('-', ' ')}",
+        "summary": (
+            f"{len(bp['sections'])} sections detected with {bp['navigation']['count']} navigation links, "
+            f"a {bp['layout']['system'].replace('-', ' ')} layout and {typo['character']} typography."
+        ),
+        "palette": palette,
+        "background": colors["background"],
+        "accent": colors["accent"],
+        "heading_font": {"serif": "serif", "mono": "mono", "display": "display"}.get(typo["character"], "sans"),
+        "body_font": "sans",
+        "layout": bp["layout"]["system"],
+        "density": bp["spacing"]["density"],
+        "theme_suggestion": "minimal-dark" if colors["dark"] else "minimal-light",
+        "mode": "dark" if colors["dark"] else "light",
+        "radius": recipe["radius"] if recipe["radius"] in ("soft", "sharp") else "default",
+        "section_order": sections,
+        "notes": "Measured from the rendered page and rebuilt as an original design. No source code, text or assets are copied.",
+        "_engine": "reference-v2",
+    }
+    facts = {
+        "title": bp.get("title", ""),
+        "final_url": bp.get("source_url", ""),
+        "nav_links": bp["navigation"]["count"],
+        "sections": len(bp["sections"]),
+        "headings": bp["measured"].get("headings", 0),
+        "images": bp["measured"].get("images", 0),
+        "method": bp["method"],
+        "confidence": bp["confidence"],
+        "detected": [s["type"] for s in bp["sections"]],
+    }
+    return {
+        "analysis": analysis,
+        "facts": facts,
+        "engine": "reference-v2",
+        "method": bp["method"],
+        "blueprint": bp,
+        "recipe": recipe,
+        "warnings": bp.get("warnings", []),
+        "preview": bp.get("preview", ""),
+    }
 
 
 # ----------------------------------------------------------------------------

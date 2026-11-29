@@ -1,0 +1,980 @@
+"""Reference website analysis engine.
+
+Turns a public portfolio URL into a structured DESIGN BLUEPRINT — sections,
+navigation, layout, typography, colours, components, spacing and responsive
+rules — using a real browser render (Playwright, when available) with a static
+HTML/CSS fallback. The blueprint is converted into a recipe that the existing
+template renderer can draw, so a reference becomes an original portfolio design
+rather than a palette applied to a stock template.
+
+Everything here is defensive: SSRF protection, timeouts, byte limits, no
+private-network access, and no copying of the source site's text or assets.
+"""
+from __future__ import annotations
+
+import base64
+import ipaddress
+import json
+import re
+import socket
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import urljoin, urlparse
+
+import httpx
+from bs4 import BeautifulSoup
+
+MAX_HTML_BYTES = 1_500_000
+MAX_CSS_FILES = 6
+MAX_CSS_BYTES = 400_000
+FETCH_TIMEOUT = 12.0
+BROWSER_TIMEOUT_MS = 25_000
+BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal"}
+
+SECTION_KEYWORDS: dict[str, list[str]] = {
+    "about": ["about", "bio", "who i am", "whoami", "profile", "story", "introduction"],
+    "projects": ["project", "work", "portfolio", "case stud", "selected", "creations", "things i", "my work"],
+    "experience": ["experience", "career", "work history", "employment", "timeline", "jobs", "positions"],
+    "education": ["education", "academic", "university", "school", "training", "studies"],
+    "skills": ["skill", "technolog", "toolkit", "stack", "expertise", "capabilit", "tools"],
+    "certifications": ["certif", "licens", "credential"],
+    "achievements": ["achievement", "award", "honor", "recognition", "speaking"],
+    "contact": ["contact", "get in touch", "reach out", "say hello", "hire", "connect", "let's talk", "lets talk"],
+}
+
+DEFAULT_ORDER = ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "contact"]
+
+
+class ReferenceError(Exception):
+    """Analysis could not proceed (bad URL, blocked host, timeout)."""
+
+    def __init__(self, message: str, status: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+# ---------------------------------------------------------------------------
+# URL safety
+# ---------------------------------------------------------------------------
+def assert_public_url(url: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ReferenceError("Only http:// and https:// URLs can be analysed.")
+    host = (parsed.hostname or "").lower().strip(".")
+    if not host:
+        raise ReferenceError("That URL has no hostname.")
+    if host in BLOCKED_HOSTS or host.endswith(".local") or host.endswith(".internal"):
+        raise ReferenceError("Internal or local addresses cannot be analysed.")
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise ReferenceError("That domain could not be resolved.") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            raise ReferenceError("That address resolves to a private network and cannot be analysed.")
+    return url
+
+
+# ---------------------------------------------------------------------------
+# Fetching
+# ---------------------------------------------------------------------------
+@dataclass
+class FetchResult:
+    final_url: str
+    html: str
+    css: str = ""
+    method: str = "static"
+    warnings: list[str] = field(default_factory=list)
+    computed: dict[str, Any] = field(default_factory=dict)
+    dom_sections: list[dict[str, Any]] = field(default_factory=list)
+    nav: dict[str, Any] = field(default_factory=dict)
+    mobile: dict[str, Any] = field(default_factory=dict)
+    preview: str = ""
+    screenshot_px: tuple[int, int] = (0, 0)
+
+
+def fetch_static(url: str) -> FetchResult:
+    headers = {
+        "User-Agent": "PortfolifyBot/1.0 (+portfolio reference analysis)",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "en",
+    }
+    current = url
+    with httpx.Client(timeout=httpx.Timeout(FETCH_TIMEOUT), follow_redirects=False, headers=headers) as client:
+        for _ in range(4):
+            assert_public_url(current)
+            try:
+                with client.stream("GET", current) as resp:
+                    if resp.status_code in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("location")
+                        if not loc:
+                            raise ReferenceError("The site redirected without a destination.")
+                        current = urljoin(current, loc)
+                        continue
+                    if resp.status_code >= 400:
+                        raise ReferenceError(f"The reference site responded with HTTP {resp.status_code}.")
+                    ctype = resp.headers.get("content-type", "")
+                    if "html" not in ctype:
+                        raise ReferenceError("That URL is not an HTML page.")
+                    chunks, size = [], 0
+                    for chunk in resp.iter_bytes():
+                        size += len(chunk)
+                        if size > MAX_HTML_BYTES:
+                            raise ReferenceError("That page is too large to analyse (over 1.5 MB).", status=413)
+                        chunks.append(chunk)
+                    html = b"".join(chunks).decode("utf-8", errors="replace")
+                    return FetchResult(final_url=current, html=html, method="static")
+            except ReferenceError:
+                raise
+            except httpx.TimeoutException as exc:
+                raise ReferenceError("The reference site took too long to respond.", status=504) from exc
+            except httpx.HTTPError as exc:
+                raise ReferenceError("The reference site could not be reached.", status=502) from exc
+    raise ReferenceError("Too many redirects on the reference site.")
+
+
+def fetch_css(html: str, base_url: str) -> str:
+    soup = BeautifulSoup(html, "html.parser")
+    links = []
+    for link in soup.find_all("link", rel=lambda v: v and "stylesheet" in v):
+        href = link.get("href")
+        if href:
+            links.append(urljoin(base_url, href))
+    out, total = [], 0
+    headers = {"User-Agent": "PortfolifyBot/1.0 (+portfolio reference analysis)"}
+    with httpx.Client(timeout=httpx.Timeout(6.0), follow_redirects=True, headers=headers) as client:
+        for href in links[:MAX_CSS_FILES]:
+            try:
+                assert_public_url(href)
+                res = client.get(href)
+                if res.status_code == 200 and "css" in res.headers.get("content-type", "text/css"):
+                    body = res.content[:MAX_CSS_BYTES]
+                    total += len(body)
+                    out.append(body.decode("utf-8", errors="replace"))
+                    if total >= MAX_CSS_BYTES:
+                        break
+            except Exception:
+                continue
+    return "\n".join(out)
+
+
+# JS evaluated inside the rendered page. Kept small and dependency-free.
+DOM_SCRIPT = r"""
+() => {
+  const pick = (el) => {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      tag: el.tagName.toLowerCase(),
+      id: el.id || "",
+      cls: (typeof el.className === "string" ? el.className : "").slice(0, 120),
+      role: el.getAttribute("aria-label") || "",
+      heading: (el.querySelector("h1,h2,h3") || {}).textContent || "",
+      top: Math.round(r.top + window.scrollY),
+      height: Math.round(r.height),
+      width: Math.round(r.width),
+      text: (el.innerText || "").slice(0, 400),
+      font: cs.fontFamily, size: cs.fontSize, weight: cs.fontWeight,
+      line: cs.lineHeight, spacing: cs.letterSpacing, transform: cs.textTransform,
+      color: cs.color, background: cs.backgroundColor, radius: cs.borderRadius,
+      shadow: cs.boxShadow, border: cs.borderTopWidth + " " + cs.borderTopColor,
+      display: cs.display, align: cs.textAlign, columns: cs.gridTemplateColumns,
+      gap: cs.gap, padding: cs.padding, margin: cs.margin,
+      position: cs.position
+    };
+  };
+  const candidates = [...document.querySelectorAll("main > section, main > div > section, body > section, section, main > div[id], main > div[class], header, footer")];
+  const seen = new Set();
+  const sections = [];
+  for (const el of candidates) {
+    if (seen.has(el)) continue;
+    seen.add(el);
+    const info = pick(el);
+    if (!info || info.height < 40) continue;
+    sections.push(info);
+  }
+  sections.sort((a, b) => a.top - b.top);
+  const navEl = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header");
+  const navLinks = [...(navEl ? navEl.querySelectorAll("a") : [])].slice(0, 16).map(a => ({text: (a.innerText || "").trim().slice(0, 40), href: a.getAttribute("href") || ""}));
+  const navInfo = pick(navEl);
+  const buttons = [...document.querySelectorAll("a.button, button, .btn, [class*=button], [class*=cta]")].slice(0, 8).map(pick);
+  const cards = [...document.querySelectorAll("[class*=card], article, [class*=project], [class*=work-item]")].slice(0, 10).map(pick);
+  const imgs = [...document.querySelectorAll("img")].slice(0, 20).map(img => {
+    const r = img.getBoundingClientRect();
+    return {src: (img.currentSrc || img.src || "").slice(0, 300), alt: (img.alt || "").slice(0, 120), top: Math.round(r.top + window.scrollY), width: Math.round(r.width), height: Math.round(r.height)};
+  });
+  const body = pick(document.body);
+  const h1 = pick(document.querySelector("h1"));
+  const h2 = pick(document.querySelector("h2"));
+  const p = pick(document.querySelector("p"));
+  const link = pick(document.querySelector("a"));
+  const container = pick(document.querySelector("main, [class*=container], [class*=wrapper]"));
+  const headings = [...document.querySelectorAll("h1,h2,h3")].slice(0, 30).map(h => ({tag: h.tagName.toLowerCase(), text: (h.innerText || "").trim().slice(0, 80), size: getComputedStyle(h).fontSize, weight: getComputedStyle(h).fontWeight, spacing: getComputedStyle(h).letterSpacing, transform: getComputedStyle(h).textTransform}));
+  const bgCandidates = [document.documentElement, document.body, ...document.querySelectorAll("main, section, main > div, #root > div, #__next > div, [class*=wrapper], [class*=background], [class*=page]")].slice(0, 80);
+  const backgrounds = [];
+  for (const el of bgCandidates) {
+    const cs = getComputedStyle(el);
+    const c = cs.backgroundColor;
+    if (!c || c === "rgba(0, 0, 0, 0)" || backgrounds.includes(c)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width * Math.max(r.height, 400) < window.innerWidth * window.innerHeight * 0.35) continue;
+    backgrounds.push(c);
+  }
+  const colorSamples = [...document.querySelectorAll("a, button, [class*=accent], [class*=highlight], [class*=tag], [class*=badge], h1 span, h2 span, svg, [class*=link]")].slice(0, 160).map(el => {
+    const cs = getComputedStyle(el);
+    return {color: cs.color, background: cs.backgroundColor, border: cs.borderTopColor};
+  });
+  const pageBg = (() => {
+    for (const [x, y] of [[10, 10], [window.innerWidth - 10, 10], [window.innerWidth / 2, window.innerHeight / 2]]) {
+      let el = document.elementFromPoint(x, y);
+      while (el) {
+        const c = getComputedStyle(el).backgroundColor;
+        if (c && c !== "rgba(0, 0, 0, 0)") return c;
+        el = el.parentElement;
+      }
+    }
+    return "";
+  })();
+  const fontSet = [...new Set([...document.querySelectorAll("body,h1,h2,h3,p,a,button")].slice(0, 120).map(el => getComputedStyle(el).fontFamily))].slice(0, 12);
+  const loadedFonts = [...document.fonts].map(f => f.family).slice(0, 20);
+  const radii = [...document.querySelectorAll("a,button,[class*=card]")].slice(0, 40).map(el => getComputedStyle(el).borderRadius).filter(Boolean);
+  return {sections, nav: {info: navInfo, links: navLinks, tag: navEl ? navEl.tagName.toLowerCase() : ""}, buttons, cards, imgs, styles: {body, h1, h2, p, link, container}, headings, backgrounds, pageBg, radii, colorSamples, fontSet, loadedFonts, page: {width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight}};
+}
+"""
+
+MOBILE_SCRIPT = r"""
+() => {
+  const nav = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header");
+  const cs = nav ? getComputedStyle(nav) : null;
+  const burger = [...document.querySelectorAll("button, [class*=menu], [class*=hamburger], [class*=toggle]")].some(el => /menu|hamburger|toggle|nav/i.test((el.className || "") + " " + (el.getAttribute("aria-label") || "")));
+  const columns = [...document.querySelectorAll("section, main > div")].slice(0, 20).map(el => {
+    const c = getComputedStyle(el).gridTemplateColumns;
+    return c && c !== "none" ? c.split(" ").filter(Boolean).length : 0;
+  });
+  return {navDisplay: cs ? cs.display : "", burger, maxColumns: Math.max(0, ...columns), width: window.innerWidth};
+}
+"""
+
+
+def _decode_preview(png: bytes, width: int) -> str:
+    try:
+        from PIL import Image
+        import io
+
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        ratio = width / max(1, im.width)
+        if ratio < 1:
+            im = im.resize((width, max(1, int(im.height * ratio))), Image.LANCZOS)
+        if im.height > 1400:
+            im = im.crop((0, 0, im.width, 1400))
+        buf = io.BytesIO()
+        im.save(buf, format="JPEG", quality=62)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception:
+        return ""
+
+
+def fetch_rendered(url: str) -> FetchResult:
+    """Render in Chromium via Playwright. Raises ImportError/RuntimeError when unavailable."""
+    from playwright.sync_api import sync_playwright  # imported lazily on purpose
+
+    with sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        except Exception as exc:  # pragma: no cover - environment dependent
+            raise RuntimeError(f"Chromium is not available: {exc}") from exc
+        try:
+            ctx = browser.new_context(
+                viewport={"width": 1440, "height": 900},
+                user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 PortfolifyBot/1.0",
+                java_script_enabled=True,
+            )
+            page = ctx.new_page()
+            page.set_default_timeout(BROWSER_TIMEOUT_MS)
+            page.route("**/*", _route_filter)
+            page.goto(url, wait_until="domcontentloaded", timeout=BROWSER_TIMEOUT_MS)
+            try:
+                page.wait_for_load_state("networkidle", timeout=8000)
+            except Exception:
+                pass
+            _scroll_page(page)
+            html = page.content()
+            data = page.evaluate(DOM_SCRIPT)
+            preview = ""
+            try:
+                png = page.screenshot(full_page=True, type="png")
+                preview = _decode_preview(png, 720)
+            except Exception:
+                preview = ""
+            # mobile pass
+            mobile: dict[str, Any] = {}
+            try:
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_timeout(900)
+                mobile = page.evaluate(MOBILE_SCRIPT)
+            except Exception:
+                mobile = {}
+            return FetchResult(
+                final_url=page.url,
+                html=html,
+                method="browser",
+                computed={
+                    **(data.get("styles") or {}),
+                    "backgrounds": data.get("backgrounds") or [],
+                    "pageBg": data.get("pageBg") or "",
+                    "radii": data.get("radii") or [],
+                    "buttons": data.get("buttons") or [],
+                    "cards": data.get("cards") or [],
+                    "headings": data.get("headings") or [],
+                    "colorSamples": data.get("colorSamples") or [],
+                    "fontSet": data.get("fontSet") or [],
+                    "loadedFonts": data.get("loadedFonts") or [],
+                },
+                dom_sections=data.get("sections") or [],
+                nav={"info": data.get("nav", {}).get("info"), "links": data.get("nav", {}).get("links", []), "tag": data.get("nav", {}).get("tag", "")},
+                mobile=mobile,
+                preview=preview,
+                screenshot_px=(1440, int((data.get("page") or {}).get("height") or 0)),
+            )
+        finally:
+            browser.close()
+
+
+def _route_filter(route) -> None:  # pragma: no cover - browser side effect
+    try:
+        rtype = route.request.resource_type
+        if rtype in ("media", "font"):
+            return route.abort()
+        return route.continue_()
+    except Exception:
+        return None
+
+
+def _scroll_page(page) -> None:  # pragma: no cover - browser side effect
+    try:
+        height = page.evaluate("Math.min(document.body.scrollHeight, 12000)")
+        step = 700
+        for y in range(0, int(height), step):
+            page.evaluate(f"window.scrollTo(0, {y})")
+            page.wait_for_timeout(120)
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(300)
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Static extraction
+# ---------------------------------------------------------------------------
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").lower()).strip()
+
+
+def classify_section(haystack: str, heading: str = "") -> str | None:
+    hay = _norm(f"{haystack} {heading}")
+    best, score = None, 0
+    for kind, words in SECTION_KEYWORDS.items():
+        s = sum(2 if w in heading.lower() else 1 for w in words if w in hay)
+        if s > score:
+            best, score = kind, s
+    return best
+
+
+def static_sections(html: str) -> list[dict[str, Any]]:
+    soup = BeautifulSoup(html, "html.parser")
+    out = []
+    seen_ids = set()
+    candidates = soup.select("main > section, main > div > section, body > section, section, main > div[id], main > div[class], header, footer")
+    for order, el in enumerate(candidates):
+        key = id(el)
+        if key in seen_ids:
+            continue
+        seen_ids.add(key)
+        heading_el = el.find(["h1", "h2", "h3"])
+        heading = heading_el.get_text(" ", strip=True)[:90] if heading_el else ""
+        marker = " ".join(filter(None, [el.get("id") or "", " ".join(el.get("class") or []), el.get("aria-label") or ""]))
+        kind = classify_section(marker, heading)
+        text = el.get_text(" ", strip=True)
+        if not kind:
+            kind = classify_section(text[:300])
+        if not kind and el.name in ("header", "footer"):
+            kind = "nav" if el.name == "header" else "footer"
+        if not kind and el.name == "section" and len(text) > 40 and sum(1 for x in out if x["type"] == "content") < 3:
+            kind = "content"
+        if not kind:
+            continue
+        out.append({
+            "type": kind,
+            "heading": heading,
+            "order": order,
+            "tag": el.name,
+            "marker": marker[:120],
+            "text_len": len(text),
+            "height": 0,
+            "images": len(el.find_all("img")),
+            "source": "static",
+        })
+    # fall back to heading-only detection when wrappers are anonymous divs
+    if not out:
+        for order, h in enumerate(soup.find_all(["h1", "h2", "h3"])):
+            kind = classify_section(h.get_text(" ", strip=True))
+            if kind:
+                out.append({"type": kind, "heading": h.get_text(" ", strip=True)[:90], "order": order, "tag": h.name, "marker": "", "text_len": 0, "height": 0, "images": 0, "source": "heading"})
+    return out
+
+
+def static_nav(html: str) -> dict[str, Any]:
+    soup = BeautifulSoup(html, "html.parser")
+    nav = soup.find("nav") or soup.find("header")
+    links = []
+    if nav:
+        for a in nav.find_all("a", href=True)[:16]:
+            links.append({"text": a.get_text(" ", strip=True)[:40], "href": a.get("href")})
+    return {"info": {"tag": nav.name if nav else "", "position": "static"}, "links": links, "tag": nav.name if nav else ""}
+
+
+def static_styles(html: str, css: str) -> dict[str, Any]:
+    soup = BeautifulSoup(html, "html.parser")
+    inline = " ".join(s.get("style") or "" for s in soup.find_all(style=True))
+    blocks = " ".join(st.get_text() for st in soup.find_all("style"))
+    text = f"{inline} {blocks} {css}"[:900000]
+
+    def first(prop: str) -> str:
+        m = re.search(rf"(?:^|[;{{}}\s]){prop}\s*:\s*([^;}}]+)", text)
+        return m.group(1).strip() if m else ""
+
+    font_names = [f.strip().strip('"\'') for f in re.findall(r"font-family\s*:\s*([^;}}]+)", text)]
+    bg = ""
+    m = re.search(r"(?:^|[}}\s])(?:html|body|:root)[^{]{0,60}\{[^}]{0,500}?background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6}|rgb\([^)]+\))", text)
+    if m:
+        bg = m.group(1)
+    if not bg:
+        bg = first("background-color") or first("background")
+    ink = first("color")
+    radius = first("border-radius")
+    heading_size = ""
+    m = re.search(r"(?:^|[}}\s])h1[^{]{0,30}\{[^}]{0,300}?font-size\s*:\s*([^;}}]+)", text)
+    if m:
+        heading_size = m.group(1)
+    return {
+        "body": {"font": font_names[0] if font_names else "", "background": bg, "color": ink},
+        "h1": {"size": heading_size, "transform": first("text-transform")},
+        "radii": radius,
+        "css_chars": len(text),
+        "font_names": font_names[:8],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Blueprint construction
+# ---------------------------------------------------------------------------
+HEX_RE = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b")
+RGB_RE = re.compile(r"rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})")
+
+
+def hex_to_rgb(h: str) -> tuple[int, int, int]:
+    h = h.strip().lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    try:
+        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    except ValueError:
+        return (128, 128, 128)
+
+
+def to_hex(value: str) -> str:
+    if not value:
+        return ""
+    value = value.strip().lower()
+    if value.startswith("#"):
+        if len(value) == 4:
+            return "#" + "".join(c * 2 for c in value[1:])
+        return value[:7] if len(value) >= 7 else ""
+    am = re.match(r"rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)", value)
+    if am and float(am.group(1)) <= 0.01:
+        return ""
+    m = RGB_RE.match(value)
+    if m:
+        r, g, b = (min(255, int(x)) for x in m.groups())
+        return "#%02x%02x%02x" % (r, g, b)
+    return ""
+
+
+
+def luminance(hex_color: str) -> float:
+    r, g, b = (v / 255 for v in hex_to_rgb(hex_color))
+    r, g, b = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in (r, g, b))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def saturation(hex_color: str) -> float:
+    r, g, b = (v / 255 for v in hex_to_rgb(hex_color))
+    mx, mn = max(r, g, b), min(r, g, b)
+    return 0.0 if mx == 0 else (mx - mn) / mx
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    la, lb = luminance(a), luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def mix(a: str, b: str, weight: float) -> str:
+    """Blend colour b into a by weight (0..1)."""
+    ca, cb = hex_to_rgb(a), hex_to_rgb(b)
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * weight) for x, y in zip(ca, cb))
+
+
+def px(value: Any, default: float = 0.0) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    m = re.match(r"\s*([\d.]+)px", str(value or ""))
+    return float(m.group(1)) if m else default
+
+
+def preview_background(preview: str) -> str:
+    """Most common colour along the screenshot edges — a reliable page background."""
+    try:
+        import base64
+        import io
+        from PIL import Image
+        raw = base64.b64decode(preview.split(",", 1)[1])
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        w, h = img.size
+        points = [(3, 3), (w - 4, 3), (w // 2, h // 2), (3, h // 2), (w - 4, h // 2), (w // 2, h - 4)]
+        cols = [img.getpixel(p) for p in points]
+        r, g, b = Counter(cols).most_common(1)[0][0]
+        return "#%02x%02x%02x" % (r, g, b)
+    except Exception:
+        return ""
+
+
+def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> dict[str, Any]:
+    warnings: list[str] = list(fetched.warnings)
+    soup = BeautifulSoup(fetched.html, "html.parser")
+    title = (soup.title.string or "").strip() if soup.title and soup.title.string else ""
+
+    # ---- sections ----
+    sections: list[dict[str, Any]] = []
+    if fetched.dom_sections:
+        for order, s in enumerate(fetched.dom_sections):
+            heading = re.sub(r"\s+", " ", (s.get("heading") or "")).strip()[:90]
+            kind = classify_section(f"{s.get('id', '')} {s.get('cls', '')} {s.get('role', '')}", heading)
+            if not kind and s.get("text"):
+                kind = classify_section(re.sub(r"\s+", " ", s["text"])[:300])
+            if not kind:
+                if s.get("tag") == "header":
+                    kind = "nav"
+                elif s.get("tag") == "footer":
+                    kind = "footer"
+                elif (s.get("height") or 0) >= 120 and order <= 1 and not any(x["type"] == "intro" for x in sections):
+                    kind = "intro"
+                elif (s.get("height") or 0) >= 120 and sum(1 for x in sections if x["type"] == "content") < 3:
+                    kind = "content"
+                else:
+                    continue
+            sections.append({
+                "type": kind,
+                "heading": heading,
+                "order": order,
+                "top": s.get("top", 0),
+                "height": s.get("height", 0),
+                "images": 0,
+                "columns": (s.get("columns") or "").split(" ").count("px") if s.get("columns") else 0,
+                "align": s.get("align", ""),
+                "display": s.get("display", ""),
+                "padding": s.get("padding", ""),
+                "background": to_hex(s.get("background", "")),
+                "source": "dom",
+            })
+    if not sections:
+        sections = static_sections(html_for_static or fetched.html)
+        if sections:
+            warnings.append("Browser DOM inspection returned no section wrappers — sections were inferred from headings and landmarks.")
+    elif not any(s["type"] not in ("nav", "footer", "intro", "content") for s in sections):
+        inferred = [s for s in static_sections(html_for_static or fetched.html) if s["type"] not in ("nav", "footer")]
+        if inferred:
+            sections.extend(inferred)
+            warnings.append("The rendered page had no labelled portfolio sections — some sections were inferred from headings.")
+
+    # de-duplicate: keep the first occurrence per type, merge repeats (e.g. multiple project rows)
+    by_type: dict[str, dict[str, Any]] = {}
+    for s in sections:
+        t = s["type"]
+        if t in ("nav", "footer"):
+            continue
+        if t not in by_type:
+            by_type[t] = s
+        else:
+            by_type[t]["height"] = max(by_type[t].get("height", 0), s.get("height", 0))
+    detected = [by_type[t] for t in sorted(by_type, key=lambda k: by_type[k]["order"])]
+
+    if not detected:
+        warnings.append("No portfolio sections could be identified. The site may hide its content behind JavaScript, login, or a canvas renderer.")
+    elif not any(t in DEFAULT_ORDER for t in by_type):
+        warnings.append("This page does not follow a classic portfolio layout (it may be a blog, gallery or product page). Its typography, colours and spacing are kept, but a standard portfolio section order will be used.")
+    if not any(t == "projects" for t in by_type):
+        warnings.append("No projects/work section was detected — the generated design will use the projects section only if you add projects.")
+
+    # ---- navigation ----
+    nav = fetched.nav or {}
+    nav_links = nav.get("links") or []
+    if not nav_links:
+        nav = static_nav(html_for_static or fetched.html)
+        nav_links = nav.get("links") or []
+        if nav_links:
+            warnings.append("Navigation was read from the static HTML (no rendered navigation found).")
+    nav_info = nav.get("info") or {}
+    nav_position = (nav_info.get("position") or "").lower()
+    nav_style = "top"
+    if nav_position in ("fixed", "sticky") and (nav_info.get("width") or 1440) < 260:
+        nav_style = "side"
+    if nav.get("tag") == "aside":
+        nav_style = "side"
+    if not nav_links:
+        nav_style = "none"
+        warnings.append("No navigation links were detected — the design will use a minimal mark instead of a menu.")
+
+    # ---- layout ----
+    styles = fetched.computed or static_styles(html_for_static or fetched.html, fetched.css)
+    body_style = styles.get("body") or {}
+    h1_style = styles.get("h1") or {}
+    h2_style = styles.get("h2") or {}
+    page_columns = max([s.get("columns", 0) for s in sections] or [0])
+    align = (detected[0].get("align") if detected else "") or "left"
+    hero = detected[0] if detected else None
+    hero_images = sum(1 for s in (fetched.dom_sections or []) if s.get("images"))
+    split = bool(page_columns >= 2 and hero and hero.get("height", 0) > 280)
+    system = "split-hero" if split else "centred" if align == "center" else "sidebar" if nav_style == "side" else "editorial"
+    container = 1180
+    cont = styles.get("container") or {}
+    if cont.get("width"):
+        measured = int(px(cont["width"], 1180))
+        if 600 <= measured <= 2000:
+            container = max(measured, 960)
+
+    # ---- typography ----
+    def readable_family(value: str) -> str:
+        skip = {"blinkmacsystemfont", "-apple-system", "system-ui", "segoe ui", "ui-sans-serif", "ui-serif"}
+        for part in str(value or "").split(","):
+            name = part.strip().strip('"\'')
+            if len(name) < 2:
+                continue
+            if not name or name.lower() in ("sans-serif", "serif", "monospace", "system-ui", "inherit", "initial"):
+                continue
+            if name.lower() in skip:
+                continue
+            if re.search(r"[A-Za-z]W\d\d", name) and " " not in name:
+                continue
+            if name.startswith("__") or re.fullmatch(r"[a-z0-9_-]{12,}", name):
+                continue
+            return name
+        return ""
+
+    heading_font = readable_family(h1_style.get("font", ""))
+    if not heading_font:
+        for f in styles.get("loadedFonts") or []:
+            if readable_family(f):
+                heading_font = readable_family(f)
+                break
+    body_font = readable_family(body_style.get("font", ""))
+    if body_font in ("Times New Roman", "Times", "Arial", "Helvetica"):
+        body_font = ""
+    if not body_font:
+        for f in styles.get("fontSet") or []:
+            name = readable_family(f)
+            if name and name not in ("Times New Roman", "Times", "Arial", "Helvetica"):
+                body_font = name
+                break
+    font_names = styles.get("font_names") or []
+    if not heading_font and font_names:
+        heading_font = readable_family(font_names[0])
+    heading_size = px(h1_style.get("size", ""), 0)
+    if not heading_size:
+        heading_size = px((static_styles(html_for_static or fetched.html, fetched.css).get("h1") or {}).get("size", ""), 0)
+    weight = h1_style.get("weight", "")
+    transform = (h1_style.get("transform") or "").lower()
+    spacing = h1_style.get("spacing", "normal")
+    line = h1_style.get("line", "")
+    char_class = "sans"
+    if re.search(r"mono|courier|consolas|menlo|code", heading_font, re.I):
+        char_class = "mono"
+    elif re.search(r"georgia|times|playfair|fraunces|newsreader|lora|garamond|tiempos|recoleta|canela|serif", re.sub(r"sans-serif", "", heading_font), re.I) or (re.search(r"serif", re.sub(r"sans-serif", "", str(h1_style.get("font", ""))), re.I) and "sans" not in str(h1_style.get("font", "")).lower()):
+        char_class = "serif"
+    elif re.search(r"display|bebas|anton|archivo|clash|syne", heading_font, re.I):
+        char_class = "display"
+
+    # ---- colours ----
+    color_counts: Counter[str] = Counter()
+    for value in (styles.get("backgrounds") or []):
+        h = to_hex(value)
+        if h:
+            color_counts[h] += 3
+    raw_css = ""
+    if not fetched.computed:
+        raw_css = static_styles(html_for_static or fetched.html, fetched.css)
+        for h in HEX_RE.findall(json.dumps(raw_css) + json.dumps(fetched.html[:200000])):
+            color_counts[h.lower()] += 1
+        for r, g, b in RGB_RE.findall(json.dumps(raw_css) + json.dumps(fetched.html[:200000])):
+            color_counts["#%02x%02x%02x" % (min(255, int(r)), min(255, int(g)), min(255, int(b)))] += 1
+    sampled_bg = next((to_hex(c) for c in (styles.get("backgrounds") or []) if to_hex(c)), "")
+    bg = to_hex(body_style.get("background", "")) or preview_background(fetched.preview) or to_hex(styles.get("pageBg") or "") or sampled_bg or (color_counts.most_common(1)[0][0] if color_counts else "")
+    ink = to_hex(h1_style.get("color", "")) or to_hex(body_style.get("color", "")) or to_hex((styles.get("p") or {}).get("color", ""))
+    for sample in (styles.get("colorSamples") or []):
+        for key in ("color", "background", "border"):
+            h = to_hex(sample.get(key, ""))
+            if h:
+                color_counts[h] += 1
+    if not bg:
+        bg = "#0b0b0c" if (ink and luminance(ink) > 0.6) else "#faf7f0"
+    if not ink:
+        ink = "#f4f0e8" if luminance(bg) < 0.4 else "#1f1f1d"
+    if contrast_ratio(ink, bg) < 3.2:
+        ink = "#f4f0e8" if luminance(bg) < 0.4 else "#1f1f1d"
+    accent = ""
+    for colour, _ in color_counts.most_common(40):
+        if colour in (bg, ink):
+            continue
+        sat = saturation(colour)
+        lum = luminance(colour)
+        if sat > 0.25 and 0.03 < lum < 0.92:
+            accent = colour
+            break
+    if not accent:
+        accent = "#d7a14a" if luminance(bg) < 0.4 else "#9c4a2f"
+    if accent in (bg, ink):
+        accent = "#d7a14a" if luminance(bg) < 0.4 else "#9c4a2f"
+    surface = mix(bg, "#ffffff", 0.06) if luminance(bg) < 0.4 else mix(bg, "#000000", 0.04)
+
+    # ---- components ----
+    radii = [r for r in (styles.get("radii") or []) if r and r != "0px"]
+    radius_px = max((px(r, 0) for r in radii), default=0)
+    radius = "pill" if radius_px >= 20 else "soft" if radius_px >= 6 else "sharp"
+    has_shadow = bool(styles.get("shadow"))
+    buttons = styles.get("buttons") or []
+    cards = styles.get("cards") or []
+    card_radius = max((px(c.get("radius", ""), 0) for c in cards), default=radius_px)
+
+    # ---- spacing ----
+    gaps = [px(s.get("gap", ""), 0) for s in (fetched.dom_sections or [])]
+    gap = max([g for g in gaps if g] or [0])
+    paddings = [px((s.get("padding") or "").split(" ")[0], 0) for s in (fetched.dom_sections or [])]
+    section_pad = max([p for p in paddings if p] or [0])
+    density = "spacious" if section_pad >= 110 or gap >= 40 else "compact" if section_pad and section_pad <= 56 else "regular"
+
+    # ---- responsive ----
+    mobile = fetched.mobile or {}
+    max_mobile_columns = mobile.get("maxColumns") or 1
+    responsive = {
+        "desktop_columns": max(page_columns, 1),
+        "mobile_columns": max_mobile_columns if max_mobile_columns else 1,
+        "nav_collapse": bool(mobile.get("burger")) or (mobile.get("navDisplay") == "none"),
+        "fluid_type": True,
+        "stack_hero": True,
+        "source": "browser" if mobile else "inferred",
+    }
+
+    # ---- ordering ----
+    order = [s["type"] for s in detected]
+    for t in DEFAULT_ORDER:
+        if t not in order and t not in ("about",) and any(s["type"] == t for s in detected):
+            order.append(t)
+    if "contact" not in order:
+        warnings.append("No contact section was detected; a contact section is included only if you provide contact details.")
+
+    confidence = 0.35
+    if detected:
+        confidence += min(0.3, 0.08 * len(detected))
+    if nav_links:
+        confidence += 0.15
+    if fetched.method == "browser":
+        confidence += 0.15
+    if fetched.computed:
+        confidence += 0.05
+    confidence = round(min(0.95, confidence), 2)
+
+    return {
+        "version": 1,
+        "source_url": fetched.final_url,
+        "title": title[:120],
+        "method": fetched.method,
+        "confidence": confidence,
+        "warnings": warnings,
+        "sections": [
+            {
+                "type": s["type"],
+                "label": s.get("heading") or s["type"].title(),
+                "order": i,
+                "heading": s.get("heading", ""),
+                "height": s.get("height", 0),
+                "images": s.get("images", 0),
+            }
+            for i, s in enumerate(detected)
+        ],
+        "section_order": order,
+        "navigation": {"style": nav_style, "items": [l.get("text") for l in nav_links if l.get("text")][:10], "count": len(nav_links), "sticky": nav_position in ("fixed", "sticky")},
+        "layout": {
+            "system": system,
+            "columns": max(page_columns, 1),
+            "container": container,
+            "alignment": align,
+            "hero_media": "right" if split else "none",
+            "asymmetric": bool(page_columns >= 3),
+            "split_screen": split,
+        },
+        "typography": {
+            "heading_family": heading_font or "system sans",
+            "body_family": body_font or heading_font or "system sans",
+            "character": char_class,
+            "heading_size": round(heading_size) or None,
+            "weight": weight or None,
+            "line_height": line or None,
+            "letter_spacing": spacing or "normal",
+            "uppercase": transform == "uppercase",
+        },
+        "colors": {
+            "background": bg,
+            "ink": ink,
+            "accent": accent,
+            "surface": surface,
+            "dark": luminance(bg) < 0.4,
+            "gradient": "linear-gradient" in json.dumps(raw_css) if raw_css else False,
+        },
+        "components": {
+            "buttons": {"count": len(buttons), "radius": radius, "filled": True},
+            "cards": {"count": len(cards), "radius": "soft" if card_radius >= 6 else "sharp", "shadow": has_shadow, "border": True},
+            "timeline": any(t == "experience" for t in by_type),
+            "badges": bool(re.search(r"badge|chip|tag|pill", fetched.html[:400000], re.I)),
+            "profile_image": bool(re.search(r"<img[^>]+(avatar|profile|portrait|headshot)", fetched.html[:400000], re.I)),
+            "social_links": bool(re.search(r"github|linkedin|dribbble|behance|twitter|instagram", fetched.html[:600000], re.I)),
+        },
+        "spacing": {"density": density, "section_padding": section_pad or None, "gap": gap or None},
+        "responsive": responsive,
+        "image_placement": "hero-right" if split else "inline",
+        "preview": fetched.preview,
+        "measured": {
+            "sections_found": len(detected),
+            "nav_links": len(nav_links),
+            "headings": len(soup.find_all(["h1", "h2", "h3"])),
+            "images": len(soup.find_all("img")),
+            "screenshot": fetched.screenshot_px,
+        },
+    }
+
+
+def recipe_from_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
+    """Map the blueprint to the template renderer's recipe vocabulary."""
+    layout = bp["layout"]
+    typo = bp["typography"]
+    nav = bp["navigation"]
+    comps = bp["components"]
+    colors = bp["colors"]
+    sections = bp.get("section_order") or []
+
+    if layout["system"] == "centred":
+        hero = "centered"
+    elif layout["system"] == "split-hero":
+        hero = "split"
+    elif typo["character"] == "mono":
+        hero = "terminal"
+    elif typo["character"] == "serif":
+        hero = "editorial"
+    elif (typo.get("heading_size") or 0) >= 64:
+        hero = "poster"
+    elif layout["system"] == "sidebar":
+        hero = "split"
+    else:
+        hero = "editorial"
+
+    nav_style = nav["style"]
+    if nav_style == "none":
+        nav_style = "none"
+    elif nav["count"] >= 8 and nav["style"] == "top":
+        nav_style = "top"
+
+    project_style = "grid" if (comps["cards"]["count"] >= 2 or layout["columns"] >= 2) else "list"
+    skill_style = "bars" if "skill" in sections and layout["system"] == "split-hero" else "chips"
+    heading = "caps" if typo.get("uppercase") else "plain"
+
+    font = "sans"
+    fam = f"{typo.get('heading_family', '')} {typo.get('character', '')}".lower()
+    if "mono" in fam:
+        font = "mono"
+    elif "serif" in fam and "sans" not in fam:
+        font = "fraunces" if typo["character"] == "display" else "serif"
+    elif typo["character"] == "display":
+        font = "display"
+    elif typo["character"] == "serif":
+        font = "serif"
+    elif "grotesk" in fam or "space" in fam:
+        font = "grotesk"
+    else:
+        font = "manrope"
+
+    palette = {
+        "id": "reference",
+        "name": bp.get("title") or "Reference palette",
+        "mode": "dark" if colors["dark"] else "light",
+        "bg": colors["background"],
+        "ink": colors["ink"],
+        "accent": colors["accent"],
+        "strong": colors["surface"],
+        "tags": ["Reference"],
+    }
+    return {
+        "id": "reference",
+        "name": "Reference design",
+        "kicker": "Portfolio",
+        "blurb": "An original layout generated from the reference site's structure.",
+        "description": "Layout, section order, typography and colours were measured from the reference page and rebuilt as an original Portfolify design. No copy, images or branding are reused.",
+        "categories": ["Professional Portfolio"],
+        "styles": ["Dark" if colors["dark"] else "Light", "Minimal"],
+        "hero": hero,
+        "nav": nav_style,
+        "projectStyle": project_style,
+        "skillStyle": skill_style,
+        "heading": heading,
+        "density": bp["spacing"]["density"],
+        "sections": [s for s in sections if s in DEFAULT_ORDER] or DEFAULT_ORDER,
+        "palette": palette,
+        "font": font,
+        "radius": comps["cards"]["radius"],
+        "popularity": 0,
+        "added": "2026-11-29",
+        "featured": False,
+    }
+
+
+def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
+    """Analyse a public URL and return {blueprint, recipe, warnings, method}."""
+    raw = url.strip()
+    if not re.match(r"^https?://", raw, re.I):
+        raw = "https://" + raw
+    assert_public_url(raw)
+
+    fetched: FetchResult | None = None
+    browser_error = ""
+    if allow_browser:
+        try:
+            fetched = fetch_rendered(raw)
+        except ImportError:
+            browser_error = "The browser renderer is not installed on this server."
+        except ReferenceError:
+            raise
+        except Exception as exc:  # timeout, blocked, crashed
+            browser_error = f"Browser rendering failed ({str(exc)[:120]})."
+    if fetched is None:
+        fetched = fetch_static(raw)
+        fetched.css = fetch_css(fetched.html, fetched.final_url)
+        fetched.warnings.append(browser_error or "Rendered browser analysis is disabled — using static HTML analysis.")
+
+    bp = blueprint_from(fetched)
+    recipe = recipe_from_blueprint(bp)
+    if not bp["sections"]:
+        # alternative extraction already attempted inside blueprint_from
+        bp["warnings"].append("Analysis is incomplete: the page structure could not be read reliably.")
+    return {"blueprint": bp, "recipe": recipe, "method": fetched.method, "warnings": bp["warnings"]}
