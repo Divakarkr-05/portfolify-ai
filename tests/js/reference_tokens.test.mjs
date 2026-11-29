@@ -6,7 +6,7 @@
  * Run: node tests/js/reference_tokens.test.mjs
  */
 import assert from "node:assert/strict";
-import { tokensForBlueprint } from "../../frontend/src/lib/referenceTokens.js";
+import { referenceBackgroundColor, tokensForBlueprint } from "../../frontend/src/lib/referenceTokens.js";
 
 let passed = 0;
 const test = (name, fn) => {
@@ -77,6 +77,21 @@ test("dark backgrounds keep light ink when the sample is unreadable", () => {
   bp.colors = { background: "#101014", ink: "#151519" };
   const t = tokensForBlueprint(bp);
   assert.ok(ratio(t.colors.ink, "#101014") >= 4.5);
+});
+
+test("page background wins over a different global layer sample", () => {
+  const tokens = {
+    colors: { bg: "#0f172a" },
+    backgrounds: { global: { color: "#788080" } },
+  };
+  assert.equal(referenceBackgroundColor(tokens), "#0f172a");
+});
+
+test("global layer colour remains a fallback for legacy tokens", () => {
+  assert.equal(
+    referenceBackgroundColor({ backgrounds: { global: { color: "#101014" } } }),
+    "#101014",
+  );
 });
 
 test("tokens carried by the analyser keep their measured typography and layout", () => {

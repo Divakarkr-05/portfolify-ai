@@ -59,6 +59,13 @@ function readableInk(bg, ink) {
   return luminance(b) > 0.45 ? "#141413" : "#f6f5f1";
 }
 
+/* The page palette is authoritative. A global background-layer colour can be
+   a dominant gradient stop or translucent overlay and must not replace the
+   actual measured page background. */
+export function referenceBackgroundColor(tokens) {
+  return tokens?.colors?.bg || tokens?.backgrounds?.global?.color || "#faf7f0";
+}
+
 /* A reference whose top of page is just a wordmark (nav style none, no
    kicker, no media, a short intro band) should not get a full hero: the
    generated page opens with the name alone, exactly like the reference. */

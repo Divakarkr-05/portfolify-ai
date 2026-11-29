@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "./Icons.jsx";
 import { ExtraList } from "./SectionExtras.jsx";
-import { tokensForBlueprint } from "../lib/referenceTokens.js";
+import { referenceBackgroundColor, tokensForBlueprint } from "../lib/referenceTokens.js";
 import { ensureMeasuredFontLoaded } from "../lib/referenceDesign.js";
 
 /* ============================================================
@@ -239,7 +239,7 @@ function designVars(p) {
     "--rp-bg-size": topLayer.size && topLayer.size !== "auto" ? topLayer.size : backgroundCss ? "cover" : "auto",
     "--rp-bg-blend": topLayer.blend && topLayer.blend !== "normal" ? topLayer.blend : "normal",
     "--rp-bg-position": topLayer.position && topLayer.position !== "0% 0%" ? topLayer.position : "center",
-    backgroundColor: globalBg.color || c.bg || "#faf7f0",
+    backgroundColor: referenceBackgroundColor(t),
     backgroundImage: backgroundCss || undefined,
     backgroundSize: topLayer.size && topLayer.size !== "auto" ? topLayer.size : backgroundCss ? "cover" : undefined,
     backgroundAttachment: globalBg.fixed ? "fixed" : undefined,
