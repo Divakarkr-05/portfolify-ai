@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { referenceBackgroundColor, tokensForBlueprint } from "../../frontend/src/lib/referenceTokens.js";
+import { backgroundLayerCarried } from "../../frontend/src/lib/referenceValidation.js";
 
 let passed = 0;
 const test = (name, fn) => {
@@ -92,6 +93,11 @@ test("global layer colour remains a fallback for legacy tokens", () => {
     referenceBackgroundColor({ backgrounds: { global: { color: "#101014" } } }),
     "#101014",
   );
+});
+
+test("semantic particle backgrounds do not require copied CSS text", () => {
+  assert.equal(backgroundLayerCarried({ type: "particles", particles: true, css: "" }, { background_type: "particles" }), true);
+  assert.equal(backgroundLayerCarried({ type: "layered", particles: false, animated: false, css: "" }, { background_type: "layered", background_css: "" }), false);
 });
 
 test("tokens carried by the analyser keep their measured typography and layout", () => {
