@@ -7,6 +7,7 @@
 import { registerTheme, VARIANT_FONTS, VARIANT_RADII } from "./themeEngine.js";
 import { registerRuntimeTemplate, templateById } from "./templateCatalog.js";
 import { SECTION_DEFS } from "./profile.js";
+import { sectionsFromContentAndDesign } from "./structure.js";
 
 export const REF_PALETTES = [
   { id: "reference", label: "Reference palette" },
@@ -167,7 +168,8 @@ export function ensureReferenceTheme(p) {
 }
 
 /** Map a blueprint's section order onto the wizard/editor section model. */
-export function sectionsFromBlueprint(bp, existing = []) {
+export function sectionsFromBlueprint(bp, existing = [], contentPlan = null) {
+  if (contentPlan) return sectionsFromContentAndDesign(contentPlan, bp, existing);
   const order = bp?.section_order?.length ? bp.section_order : ["about", "projects", "experience", "skills", "contact"];
   const seen = new Set();
   const out = [];

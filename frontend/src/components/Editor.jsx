@@ -12,6 +12,10 @@ import {
   EducationEditor,
   CertificationsEditor,
   AchievementsEditor,
+  PublicationsEditor,
+  ResearchEditor,
+  LeadershipEditor,
+  ExtracurricularEditor,
   CertificatesPanel,
 } from "./Editors.jsx";
 import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
@@ -36,6 +40,10 @@ const CONTENT_GROUPS = [
   { id: "education", label: "Education", icon: "cap" },
   { id: "certifications", label: "Certifications", icon: "award" },
   { id: "achievements", label: "Achievements", icon: "trophy" },
+  { id: "publications", label: "Publications", icon: "file" },
+  { id: "research", label: "Research", icon: "search" },
+  { id: "leadership", label: "Leadership", icon: "user" },
+  { id: "extracurricular", label: "Activities", icon: "spark" },
   { id: "search", label: "Search & sharing", icon: "search" },
 ];
 
@@ -358,7 +366,7 @@ export default function Editor({ id, onExit }) {
                 </div>
                 {CONTENT_GROUPS.map((g) => {
                   const isOpen = open[g.id];
-                  const counts = { profile: 1, links: p.profile.links.length, skills: p.skills.length, projects: p.projects.length, experience: p.experience.length, education: p.education.length, certifications: p.certifications.length, achievements: p.achievements.length, search: p.seo?.index === false ? "noindex" : "index" };
+                  const counts = { profile: 1, links: p.profile.links.length, skills: p.skills.length, projects: p.projects.length, experience: p.experience.length, education: p.education.length, certifications: p.certifications.length, achievements: p.achievements.length, publications: (p.publications || []).length, research: (p.research || []).length, leadership: (p.leadership || []).length, extracurricular: (p.extracurricular || []).length, search: p.seo?.index === false ? "noindex" : "index" };
                   return (
                     <div className={`acc-group ${isOpen ? "open" : ""}`} key={g.id}>
                       <button className="acc-head" onClick={() => setOpen({ ...open, [g.id]: !isOpen })} aria-expanded={isOpen}>
@@ -382,6 +390,10 @@ export default function Editor({ id, onExit }) {
                           {g.id === "education" && <EducationEditor items={p.education} onChange={(education) => update({ education })} />}
                           {g.id === "certifications" && <CertificationsEditor items={p.certifications} onChange={(certifications) => update({ certifications }, false)} />}
                           {g.id === "achievements" && <AchievementsEditor items={p.achievements} onChange={(achievements) => update({ achievements })} />}
+                          {g.id === "publications" && <PublicationsEditor items={p.publications || []} onChange={(publications) => update({ publications })} />}
+                          {g.id === "research" && <ResearchEditor items={p.research || []} onChange={(research) => update({ research })} />}
+                          {g.id === "leadership" && <LeadershipEditor items={p.leadership || []} onChange={(leadership) => update({ leadership })} />}
+                          {g.id === "extracurricular" && <ExtracurricularEditor items={p.extracurricular || []} onChange={(extracurricular) => update({ extracurricular })} />}
                           {g.id === "search" && <SeoPanel p={p} update={update} onOpenPublish={() => setPublishOpen(true)} />}
                         </div>
                       )}

@@ -383,4 +383,106 @@ export function AchievementsEditor({ items, onChange }) {
   );
 }
 
+/* ---------------- universal sections ---------------- */
+function UniversalListEditor({ items = [], onChange, label, empty, fields, titleOf }) {
+  const update = (i, patch) => onChange(items.map((item, j) => (j === i ? { ...item, ...patch } : item)));
+  return (
+    <div className="form-stack">
+      {items.map((item, i) => (
+        <EntryCard key={i} index={i} title={titleOf(item) || empty} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
+          <div className="form-stack" style={{ gap: 12 }}>
+            {fields.map((field) => (
+              <F
+                key={field.key}
+                label={field.label}
+                value={item[field.key]}
+                onInput={(v) => update(i, { [field.key]: v })}
+                placeholder={field.placeholder}
+                textarea={field.textarea}
+                rows={field.rows || 2}
+              />
+            ))}
+          </div>
+        </EntryCard>
+      ))}
+      <AddButton onClick={() => onChange([...items, Object.fromEntries(fields.map((f) => [f.key, ""]))])}>{label}</AddButton>
+    </div>
+  );
+}
+
+export function PublicationsEditor({ items = [], onChange }) {
+  return (
+    <UniversalListEditor
+      items={items}
+      onChange={onChange}
+      label="Add publication"
+      empty="New publication"
+      titleOf={(x) => x.title}
+      fields={[
+        { key: "title", label: "Title", placeholder: "Bayesian inference of folding intermediates" },
+        { key: "authors", label: "Authors", placeholder: "Rao, V., Iyer, S." },
+        { key: "venue", label: "Venue", placeholder: "Nature Computational Science" },
+        { key: "year", label: "Year", placeholder: "2023" },
+        { key: "link", label: "Link (optional)", placeholder: "https://doi.org/..." },
+        { key: "description", label: "Notes (optional)", textarea: true, placeholder: "One line on the contribution." },
+      ]}
+    />
+  );
+}
+
+export function ResearchEditor({ items = [], onChange }) {
+  return (
+    <UniversalListEditor
+      items={items}
+      onChange={onChange}
+      label="Add research"
+      empty="New research entry"
+      titleOf={(x) => x.title}
+      fields={[
+        { key: "title", label: "Title / project", placeholder: "Causal inference for credit risk" },
+        { key: "area", label: "Area", placeholder: "Machine learning" },
+        { key: "year", label: "Year", placeholder: "2022" },
+        { key: "link", label: "Link (optional)", placeholder: "https://..." },
+        { key: "description", label: "Description", textarea: true, rows: 3, placeholder: "What you studied and what you found." },
+      ]}
+    />
+  );
+}
+
+export function LeadershipEditor({ items = [], onChange }) {
+  return (
+    <UniversalListEditor
+      items={items}
+      onChange={onChange}
+      label="Add leadership role"
+      empty="New leadership role"
+      titleOf={(x) => [x.role, x.organization].filter(Boolean).join(" · ")}
+      fields={[
+        { key: "role", label: "Role", placeholder: "President" },
+        { key: "organization", label: "Organisation", placeholder: "Computer Science Society" },
+        { key: "start", label: "Start", placeholder: "2023" },
+        { key: "end", label: "End", placeholder: "Present" },
+        { key: "description", label: "Description", textarea: true, rows: 3, placeholder: "What you led and what changed." },
+      ]}
+    />
+  );
+}
+
+export function ExtracurricularEditor({ items = [], onChange }) {
+  return (
+    <UniversalListEditor
+      items={items}
+      onChange={onChange}
+      label="Add activity"
+      empty="New activity"
+      titleOf={(x) => x.title}
+      fields={[
+        { key: "title", label: "Activity", placeholder: "Volunteer, Kochi Literacy Trust" },
+        { key: "year", label: "Year", placeholder: "2020 – Present" },
+        { key: "detail", label: "Detail", textarea: true, rows: 2, placeholder: "What you did." },
+      ]}
+    />
+  );
+}
+
 export { F as Field };

@@ -4,6 +4,7 @@ import { resolveDesign } from "../lib/themes.js";
 import TemplatePortfolio from "./TemplatePortfolio.jsx";
 import { initials, isUrl } from "../lib/profile.js";
 import { Icon } from "./Icons.jsx";
+import { ExtraSection } from "./SectionExtras.jsx";
 
 /* ============================================================
    Shared helpers
@@ -17,10 +18,14 @@ const has = {
   education: (p) => p.education.length > 0,
   certifications: (p) => p.certifications.length > 0,
   achievements: (p) => p.achievements.length > 0,
+  publications: (p) => (p.publications || []).length > 0,
+  research: (p) => (p.research || []).length > 0,
+  leadership: (p) => (p.leadership || []).length > 0,
+  extracurricular: (p) => (p.extracurricular || []).length > 0,
   contact: (p) => !!(p.profile.email || p.profile.phone || p.profile.location || p.profile.links.length),
 };
 
-const CANONICAL_SECTIONS = ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "contact"];
+const CANONICAL_SECTIONS = ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "publications", "research", "leadership", "extracurricular", "contact"];
 
 const managesSections = (p) => Array.isArray(p.sections) && p.sections.length > 0;
 
@@ -212,6 +217,10 @@ function MinimalDark({ p, demo = false }) {
         </ul>
       </section>
     ),
+    publications: (<ExtraSection p={p} type="publications" head={<SectionHead index={num()} label="Publications" />} />),
+    research: (<ExtraSection p={p} type="research" head={<SectionHead index={num()} label="Research" />} />),
+    leadership: (<ExtraSection p={p} type="leadership" head={<SectionHead index={num()} label="Leadership" />} />),
+    extracurricular: (<ExtraSection p={p} type="extracurricular" head={<SectionHead index={num()} label="Activities" />} />),
     contact: (
       <section id="contact" className="pd-section pd-contact">
         <SectionHead index={num()} label="Contact" />
@@ -400,6 +409,10 @@ function MinimalLight({ p, demo = false }) {
         </ul>
       </section>
     ),
+    publications: (<ExtraSection p={p} type="publications" head={<SectionHead index={num()} label="Publications" />} />),
+    research: (<ExtraSection p={p} type="research" head={<SectionHead index={num()} label="Research" />} />),
+    leadership: (<ExtraSection p={p} type="leadership" head={<SectionHead index={num()} label="Leadership" />} />),
+    extracurricular: (<ExtraSection p={p} type="extracurricular" head={<SectionHead index={num()} label="Activities" />} />),
     contact: (
       <section id="contact" className="pl-contact">
         <p className="pl-label no-num">Contact</p>
@@ -465,6 +478,7 @@ function MinimalLight({ p, demo = false }) {
    ============================================================ */
 function CreativeDev({ p, demo = false }) {
   const H = demo ? "h2" : "h1";
+  const num = () => "·";
   const pr = p.profile;
   const [first, last] = splitName(displayName(p));
   const ticker = [...p.skills.map((s) => s.name), "OPEN TO WORK", "DESIGN × CODE", "LET'S BUILD"].filter(Boolean);
@@ -572,6 +586,10 @@ function CreativeDev({ p, demo = false }) {
         </ul>
       </section>
     ),
+    publications: (<ExtraSection p={p} type="publications" head={<SectionHead index={num()} label="Publications" />} />),
+    research: (<ExtraSection p={p} type="research" head={<SectionHead index={num()} label="Research" />} />),
+    leadership: (<ExtraSection p={p} type="leadership" head={<SectionHead index={num()} label="Leadership" />} />),
+    extracurricular: (<ExtraSection p={p} type="extracurricular" head={<SectionHead index={num()} label="Activities" />} />),
     contact: (
       <section id="contact" className="pc-contact">
         <span className="pc-label">08 — Contact</span>
@@ -666,6 +684,7 @@ function CreativeDev({ p, demo = false }) {
    ============================================================ */
 function Corporate({ p, demo = false }) {
   const H = demo ? "h2" : "h1";
+  const num = () => "·";
   const pr = p.profile;
   const contacts = [pr.email, pr.phone, pr.location].filter(Boolean);
   const asideTypes = ["skills", "education", "certifications", "contact"];
@@ -707,6 +726,10 @@ function Corporate({ p, demo = false }) {
         </ul>
       </section>
     ),
+    publications: (<ExtraSection p={p} type="publications" head={<SectionHead index={num()} label="Publications" />} />),
+    research: (<ExtraSection p={p} type="research" head={<SectionHead index={num()} label="Research" />} />),
+    leadership: (<ExtraSection p={p} type="leadership" head={<SectionHead index={num()} label="Leadership" />} />),
+    extracurricular: (<ExtraSection p={p} type="extracurricular" head={<SectionHead index={num()} label="Activities" />} />),
     contact: (
       <section id="contact" className="pco-block">
         <h2>Contact</h2>
@@ -828,6 +851,7 @@ function Corporate({ p, demo = false }) {
    ============================================================ */
 function ModernGlass({ p, demo = false }) {
   const H = demo ? "h2" : "h1";
+  const num = () => "·";
   const pr = p.profile;
   const [first, last] = splitName(displayName(p));
   const bodies = {
@@ -928,6 +952,10 @@ function ModernGlass({ p, demo = false }) {
         </div>
       </section>
     ),
+    publications: (<ExtraSection p={p} type="publications" head={<SectionHead index={num()} label="Publications" />} />),
+    research: (<ExtraSection p={p} type="research" head={<SectionHead index={num()} label="Research" />} />),
+    leadership: (<ExtraSection p={p} type="leadership" head={<SectionHead index={num()} label="Leadership" />} />),
+    extracurricular: (<ExtraSection p={p} type="extracurricular" head={<SectionHead index={num()} label="Activities" />} />),
     contact: (
       <section id="contact" className="pg-section">
         <div className="pg-panel pg-contact">

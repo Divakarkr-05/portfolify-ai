@@ -14,6 +14,10 @@ const SECTION_KEYS = {
   projects: /^(projects?|personal projects|academic projects|selected work)\b/i,
   certifications: /^(certifications?|licenses?|courses?)\b/i,
   achievements: /^(achievements?|awards?|honors?|honours?|accomplishments)\b/i,
+  publications: /^(publications?|papers?|conference papers?|journals?|patents?)\b/i,
+  research: /^(research(?: experience| interests?)?|investigations?)\b/i,
+  leadership: /^(leadership(?: experience)?|volunteer(?:ing| experience)?|positions? of responsibility|community (work|service))\b/i,
+  extracurricular: /^(extracurricular(?: activities)?|activities|interests|hobbies|clubs?)\b/i,
 };
 
 const KNOWN_SKILLS = [
@@ -31,7 +35,7 @@ export function parseResumeText(text) {
   const raw = (text || "").replace(/\r/g, "");
   const lines = raw.split("\n").map((l) => l.trim());
   const nonEmpty = lines.filter(Boolean);
-  const buckets = { summary: [], skills: [], experience: [], education: [], projects: [], certifications: [], achievements: [] };
+  const buckets = { summary: [], skills: [], experience: [], education: [], projects: [], certifications: [], achievements: [], publications: [], research: [], leadership: [], extracurricular: [] };
 
   let current = "header";
   const headerLines = [];
@@ -113,6 +117,18 @@ export function parseResumeText(text) {
         const tech = KNOWN_SKILLS.filter((k) => new RegExp(`(^|[^A-Za-z0-9+#.])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9+#]|$)`, "i").test(body));
         return { name: parts[0] || "", description: body, tech, link: (body.match(URL) || [""])[0], highlights: e.bullets.slice(0, 3), year: (e.date.match(/\d{4}/) || [""])[0] };
       }
+      if (kind === "publications") {
+        return { title: e.header || "", authors: "", venue: "", year: (e.date.match(/\d{4}/) || [""])[0], link: (body.match(URL) || [""])[0], description: body };
+      }
+      if (kind === "research") {
+        return { title: parts[0] || "", area: parts[1] || "", description: body, year: (e.date.match(/\d{4}/) || [""])[0], link: (body.match(URL) || [""])[0] };
+      }
+      if (kind === "leadership") {
+        return { role: parts[0] || "", organization: parts[1] || "", start: splitDates(e.date).start, end: splitDates(e.date).end, description: body };
+      }
+      if (kind === "extracurricular") {
+        return { title: parts[0] || "", detail: body, year: (e.date.match(/\d{4}/) || [""])[0] };
+      }
       return { name: parts[0] || "", issuer: parts[1] || "", year: (e.date.match(/\d{4}/) || [""])[0] };
     });
   };
@@ -122,6 +138,10 @@ export function parseResumeText(text) {
   const projects = parseEntries(buckets.projects, "projects");
   const certifications = parseEntries(buckets.certifications, "certifications").filter((c) => c.name);
   const achievements = parseEntries(buckets.achievements, "achievements").map((a, i) => ({ title: a.name, detail: buckets.achievements[i + 1] || "", year: a.year }));
+  const publications = parseEntries(buckets.publications, "publications").filter((x) => x.title);
+  const research = parseEntries(buckets.research, "research").filter((x) => x.title || x.description);
+  const leadership = parseEntries(buckets.leadership, "leadership").filter((x) => x.role || x.organization);
+  const extracurricular = parseEntries(buckets.extracurricular, "extracurricular").filter((x) => x.title || x.detail);
 
   const summaryText = buckets.summary.join(" ").trim();
 
@@ -143,6 +163,10 @@ export function parseResumeText(text) {
     education,
     certifications,
     achievements,
+    publications,
+    research,
+    leadership,
+    extracurricular,
   };
 }
 

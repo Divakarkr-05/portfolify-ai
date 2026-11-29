@@ -11,6 +11,10 @@ import {
   EducationEditor,
   CertificationsEditor,
   AchievementsEditor,
+  PublicationsEditor,
+  ResearchEditor,
+  LeadershipEditor,
+  ExtracurricularEditor,
   PhotoField,
   CertificatesPanel,
 } from "./Editors.jsx";
@@ -25,12 +29,13 @@ import StyleCapture from "./StyleCapture.jsx";
 import TemplateMarketplace from "./TemplateMarketplace.jsx";
 import BlueprintPanel from "./BlueprintPanel.jsx";
 import { TEMPLATES, CATEGORIES, templateById } from "../lib/templateCatalog.js";
-import { composeReferenceTheme, referenceThemeId, sectionsFromBlueprint, REF_PALETTES } from "../lib/referenceDesign.js";
+import { composeReferenceTheme, referenceThemeId, REF_PALETTES } from "../lib/referenceDesign.js";
+import { planPortfolio, sectionsFromPlan, sectionsFromContentAndDesign } from "../lib/structure.js";
 
 const METHODS = [
-  { id: "upload", icon: "file", title: "Upload a resume", desc: "A PDF resume is read and mapped into structured fields you can review.", foot: "PDF · up to 8 MB" },
+  { id: "upload", icon: "file", title: "Upload a resume", desc: "A PDF or DOCX resume is read and mapped into structured fields you can review.", foot: "PDF or DOCX · up to 8 MB" },
   { id: "manual", icon: "edit", title: "Enter it manually", desc: "Start from a blank profile and fill in only what you want to show.", foot: "Full control" },
-  { id: "reference", icon: "globe", title: "Import a reference", desc: "Analyse a public portfolio you admire — and add your resume so the content fills itself in.", foot: "URL + PDF · best of both" },
+  { id: "reference", icon: "globe", title: "Import a reference", desc: "Analyse a public portfolio you admire — and add your resume so the content fills itself in.", foot: "URL + resume · best of both" },
 ];
 
 const REVIEW_TABS = [
@@ -41,6 +46,7 @@ const REVIEW_TABS = [
   { id: "education", label: "Education", icon: "cap", count: (d) => d.education.length },
   { id: "certifications", label: "Certifications", icon: "award", count: (d) => d.certifications.length },
   { id: "achievements", label: "Achievements", icon: "trophy", count: (d) => d.achievements.length },
+  { id: "more", label: "Research & more", icon: "file", count: (d) => (d.publications || []).length + (d.research || []).length + (d.leadership || []).length + (d.extracurricular || []).length },
 ];
 
 const inkOn = (hex) => {
@@ -109,32 +115,35 @@ export default function Wizard({ initialTheme }) {
   async function handleFile(file) {
     setError("");
     if (!file) return;
-    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
-      setError("Only PDF files are supported. Export your resume as a PDF and try again.");
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+    const isDocx = /\.docx$/i.test(file.name) || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    if (!isPdf && !isDocx) {
+      setError("Upload a PDF or DOCX resume. Legacy .doc files should be saved as .docx or PDF first.");
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
-      setError("That PDF is larger than 8 MB. Please upload a smaller file.");
+      setError("That resume is larger than 8 MB. Please upload a smaller file.");
       return;
     }
-    setExtract({ status: "working", file: { name: file.name, size: file.size }, progress: 8, stage: "Uploading PDF" });
+    setExtract({ status: "working", file: { name: file.name, size: file.size }, progress: 8, stage: "Uploading resume" });
     const health = await api.health();
     let result = null;
     let engine = "local";
     let notice = "";
     try {
       if (health.online) {
-        setExtract((e) => ({ ...e, progress: 34, stage: "Reading text from the PDF" }));
+        setExtract((e) => ({ ...e, progress: 34, stage: "Reading text from the resume" }));
         result = await api.extractResume(file);
         engine = result.engine;
         notice = result.warning || "";
-        if (result.engine === "ai" && result.profile) {
+        if (result.profile) {
           setExtract((e) => ({ ...e, progress: 80, stage: "Structuring your information" }));
-          mergeExtracted(result.profile);
+          mergeExtracted(result.profile, result.contentPlan);
         } else if (result.rawText) {
           mergeExtracted(parseResumeText(result.rawText));
         }
       } else {
+        if (isDocx) throw new Error("DOCX resumes need the Portfolify server. Reconnect and try again, or upload a PDF.");
         setExtract((e) => ({ ...e, progress: 30, stage: "Reading the PDF in your browser" }));
         const { text, pages } = await extractPdfTextLocal(file);
         result = { pages };
@@ -149,17 +158,21 @@ export default function Wizard({ initialTheme }) {
     }
   }
 
-  function mergeExtracted(parsed) {
+  function mergeExtracted(parsed, serverPlan = null) {
     if (!parsed) return;
     setDraft((d) => {
       const next = { ...d, profile: { ...d.profile, ...(parsed.profile || {}) } };
-      ["skills", "projects", "experience", "education", "certifications", "achievements"].forEach((k) => {
+      ["skills", "projects", "experience", "education", "certifications", "achievements", "publications", "research", "leadership", "extracurricular"].forEach((k) => {
         if (Array.isArray(parsed[k]) && parsed[k].length) next[k] = parsed[k];
       });
       if (!next.name || next.name === "Untitled portfolio") {
         next.name = next.profile.name ? `${next.profile.name} — Portfolio` : next.name;
       }
       next.source = method || "upload";
+      next.contentPlan = serverPlan || planPortfolio(next);
+      next.sections = d.blueprint?.recipe
+        ? sectionsFromContentAndDesign(next.contentPlan, d.blueprint, d.sections)
+        : sectionsFromPlan(next.contentPlan, d.sections);
       return next;
     });
   }
@@ -180,7 +193,7 @@ export default function Wizard({ initialTheme }) {
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); handleFile(e.dataTransfer.files?.[0]); }}
       >
-        <input type="file" accept="application/pdf,.pdf" onChange={(e) => handleFile(e.target.files?.[0])} />
+        <input type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => handleFile(e.target.files?.[0])} />
         {extract.status === "working" ? (
           <>
             <span className="spinner" />
@@ -200,8 +213,8 @@ export default function Wizard({ initialTheme }) {
         ) : (
           <>
             <Icon name="upload" size={14} />
-            <span>Drop your resume PDF here, or click to browse</span>
-            <span className="rb-hint">PDF · up to 8 MB</span>
+            <span>Drop your resume PDF or DOCX here, or click to browse</span>
+            <span className="rb-hint">PDF or DOCX · up to 8 MB</span>
           </>
         )}
       </label>
@@ -256,7 +269,7 @@ export default function Wizard({ initialTheme }) {
         name: built.template.name,
         appliedAt: Date.now(),
       },
-      sections: sectionsFromBlueprint(bp, draft.sections),
+      sections: sectionsFromContentAndDesign(draft.contentPlan || planPortfolio(draft), bp, draft.sections),
       design: { ...draft.design, accent: "", headingFont: "default", bodyFont: "default", background: "" },
       source: "reference",
       sourceNote: host ? `Inspired by ${host}` : "Inspired by your reference",
@@ -299,7 +312,7 @@ export default function Wizard({ initialTheme }) {
     setError("");
     if (stepId === "input") {
       if (!method) return setError("Choose how you'd like to start.");
-      if (method === "upload" && extract.status !== "done") return setError("Upload a PDF resume, or choose another starting point.");
+      if (method === "upload" && extract.status !== "done") return setError("Upload a PDF or DOCX resume, or choose another starting point.");
       if (method === "manual" && !draft.profile.name.trim()) setReviewTab("profile");
     }
     if (stepId === "reference" && ref.status !== "done") return setError("Analyse a reference URL first, or skip to the next step.");
@@ -342,8 +355,13 @@ export default function Wizard({ initialTheme }) {
       setTimeout(() => setGen({ active: true, stage: 3 }), 2050),
     ];
     const done = setTimeout(() => {
+      const plan = planPortfolio(draft);
       const final = {
         ...draft,
+        contentPlan: plan,
+        sections: draft.blueprint?.recipe
+          ? sectionsFromContentAndDesign(plan, draft.blueprint, draft.sections)
+          : sectionsFromPlan(plan, draft.sections),
         theme: themeById(draft.theme) ? draft.theme : "minimal-dark",
         name: draft.name && draft.name !== "Untitled portfolio" ? draft.name : `${draft.profile.name || "My"} — Portfolio`,
         slug: `${slugify(draft.profile.name || draft.name)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -410,19 +428,19 @@ export default function Wizard({ initialTheme }) {
                   >
                     <div className="dz-icon"><Icon name="upload" size={22} /></div>
                     <h3>{extract.status === "working" ? "Reading your resume…" : "Drop your resume here, or click to browse"}</h3>
-                    <p>PDF only · up to 8 MB · text-based (not a scan)</p>
+                    <p>PDF or DOCX · up to 8 MB · text-based (not a scan)</p>
                     <input
                       ref={fileRef}
                       type="file"
-                      accept="application/pdf,.pdf"
+                      accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       onChange={(e) => handleFile(e.target.files?.[0])}
-                      aria-label="Upload resume PDF"
+                      aria-label="Upload resume PDF or DOCX"
                     />
                   </div>
 
                   {extract.file && (
                     <div className="file-row">
-                      <span className="file-icon">PDF</span>
+                      <span className="file-icon">{/\.docx$/i.test(extract.file.name) ? "DOCX" : "PDF"}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="fname truncate">{extract.file.name}</div>
                         <div className="fmeta">
@@ -659,6 +677,19 @@ export default function Wizard({ initialTheme }) {
                     <div className="review-section">
                       <div className="review-section-head"><h3><span className="idx">07</span>Achievements</h3><span className="chip">{draft.achievements.length} items</span></div>
                       <AchievementsEditor items={draft.achievements} onChange={(achievements) => patch({ achievements })} />
+                    </div>
+                  )}
+
+                  {reviewTab === "more" && (
+                    <div className="review-section">
+                      <div className="review-section-head"><h3><span className="idx">08</span>Research, publications &amp; leadership</h3><span className="chip">Optional</span></div>
+                      <p className="field-hint" style={{ marginBottom: 14 }}>Only add what is true. Empty groups are hidden from your portfolio automatically.</p>
+                      <div className="form-stack" style={{ gap: 26 }}>
+                        <div><h4 style={{ marginBottom: 8 }}>Publications</h4><PublicationsEditor items={draft.publications || []} onChange={(publications) => patch({ publications })} /></div>
+                        <div><h4 style={{ marginBottom: 8 }}>Research</h4><ResearchEditor items={draft.research || []} onChange={(research) => patch({ research })} /></div>
+                        <div><h4 style={{ marginBottom: 8 }}>Leadership</h4><LeadershipEditor items={draft.leadership || []} onChange={(leadership) => patch({ leadership })} /></div>
+                        <div><h4 style={{ marginBottom: 8 }}>Activities</h4><ExtracurricularEditor items={draft.extracurricular || []} onChange={(extracurricular) => patch({ extracurricular })} /></div>
+                      </div>
                     </div>
                   )}
 

@@ -68,6 +68,26 @@ export const api = {
     return request("/api/extract/text", { method: "POST", body: JSON.stringify({ text }) });
   },
 
+  async planStructure(portfolio) {
+    const p = portfolio || {};
+    return request("/api/structure/plan", {
+      method: "POST",
+      body: JSON.stringify({
+        profile: p.profile || {},
+        skills: p.skills || [],
+        projects: p.projects || [],
+        experience: p.experience || [],
+        education: p.education || [],
+        certifications: p.certifications || [],
+        achievements: p.achievements || [],
+        publications: p.publications || [],
+        research: p.research || [],
+        leadership: p.leadership || [],
+        extracurricular: p.extracurricular || [],
+      }),
+    });
+  },
+
   async assist(task, context, instruction = "") {
     return request("/api/ai/assist", {
       method: "POST",

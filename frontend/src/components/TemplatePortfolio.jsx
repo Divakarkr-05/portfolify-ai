@@ -1,6 +1,7 @@
 import { themeById } from "../lib/themes.js";
 import { templateById } from "../lib/templateCatalog.js";
 import { Icon } from "./Icons.jsx";
+import { ExtraList } from "./SectionExtras.jsx";
 
 /* ============================================================
    TEMPLATE PORTFOLIO
@@ -19,6 +20,10 @@ const has = {
   education: (p) => p.education.length > 0,
   certifications: (p) => p.certifications.length > 0,
   achievements: (p) => p.achievements.length > 0,
+  publications: (p) => (p.publications || []).length > 0,
+  research: (p) => (p.research || []).length > 0,
+  leadership: (p) => (p.leadership || []).length > 0,
+  extracurricular: (p) => (p.extracurricular || []).length > 0,
   contact: (p) => !!(p.profile.email || p.profile.phone || p.profile.location || p.profile.links.length),
 };
 
@@ -547,7 +552,7 @@ function Contact({ p, t }) {
   const pr = p.profile;
   return (
     <section id="contact" className="tp-section tp-contact">
-      <Head t={t} index={8} label="Contact" />
+      <Head t={t} index={12} label="Contact" />
       <p className="tp-contact-lead">{t.contactLine || "Let's build something worth showing."}</p>
       {pr.email && <a className="tp-contact-mail" href={`mailto:${pr.email}`}>{pr.email}<Icon name="arrowUpRight" size={18} /></a>}
       <div className="tp-contact-meta">
@@ -555,6 +560,15 @@ function Contact({ p, t }) {
         {pr.location && <span>{pr.location}</span>}
         {links(pr).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
       </div>
+    </section>
+  );
+}
+
+function Extra({ p, t, type, index, label }) {
+  return (
+    <section id={type} className={`tp-section tp-extra tp-extra-${type}`}>
+      <Head t={t} index={index} label={label} />
+      <ExtraList p={p} type={type} />
     </section>
   );
 }
@@ -567,6 +581,10 @@ const SECTION_RENDERERS = {
   education: Education,
   certifications: Certifications,
   achievements: Achievements,
+  publications: (props) => <Extra {...props} type="publications" index={8} label="Publications" />,
+  research: (props) => <Extra {...props} type="research" index={9} label="Research" />,
+  leadership: (props) => <Extra {...props} type="leadership" index={10} label="Leadership" />,
+  extracurricular: (props) => <Extra {...props} type="extracurricular" index={11} label="Activities" />,
   contact: Contact,
 };
 

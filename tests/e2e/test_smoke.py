@@ -412,7 +412,7 @@ def test_reference_mode_builds_blueprint_and_offers_design_options(page):
 # ---------------------------------------------------------------------------
 # Post-QA sprint regressions (B1 section management, B2 responsive, B5 fonts)
 # ---------------------------------------------------------------------------
-SECTION_TYPES = ["about", "projects", "skills", "experience", "education", "certifications", "achievements", "contact"]
+SECTION_TYPES = ["about", "projects", "skills", "experience", "education", "certifications", "achievements", "publications", "research", "leadership", "extracurricular", "contact"]
 
 
 def _regression_workspace():
@@ -425,6 +425,30 @@ def _regression_workspace():
     p["sections"] = [
         {"id": f"sec-{t}", "type": t, "label": t.title(), "visible": True} for t in SECTION_TYPES
     ]
+    universal = {
+        "id": "pf_universal",
+        "name": "Universal Sections",
+        "theme": "minimal-dark",
+        "status": "draft",
+        "slug": "",
+        "profile": {"name": "Dr. Vikram Rao", "title": "PhD Researcher in Computational Biology", "email": "vikram@example.com", "intro": "Computational biologist studying protein folding.", "about": "Computational biologist studying protein folding with machine learning and molecular simulation.", "location": "Hyderabad, India", "links": [{"label": "Google Scholar", "url": "https://scholar.google.com/"}]},
+        "skills": [{"name": "Python", "category": "Programming"}, {"name": "Bayesian Inference", "category": "Methods"}],
+        "projects": [{"name": "Folding atlas", "description": "A project entry."}],
+        "experience": [], "education": [{"degree": "PhD Computational Biology", "school": "University of Hyderabad", "start": "2019", "end": "2024", "details": ""}],
+        "certifications": [], "achievements": [],
+        "publications": [{"title": "Bayesian inference of folding intermediates", "authors": "Rao, V.", "venue": "Nature Computational Science", "year": "2023", "link": "", "description": ""}],
+        "research": [{"title": "Protein folding pathways", "area": "Computational biology", "description": "Bayesian model of folding intermediates.", "year": "2022", "link": ""}],
+        "leadership": [{"role": "Lead", "organization": "Computational Biology Society", "start": "2022", "end": "Present", "description": "Mentored five students."}],
+        "extracurricular": [{"title": "Science outreach volunteer", "detail": "Ran weekend workshops.", "year": "2023"}],
+        "sections": [{"id": f"uni-{t}", "type": t, "label": t.title(), "visible": True} for t in ("about", "skills", "projects", "publications", "research", "leadership", "extracurricular", "contact")],
+        "design": {},
+    }
+    data["portfolios"].append(universal)
+    template = json.loads(json.dumps(universal))
+    template["id"] = "pf_universal_template"
+    template["name"] = "Universal Sections — Template"
+    template["theme"] = "tpl-atlas"
+    data["portfolios"].append(template)
     data["portfolios"].append({
         "id": "pf_font",
         "name": "Font Regression",
@@ -575,3 +599,70 @@ def test_regression_exported_page_at_390px_has_no_overflow(page, tmp_path):
     assert pg.locator(".pf-menu").first.is_visible()
     assert pg.locator(".pd-nav").first.is_hidden()
     pg.close()
+
+
+# ---------------------------------------------------------------------------
+# Universal generation architecture (content vs design)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("portfolio", ["pf_universal", "pf_universal_template"])
+def test_universal_sections_render_real_resume_content(page, portfolio):
+    seed_regressions(page)
+    page.goto(BASE + f"/#/preview/p/{portfolio}", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    for section in ("publications", "research", "leadership", "extracurricular"):
+        assert page.locator(f"#{section}").count() == 1, f"{portfolio}: missing #{section}"
+    assert "Bayesian inference of folding intermediates" in page.locator("#publications").inner_text()
+    assert "Protein folding pathways" in page.locator("#research").inner_text()
+    assert "Computational Biology Society" in page.locator("#leadership").inner_text()
+    assert "Science outreach volunteer" in page.locator("#extracurricular").inner_text()
+    # Order follows the content plan, not the theme's stock template order.
+    order = page.evaluate("Array.from(document.querySelectorAll('main section[id]')).map(s => s.id).filter(id => id !== 'top')")
+    expected = ["about", "skills", "projects", "publications", "research", "leadership", "extracurricular", "contact"]
+    assert [s for s in order if s in expected] == expected
+
+
+@pytest.mark.parametrize("portfolio", ["pf_universal", "pf_universal_template"])
+def test_universal_sections_have_no_mobile_overflow(page, portfolio):
+    seed_regressions(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(BASE + f"/#/preview/p/{portfolio}", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert overflow <= 1, f"{portfolio}: {overflow}px horizontal overflow at 390px"
+
+
+def test_manual_wizard_generation_applies_content_plan(page):
+    seed(page)
+    page.goto(BASE + "/#/app/create", wait_until="networkidle")
+    page.get_by_text("Enter it manually").first.click()
+    page.locator("input:not([type=file])").first.fill("Manual Planner")
+    page.locator(".wizard-foot .btn-primary").click()
+    page.wait_for_timeout(600)
+    page.locator(".review-layout textarea").nth(1).fill("A manual profile summary used to verify content-driven section planning.")
+    page.locator(".wizard-foot .btn-primary").click()  # review → theme
+    page.wait_for_timeout(600)
+    page.locator(".wizard-foot .btn-primary").click()  # theme → generate
+    page.wait_for_url("**/#/app/editor/**", timeout=15000)
+    page.wait_for_timeout(800)
+    saved = page.evaluate("""() => new Promise((resolve, reject) => {
+      const req = indexedDB.open('portfolify', 1);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('workspace', 'readonly');
+        const get = tx.objectStore('workspace').get('state');
+        get.onerror = () => reject(get.error);
+        get.onsuccess = () => {
+          const rows = (get.result && get.result.portfolios) || [];
+          resolve(rows.find(p => p.profile && p.profile.name === 'Manual Planner') || rows[0]);
+        };
+      };
+    })""")
+    assert saved and saved.get("contentPlan"), "generated portfolio has no content plan"
+    plan = saved["contentPlan"]
+    assert plan["fabricates_content"] is False
+    assert plan["order"]
+    rows = {row["type"]: row for row in saved["sections"]}
+    assert set(plan["order"]) == {t for t, row in rows.items() if row.get("visible")}
+    for section in ("publications", "research", "leadership", "extracurricular"):
+        assert section in rows, f"new section {section} missing from generated portfolio"

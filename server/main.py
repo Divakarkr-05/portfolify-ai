@@ -39,11 +39,15 @@ from pydantic import BaseModel, Field
 try:
     from . import db as store
     from . import reference as refengine
+    from . import content as content_engine
+    from . import resume as resume_engine
     from . import scoring
     from . import seo
 except ImportError:  # pragma: no cover - direct script execution
     import db as store  # type: ignore
     import reference as refengine  # type: ignore
+    import content as content_engine  # type: ignore
+    import resume as resume_engine  # type: ignore
     import scoring  # type: ignore
     import seo  # type: ignore
 
@@ -302,6 +306,10 @@ PROFILE_SCHEMA = obj(
         ),
         "certifications": arr(obj({"name": str_, "issuer": str_, "year": str_})),
         "achievements": arr(obj({"title": str_, "detail": str_, "year": str_})),
+        "publications": arr(obj({"title": str_, "authors": str_, "venue": str_, "year": str_, "link": str_, "description": str_})),
+        "research": arr(obj({"title": str_, "area": str_, "description": str_, "year": str_, "link": str_})),
+        "leadership": arr(obj({"role": str_, "organization": str_, "start": str_, "end": str_, "description": str_})),
+        "extracurricular": arr(obj({"title": str_, "detail": str_, "year": str_})),
     }
 )
 
@@ -322,11 +330,13 @@ DESIGN_SCHEMA = obj(
     }
 )
 
-EXTRACT_SYSTEM = """You extract structured portfolio data from resume text.
+EXTRACT_SYSTEM = """You extract structured portfolio data from resume text for a universal portfolio builder.
 
 Hard rules:
 - Use ONLY information that appears in the resume. Never invent employers, dates, metrics, awards, skills or links.
 - Leave a field as an empty string or empty array when the resume does not contain it.
+- Do not assume a section exists. Freshers may have no experience; researchers may have publications; designers may have selected work instead of software projects; non-technical profiles may have leadership and extracurricular entries.
+- Map the resume's own sections to the closest field: work experience -> experience, selected work/case studies -> projects, papers/patents -> publications, research assistantships -> research, positions of responsibility/volunteering -> leadership, clubs/interests -> extracurricular.
 - Keep each description concise (1-3 sentences) and in the candidate's own terms. Do not add adjectives that are not supported.
 - "highlights" may contain short bullet points copied or lightly condensed from the resume.
 - Skills should be individual technologies or disciplines, not sentences. Give a short category such as "Languages", "Frontend", "Data", "Design" when inferable.
@@ -344,6 +354,10 @@ def clean_str(value: Any, limit: int = 4000) -> str:
 
 def normalise_profile(raw: dict) -> dict:
     p = raw or {}
+    # The deterministic parser returns {profile: {...}, skills: [...]}; the AI
+    # schema is flat. Accept both without losing the identity fields.
+    if isinstance(p.get("profile"), dict):
+        p = {**p, **p["profile"]}
     links = [{"label": clean_str(l.get("label"), 40), "url": clean_str(l.get("url"), 300)} for l in p.get("links", []) if isinstance(l, dict)]
     return {
         "profile": {
@@ -409,6 +423,34 @@ def normalise_profile(raw: dict) -> dict:
             for a in p.get("achievements", [])
             if isinstance(a, dict)
         ][:15],
+        "publications": [
+            {
+                "title": clean_str(x.get("title"), 240), "authors": clean_str(x.get("authors"), 300),
+                "venue": clean_str(x.get("venue"), 180), "year": clean_str(x.get("year"), 12),
+                "link": clean_str(x.get("link"), 300), "description": clean_str(x.get("description"), 800),
+            }
+            for x in p.get("publications", []) if isinstance(x, dict) and clean_str(x.get("title"), 240)
+        ][:15],
+        "research": [
+            {
+                "title": clean_str(x.get("title"), 200), "area": clean_str(x.get("area"), 160),
+                "description": clean_str(x.get("description"), 1200), "year": clean_str(x.get("year"), 12),
+                "link": clean_str(x.get("link"), 300),
+            }
+            for x in p.get("research", []) if isinstance(x, dict) and (clean_str(x.get("title"), 200) or clean_str(x.get("description"), 1200))
+        ][:10],
+        "leadership": [
+            {
+                "role": clean_str(x.get("role"), 160), "organization": clean_str(x.get("organization"), 160),
+                "start": clean_str(x.get("start"), 40), "end": clean_str(x.get("end"), 40),
+                "description": clean_str(x.get("description"), 1000),
+            }
+            for x in p.get("leadership", []) if isinstance(x, dict) and (clean_str(x.get("role"), 160) or clean_str(x.get("organization"), 160))
+        ][:10],
+        "extracurricular": [
+            {"title": clean_str(x.get("title"), 180), "detail": clean_str(x.get("detail"), 500), "year": clean_str(x.get("year"), 12)}
+            for x in p.get("extracurricular", []) if isinstance(x, dict) and (clean_str(x.get("title"), 180) or clean_str(x.get("detail"), 500))
+        ][:10],
     }
 
 
@@ -456,37 +498,81 @@ def extract_pdf_text(blob: bytes) -> tuple[str, int]:
     return "\n".join(parts).strip(), page_count
 
 
+def extract_docx_text(blob: bytes) -> tuple[str, int]:
+    try:
+        return resume_engine.extract_docx_text(blob)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="That file could not be read as a DOCX document. It may be corrupted or password-protected.") from exc
+
+
+def extraction_payload(text: str, pages: int, *, engine: str, profile: dict | None, warning: str = "") -> dict:
+    """One response shape for AI, local and browser-assisted extraction.
+
+    The content plan is always computed from structured data, never from the
+    reference design, so the CV decides which sections exist.
+    """
+    plan = content_engine.build_content_plan(profile) if profile else None
+    return {
+        "engine": engine,
+        "model": MODEL if engine == "ai" else "",
+        "pages": pages,
+        "rawText": text[:40000],
+        "profile": profile,
+        "contentPlan": plan,
+        "warning": warning,
+    }
+
+
+def local_extraction(text: str, pages: int) -> dict:
+    parsed = normalise_profile(resume_engine.parse_resume_text(text))
+    return extraction_payload(
+        text, pages, engine="local", profile=parsed,
+        warning="No AI model was available, so this resume was parsed with the deterministic local parser. Review every field before publishing.",
+    )
+
+
 @app.post("/api/extract/resume")
 async def extract_resume(request: Request, file: UploadFile = File(...)) -> dict:
     rate_limit(request, "extract", limit=12)
     filename = (file.filename or "").lower()
-    if not (filename.endswith(".pdf") or (file.content_type or "").endswith("pdf")):
-        raise HTTPException(status_code=415, detail="Only PDF resumes are supported. Export your resume as a PDF and try again.")
+    content_type = (file.content_type or "").lower()
+    is_pdf = filename.endswith(".pdf") or content_type.endswith("pdf")
+    is_docx = filename.endswith(".docx") or "wordprocessingml.document" in content_type
+    if not (is_pdf or is_docx):
+        raise HTTPException(
+            status_code=415,
+            detail="Upload a PDF or DOCX resume. Legacy .doc files should be saved as .docx or PDF first.",
+        )
     blob = await file.read()
     if len(blob) > MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="That PDF is larger than 8 MB. Please upload a smaller file.")
-    if not blob.startswith(b"%PDF"):
-        raise HTTPException(status_code=422, detail="That file does not look like a valid PDF.")
-    text, pages = extract_pdf_text(blob)
-    if len(text) < 80:
+        raise HTTPException(status_code=413, detail="That resume is larger than 8 MB. Please upload a smaller file.")
+    if is_pdf:
+        if not blob.startswith(b"%PDF"):
+            raise HTTPException(status_code=422, detail="That file does not look like a valid PDF.")
+        text, pages = extract_pdf_text(blob)
+    else:
+        if not blob.startswith(b"PK"):
+            raise HTTPException(status_code=422, detail="That file does not look like a valid DOCX document.")
+        text, pages = extract_docx_text(blob)
+    if len(text) < 60:
         raise HTTPException(
             status_code=422,
-            detail="No selectable text was found — this PDF is probably a scan. Use the manual entry option instead.",
+            detail="No selectable text was found — this file is probably a scan or an image-only export. Use the manual entry option instead.",
         )
     if not ai_status()["configured"]:
-        return {"engine": "local", "rawText": text[:40000], "pages": pages, "profile": None,
-                "warning": "No AI provider is configured, so this resume was not AI-parsed. The browser's local parser will be used instead."}
+        return local_extraction(text, pages)
     try:
         result = call_ai(
             [{"role": "system", "content": EXTRACT_SYSTEM}, {"role": "user", "content": f"Resume text:\n\n{text[:30000]}"}],
             schema=PROFILE_SCHEMA,
             name="profile",
-            max_tokens=4000,
+            max_tokens=6000,
         )
     except AIError as exc:
-        return {"engine": "local", "rawText": text[:40000], "pages": pages, "profile": None,
-                "warning": f"AI extraction failed ({exc}). The browser's local parser will be used instead."}
-    return {"engine": "ai", "model": MODEL, "pages": pages, "rawText": text[:40000], "profile": normalise_profile(result)}
+        fallback = local_extraction(text, pages)
+        fallback["warning"] = f"AI extraction failed ({exc}), so the deterministic local parser was used. Review every field."
+        return fallback
+    return extraction_payload(text, pages, engine="ai", profile=normalise_profile(result))
 
 
 class TextPayload(BaseModel):
@@ -497,18 +583,43 @@ class TextPayload(BaseModel):
 def extract_text(request: Request, payload: TextPayload) -> dict:
     rate_limit(request, "extract", limit=12)
     if not ai_status()["configured"]:
-        return {"engine": "local", "rawText": payload.text, "profile": None, "pages": 0,
-                "warning": "No AI provider is configured; the local parser will be used."}
+        return local_extraction(payload.text, 0)
     try:
         result = call_ai(
             [{"role": "system", "content": EXTRACT_SYSTEM}, {"role": "user", "content": f"Resume text:\n\n{payload.text[:30000]}"}],
             schema=PROFILE_SCHEMA,
             name="profile",
-            max_tokens=4000,
+            max_tokens=6000,
         )
     except AIError as exc:
-        return {"engine": "local", "rawText": payload.text, "profile": None, "pages": 0, "warning": f"AI extraction failed ({exc})."}
-    return {"engine": "ai", "model": MODEL, "pages": 0, "rawText": payload.text, "profile": normalise_profile(result)}
+        fallback = local_extraction(payload.text, 0)
+        fallback["warning"] = f"AI extraction failed ({exc}), so the deterministic local parser was used."
+        return fallback
+    return extraction_payload(payload.text, 0, engine="ai", profile=normalise_profile(result))
+
+
+class PlanPayload(BaseModel):
+    profile: dict = Field(default_factory=dict)
+    skills: list = Field(default_factory=list)
+    projects: list = Field(default_factory=list)
+    experience: list = Field(default_factory=list)
+    education: list = Field(default_factory=list)
+    certifications: list = Field(default_factory=list)
+    achievements: list = Field(default_factory=list)
+    publications: list = Field(default_factory=list)
+    research: list = Field(default_factory=list)
+    leadership: list = Field(default_factory=list)
+    extracurricular: list = Field(default_factory=list)
+
+
+@app.post("/api/structure/plan")
+def structure_plan(request: Request, payload: PlanPayload) -> dict:
+    """Plan section selection and order from content only (never a template)."""
+    rate_limit(request, "plan", limit=60)
+    data = payload.model_dump()
+    plan = content_engine.build_content_plan(data)
+    plan["fabricated_sections"] = content_engine.validate_no_fabrication(plan, data)
+    return plan
 
 
 # ----------------------------------------------------------------------------
@@ -1485,6 +1596,48 @@ def export_pdf(payload: PdfPayload):
     if awards:
         section("Achievements")
         bullets([f"{a.get('title') or a.get('name')}{' — ' + str(a.get('description')) if a.get('description') else ''}" for a in awards])
+
+    publications = [x for x in (d.get("publications") or []) if isinstance(x, dict) and x.get("title")]
+    if publications:
+        section("Publications")
+        for pub in publications:
+            story.append(Paragraph(_pdf_text(pub.get("title"), 240), item))
+            meta_line = "  ·  ".join(_pdf_text(v, 160) for v in [pub.get("authors"), pub.get("venue"), pub.get("year")] if v)
+            if meta_line:
+                story.append(Paragraph(meta_line, small))
+            if pub.get("description"):
+                story.append(Paragraph(_pdf_text(pub.get("description"), 700), body))
+            story.append(Spacer(1, 3))
+
+    research = [x for x in (d.get("research") or []) if isinstance(x, dict) and (x.get("title") or x.get("description"))]
+    if research:
+        section("Research")
+        for row in research:
+            story.append(Paragraph(_pdf_text(row.get("title") or row.get("area"), 200) or "Research", item))
+            meta_line = "  ·  ".join(_pdf_text(v, 120) for v in [row.get("area") if row.get("title") else "", row.get("year")] if v)
+            if meta_line:
+                story.append(Paragraph(meta_line, small))
+            if row.get("description"):
+                story.append(Paragraph(_pdf_text(row.get("description"), 900), body))
+            story.append(Spacer(1, 3))
+
+    leadership = [x for x in (d.get("leadership") or []) if isinstance(x, dict) and (x.get("role") or x.get("organization"))]
+    if leadership:
+        section("Leadership")
+        for row in leadership:
+            label = " — ".join(_pdf_text(v, 120) for v in [row.get("role"), row.get("organization")] if v)
+            story.append(Paragraph(label, item))
+            when = " – ".join(_pdf_text(v, 40) for v in [row.get("start"), row.get("end")] if v)
+            if when:
+                story.append(Paragraph(when, small))
+            if row.get("description"):
+                story.append(Paragraph(_pdf_text(row.get("description"), 800), body))
+            story.append(Spacer(1, 3))
+
+    activities = [x for x in (d.get("extracurricular") or []) if isinstance(x, dict) and (x.get("title") or x.get("detail"))]
+    if activities:
+        section("Activities")
+        bullets([f"{a.get('title') or 'Activity'}{' — ' + str(a.get('detail')) if a.get('detail') else ''}{' (' + str(a.get('year')) + ')' if a.get('year') else ''}" for a in activities])
 
     buf = io.BytesIO()
 

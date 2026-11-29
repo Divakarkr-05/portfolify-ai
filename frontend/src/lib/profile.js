@@ -44,6 +44,10 @@ export const SECTION_DEFS = [
   { type: "education", label: "Education", icon: "cap" },
   { type: "certifications", label: "Certifications", icon: "award" },
   { type: "achievements", label: "Achievements", icon: "trophy" },
+  { type: "publications", label: "Publications", icon: "file" },
+  { type: "research", label: "Research", icon: "search" },
+  { type: "leadership", label: "Leadership", icon: "user" },
+  { type: "extracurricular", label: "Activities", icon: "spark" },
   { type: "contact", label: "Contact", icon: "mail" },
 ];
 
@@ -77,6 +81,10 @@ export function emptyPortfolio(theme = "minimal-dark") {
     education: [],
     certifications: [],
     achievements: [],
+    publications: [],
+    research: [],
+    leadership: [],
+    extracurricular: [],
     custom: [],
     sections: SECTION_DEFS.map((s) => ({ id: uid("sec"), type: s.type, label: s.label, visible: true })),
     source: "manual",
@@ -222,7 +230,7 @@ export function normalizePortfolio(raw) {
   const p = { ...base, ...(raw || {}) };
   p.profile = { ...emptyProfile(), ...(raw?.profile || {}) };
   p.profile.links = Array.isArray(p.profile.links) ? p.profile.links.filter((l) => l && (l.label || l.url)) : [];
-  ["skills", "projects", "experience", "education", "certifications", "achievements"].forEach((k) => {
+  ["skills", "projects", "experience", "education", "certifications", "achievements", "publications", "research", "leadership", "extracurricular"].forEach((k) => {
     p[k] = Array.isArray(raw?.[k]) ? raw[k] : [];
   });
   p.design = { accent: "", headingFont: "default", radius: "default", density: "default", scale: 1, ...(raw?.design || {}) };
