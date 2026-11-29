@@ -210,3 +210,50 @@ def test_browser_fetch_blocks_private_redirect():
         ref.assert_public_url = original
         server.shutdown()
         server.server_close()
+
+
+# ---------------------------------------------------------------- CSP / eval
+def _frontend_sources():
+    root = __import__("pathlib").Path(__file__).resolve().parents[1] / "frontend" / "src"
+    return sorted(p for p in root.rglob("*") if p.suffix in {".js", ".jsx", ".mjs"})
+
+
+def test_frontend_never_uses_dynamic_code_evaluation():
+    """The CSP forbids 'unsafe-eval', so no shipped source may evaluate strings."""
+    import re
+    patterns = {
+        "eval(": re.compile(r"(?<![\w.$])eval\s*\("),
+        "new Function": re.compile(r"\bnew\s+Function\s*\("),
+        "Function(": re.compile(r"(?<![\w.$])Function\s*\("),
+        "string setTimeout": re.compile(r"\bset(?:Timeout|Interval)\s*\(\s*[\"'`]"),
+        "CDN script loader": re.compile(r"cdnjs\.cloudflare\.com|unpkg\.com|cdn\.jsdelivr\.net"),
+    }
+    offenders = []
+    for path in _frontend_sources():
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for name, rx in patterns.items():
+            if rx.search(text):
+                offenders.append(f"{path.name}: {name}")
+    assert offenders == [], offenders
+
+
+def test_csp_blocks_eval_without_unsafe_eval():
+    from fastapi.testclient import TestClient
+    response = TestClient(api.app).get("/p/csp-eval-check")
+    csp = response.headers.get("content-security-policy", "")
+    script_src = next((d for d in csp.split(";") if d.strip().startswith("script-src")), "")
+    assert script_src, csp
+    assert "'unsafe-eval'" not in csp
+    assert "'unsafe-eval'" not in script_src
+    assert "cdnjs.cloudflare.com" not in script_src
+    # the protections the CSP exists for are still in place
+    assert "frame-ancestors 'none'" in csp
+    assert "base-uri 'none'" in csp
+    assert "default-src 'self'" in csp
+
+
+def test_published_export_escapes_script_terminators():
+    """User text that contains </script> must not break out of the data block."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "publish.js").read_text()
+    assert 'JSON.stringify(p).replace(/</g, "\\\\u003c")' in src

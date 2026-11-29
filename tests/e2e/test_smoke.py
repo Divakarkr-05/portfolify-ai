@@ -1359,3 +1359,42 @@ def test_blocked_platform_analytics_cannot_interrupt_the_app(browser, failure):
         assert not page_errors, page_errors
     finally:
         ctx.close()
+
+
+def test_no_content_security_policy_violations(page):
+    """The app must run under its CSP: no blocked scripts, no eval, no inline
+    handler refusals on any core route (the DevTools 'Issues' complaint)."""
+    seed(page)
+    page.add_init_script(
+        """window.__cspViolations = [];
+        window.__evalCalls = 0;
+        document.addEventListener('securitypolicyviolation', (e) => {
+          window.__cspViolations.push({
+            directive: e.violatedDirective,
+            blocked: e.blockedURI,
+            source: e.sourceFile,
+            line: e.lineNumber,
+          });
+        });
+        // Playwright's own injected utility script uses eval to run page
+        // functions; ignore those frames so only page code is counted.
+        const wrap = (fn, name) => function (...args) {
+          const stack = new Error().stack || '';
+          if (!/UtilityScript|playwright/i.test(stack)) {
+            window.__evalCalls += 1;
+            window.__evalNames = (window.__evalNames || []).concat(name);
+          }
+          return fn.apply(this, args);
+        };
+        window.eval = wrap(window.eval, 'eval');
+        window.Function = wrap(window.Function, 'Function');"""
+    )
+    routes = ["/", "/#/templates", "/#/app/overview", "/#/app/settings", "/#/app/create", "/#/app/editor/pf_smoke", "/#/preview/p/pf_smoke"]
+    for route in routes:
+        page.goto(BASE + route, wait_until="networkidle")
+        page.wait_for_timeout(600)
+        page.mouse.wheel(0, 4000)
+        page.wait_for_timeout(400)
+    violations = page.evaluate("window.__cspViolations")
+    assert violations == [], violations
+    assert page.evaluate("window.__evalCalls") == 0, page.evaluate("window.__evalNames")

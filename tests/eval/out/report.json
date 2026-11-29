@@ -6,7 +6,7 @@
     "browser_measured": 42,
     "checks": 1512,
     "checks_passed": 1512,
-    "mean_palette_distance": 17.4
+    "mean_palette_distance": 17.6
   },
   "results": [
     {
@@ -1020,7 +1020,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 10.2,
+      "palette_distance": 10.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -5079,12 +5079,12 @@
               "#000010",
               "#000008",
               "#000810",
-              "#402060",
+              "#283070",
               "#080818",
-              "#283070"
+              "#402060"
             ],
-            "dominant_share": 0.427,
-            "variation": 20.6,
+            "dominant_share": 0.431,
+            "variation": 20.5,
             "samples": 724
           },
           "consistent": true,
@@ -5154,8 +5154,8 @@
                   "#283070",
                   "#080810"
                 ],
-                "dominant_share": 0.245,
-                "variation": 24.3,
+                "dominant_share": 0.254,
+                "variation": 24.0,
                 "samples": 792
               }
             },
@@ -5199,12 +5199,12 @@
                   "#000010",
                   "#000008",
                   "#402060",
-                  "#382058",
                   "#402068",
+                  "#382058",
                   "#100820"
                 ],
-                "dominant_share": 0.322,
-                "variation": 23.8,
+                "dominant_share": 0.34,
+                "variation": 24.0,
                 "samples": 792
               }
             },
@@ -5248,12 +5248,12 @@
                   "#000010",
                   "#000008",
                   "#402060",
-                  "#100820",
                   "#402068",
+                  "#100820",
                   "#201038"
                 ],
                 "dominant_share": 0.405,
-                "variation": 23.3,
+                "variation": 23.6,
                 "samples": 744
               }
             },
@@ -5313,8 +5313,8 @@
                   "#080010",
                   "#100818"
                 ],
-                "dominant_share": 0.596,
-                "variation": 2.2,
+                "dominant_share": 0.595,
+                "variation": 2.1,
                 "samples": 788
               }
             },
@@ -5537,7 +5537,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 11.1,
+      "palette_distance": 11.0,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -5644,12 +5644,12 @@
               "#000010",
               "#000008",
               "#000810",
-              "#402060",
+              "#283070",
               "#080818",
-              "#283070"
+              "#402060"
             ],
-            "dominant_share": 0.427,
-            "variation": 20.6,
+            "dominant_share": 0.431,
+            "variation": 20.5,
             "samples": 724
           },
           "consistent": true,
@@ -5719,8 +5719,8 @@
                   "#283070",
                   "#080810"
                 ],
-                "dominant_share": 0.245,
-                "variation": 24.3,
+                "dominant_share": 0.254,
+                "variation": 24.0,
                 "samples": 792
               }
             },
@@ -5764,12 +5764,12 @@
                   "#000010",
                   "#000008",
                   "#402060",
-                  "#382058",
                   "#402068",
+                  "#382058",
                   "#100820"
                 ],
-                "dominant_share": 0.322,
-                "variation": 23.8,
+                "dominant_share": 0.34,
+                "variation": 24.0,
                 "samples": 792
               }
             },
@@ -5813,12 +5813,12 @@
                   "#000010",
                   "#000008",
                   "#402060",
-                  "#100820",
                   "#402068",
+                  "#100820",
                   "#201038"
                 ],
                 "dominant_share": 0.405,
-                "variation": 23.3,
+                "variation": 23.6,
                 "samples": 744
               }
             },
@@ -5878,8 +5878,8 @@
                   "#080010",
                   "#100818"
                 ],
-                "dominant_share": 0.596,
-                "variation": 2.2,
+                "dominant_share": 0.595,
+                "variation": 2.1,
                 "samples": 788
               }
             },
@@ -6213,12 +6213,12 @@
               "#000010",
               "#000008",
               "#000810",
-              "#402060",
+              "#283070",
               "#080818",
-              "#283070"
+              "#402060"
             ],
-            "dominant_share": 0.427,
-            "variation": 20.6,
+            "dominant_share": 0.431,
+            "variation": 20.5,
             "samples": 724
           },
           "consistent": true,
@@ -6288,8 +6288,8 @@
                   "#283070",
                   "#080810"
                 ],
-                "dominant_share": 0.245,
-                "variation": 24.3,
+                "dominant_share": 0.254,
+                "variation": 24.0,
                 "samples": 792
               }
             },
@@ -6333,12 +6333,12 @@
                   "#000010",
                   "#000008",
                   "#402060",
-                  "#382058",
                   "#402068",
+                  "#382058",
                   "#100820"
                 ],
-                "dominant_share": 0.322,
-                "variation": 23.8,
+                "dominant_share": 0.34,
+                "variation": 24.0,
                 "samples": 792
               }
             },
@@ -6382,12 +6382,12 @@
                   "#000010",
                   "#000008",
                   "#402060",
-                  "#100820",
                   "#402068",
+                  "#100820",
                   "#201038"
                 ],
                 "dominant_share": 0.405,
-                "variation": 23.3,
+                "variation": 23.6,
                 "samples": 744
               }
             },
@@ -6447,8 +6447,8 @@
                   "#080010",
                   "#100818"
                 ],
-                "dominant_share": 0.596,
-                "variation": 2.2,
+                "dominant_share": 0.595,
+                "variation": 2.1,
                 "samples": 788
               }
             },
@@ -7272,7 +7272,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 16.7,
+      "palette_distance": 16.9,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -7869,7 +7869,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 17.6,
+      "palette_distance": 17.4,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -9010,7 +9010,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 45.3,
+      "palette_distance": 50.1,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -9554,7 +9554,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 49.8,
+      "palette_distance": 49.5,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -10102,7 +10102,7 @@
         "publications",
         "education"
       ],
-      "palette_distance": 45.5,
+      "palette_distance": 50.2,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -10573,7 +10573,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 24.3,
+      "palette_distance": 24.2,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -11048,7 +11048,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 24.3,
+      "palette_distance": 24.5,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -11527,7 +11527,7 @@
         "publications",
         "education"
       ],
-      "palette_distance": 24.8,
+      "palette_distance": 24.4,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -12045,7 +12045,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 12.1,
+      "palette_distance": 12.0,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -13093,7 +13093,7 @@
         "publications",
         "education"
       ],
-      "palette_distance": 12.4,
+      "palette_distance": 12.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -13684,7 +13684,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 27.9,
+      "palette_distance": 27.8,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -18545,7 +18545,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 13.2,
+      "palette_distance": 13.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -19591,7 +19591,7 @@
         "publications",
         "education"
       ],
-      "palette_distance": 13.1,
+      "palette_distance": 13.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -19698,12 +19698,12 @@
               "#000800",
               "#101810",
               "#080800",
-              "#000808",
-              "#303830",
-              "#004820"
+              "#080808",
+              "#001000",
+              "#303830"
             ],
-            "dominant_share": 0.894,
-            "variation": 5.3,
+            "dominant_share": 0.895,
+            "variation": 5.0,
             "samples": 724
           },
           "consistent": true,
@@ -20141,7 +20141,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 2.1,
+      "palette_distance": 2.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -20248,12 +20248,12 @@
               "#000800",
               "#101810",
               "#080800",
-              "#000808",
-              "#303830",
-              "#004820"
+              "#080808",
+              "#001000",
+              "#303830"
             ],
-            "dominant_share": 0.894,
-            "variation": 5.3,
+            "dominant_share": 0.895,
+            "variation": 5.0,
             "samples": 724
           },
           "consistent": true,
@@ -20695,7 +20695,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 2.5,
+      "palette_distance": 2.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -20802,12 +20802,12 @@
               "#000800",
               "#101810",
               "#080800",
-              "#000808",
-              "#303830",
-              "#004820"
+              "#080808",
+              "#001000",
+              "#303830"
             ],
-            "dominant_share": 0.894,
-            "variation": 5.3,
+            "dominant_share": 0.895,
+            "variation": 5.0,
             "samples": 724
           },
           "consistent": true,
@@ -21782,7 +21782,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 8.6,
+      "palette_distance": 8.5,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -22315,7 +22315,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 8.2,
+      "palette_distance": 8.3,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -22852,7 +22852,7 @@
         "publications",
         "education"
       ],
-      "palette_distance": 8.3,
+      "palette_distance": 8.4,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,

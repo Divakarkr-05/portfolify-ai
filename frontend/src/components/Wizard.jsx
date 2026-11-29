@@ -21,7 +21,7 @@ import {
 import { emptyPortfolio, emptyProfile, auditPortfolio, isEmail, slugify, SECTION_DEFS } from "../lib/profile.js";
 import { THEMES, ACCENTS, themeById, THEME_COUNT, ALL_THEMES, PALETTES, VARIANT_FONTS, VARIANT_RADII } from "../lib/themes.js";
 import { ThemeBrowser } from "./ThemeGallery.jsx";
-import { api, extractPdfTextLocal } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { parseResumeText } from "../lib/localAI.js";
 import { createPortfolio } from "../lib/store.js";
 import { addPalette, paletteFromSwatches, useRoomTotal } from "../lib/customPalettes.js";
@@ -144,12 +144,11 @@ export default function Wizard({ initialTheme }) {
           mergeExtracted(parseResumeText(result.rawText));
         }
       } else {
-        if (isDocx) throw new Error("DOCX resumes need the Portfolify server. Reconnect and try again, or upload a PDF.");
-        setExtract((e) => ({ ...e, progress: 30, stage: "Reading the PDF in your browser" }));
-        const { text, pages } = await extractPdfTextLocal(file);
-        result = { pages };
-        mergeExtracted(parseResumeText(text));
-        notice = "The backend isn't reachable, so the PDF was read locally in your browser and parsed with the local parser.";
+        // Resume text extraction runs on the server (PyMuPDF). The browser
+        // fallback that loaded pdf.js from a CDN was removed: the CSP does not
+        // allow third-party scripts and pdf.js compiles glyphs by
+        // compiling strings, which the CSP (correctly) blocks.
+        throw new Error("Resume import needs the Portfolify server. Reconnect and try again.");
       }
       setExtract({ status: "done", engine, notice, file: { name: file.name, size: file.size }, pages: result?.pages || 0 });
       toast(engine === "ai" ? "Resume extracted — review every field before continuing" : "Resume parsed locally — review every field", "ok");
