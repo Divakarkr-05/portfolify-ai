@@ -18,6 +18,7 @@ import pymysql
 _lock = threading.Lock()
 _ready = False
 _last_error = ""
+_rate_ready = False
 
 
 def dsn() -> dict:
@@ -131,11 +132,17 @@ def hit_rate_limit(bucket: str, limit: int, window: int) -> bool:
     enforce a limit across them. The upsert is atomic in MySQL/TiDB and the
     row resets once the window expires.
     """
+    global _rate_ready
     init()
     now = time.time()
     conn = connect()
     try:
         with conn.cursor() as cur:
+            if not _rate_ready:
+                # Databases initialised by an older release already have
+                # _ready=True, so create this new table lazily as well.
+                cur.execute(SCHEMA[-1])
+                _rate_ready = True
             cur.execute(
                 """INSERT INTO rate_limits (bucket, hits, reset_at) VALUES (%s, 1, %s)
                    ON DUPLICATE KEY UPDATE
