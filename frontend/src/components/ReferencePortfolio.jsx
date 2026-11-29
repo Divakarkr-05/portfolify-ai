@@ -171,6 +171,11 @@ function designVars(p) {
   const bodyFallback = "ui-sans-serif, system-ui, sans-serif";
   const headingFallback = ty.character === "serif" ? "Georgia, serif" : ty.character === "mono" ? "ui-monospace, monospace" : bodyFallback;
   const cardRadius = comp.card_radius_px ?? comp.card_radius ?? sh.radius_px;
+  /* Same family for body and heading: degrade the body exactly like the
+     heading (the reference's own stack, serif/mono character included). */
+  const sameFamily = !ty.body_family || String(ty.body_family).toLowerCase() === String(ty.heading_family || "").toLowerCase();
+  const bodyEv = ty.evidence?.body?.stack ? ty.evidence.body : sameFamily ? ty.evidence?.heading : ty.evidence?.body;
+  const bodyStack = stackFallback(bodyEv, sameFamily ? headingFallback : bodyFallback);
   const vars = {
     "--rp-bg": c.bg || "#faf7f0",
     "--rp-ink": c.ink || "#1f1f1d",
@@ -178,7 +183,7 @@ function designVars(p) {
     "--rp-surface": c.surface || "#ffffff",
     "--rp-muted": c.muted || "color-mix(in srgb, var(--rp-ink) 58%, transparent)",
     "--rp-heading": readable(ty.heading_family, stackFallback(ty.evidence?.heading, headingFallback)),
-    "--rp-body": readable(ty.body_family || ty.heading_family, stackFallback(ty.evidence?.body || ty.evidence?.heading, bodyFallback)),
+    "--rp-body": readable(ty.body_family || ty.heading_family, bodyStack),
     "--rp-h1": ty.heading_size ? `${ty.heading_size}px` : "72px",
     "--rp-h2": ty.h2_size ? `${ty.h2_size}px` : "40px",
     "--rp-body-size": ty.body_size ? `${ty.body_size}px` : "16px",
@@ -331,6 +336,21 @@ function RefHero({ p, t }) {
   };
   const media = hero.media_side || "right";
   const cls = `rp-hero rp-hero-${composition} rp-media-${media}`;
+  if (composition === "minimal") {
+    /* The reference sets its name at body size with no media: a quiet
+       text intro (name, role, paragraph, inline links), no kicker or CTAs. */
+    return (
+      <section id="top" className={cls} style={style}>
+        <h1 className="rp-hero-title">{nameOf(p)}</h1>
+        {pr.title && <p className="rp-minimal-role">{pr.title}{pr.location ? ` · ${pr.location}` : ""}</p>}
+        {pr.intro && <p className="rp-minimal-intro">{pr.intro}</p>}
+        <p className="rp-minimal-links">
+          {pr.email && <a href={`mailto:${pr.email}`}>{pr.email}</a>}
+          {links(pr).slice(0, 4).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
+        </p>
+      </section>
+    );
+  }
   if (composition === "centered") {
     return (
       <section id="top" className={cls} style={style}>

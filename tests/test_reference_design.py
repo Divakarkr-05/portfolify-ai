@@ -98,7 +98,7 @@ def test_blueprint_exposes_per_section_design_and_hero_composition(fixture):
         assert section["type"] in design, section["type"]
         assert section["design"] == design[section["type"]]
     hero = tokens["layout"]["hero_detail"]
-    assert hero["composition"] in {"band", "split", "centered", "terminal", "sidebar", "poster", "editorial"}
+    assert hero["composition"] in {"band", "split", "centered", "terminal", "sidebar", "poster", "editorial", "minimal", "split-page"}
     assert "align" in hero and "columns" in hero
     assert tokens["nav"]["style"] in {"top", "side", "none"}
     for key in ("button_radius", "button_radius_style", "card_radius", "card_radius_px", "card_shadow", "card_border"):
@@ -133,7 +133,7 @@ def test_landmark_header_and_hero_are_not_classified_as_content():
     assert "projects" in types, types
     assert "content" not in types, f"header copy leaked into a content section: {types}"
     hero = bp["tokens"]["layout"]["hero_detail"]
-    assert hero["composition"] in {"split", "centered", "editorial", "poster", "band", "terminal"}
+    assert hero["composition"] in {"split", "centered", "editorial", "poster", "band", "terminal", "minimal", "split-page", "sidebar"}
     assert bp["tokens"]["layout"]["section_design"]["intro"]["columns"] >= 2
     assert bp["tokens"]["layout"]["section_design"]["projects"]["cards"] == 2
     assert bp["tokens"]["components"]["project_cards"] is True

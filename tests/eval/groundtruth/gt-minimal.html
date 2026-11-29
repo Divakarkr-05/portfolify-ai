@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Minimal fixture</title>
+<style>
+  /* Ground truth: name set at body size (16px, weight 500), no media, a 560px
+     prose column and a 3-column list of short link blurbs that is a list,
+     not a split hero. No CTA buttons. */
+  body { margin: 0; font: 16px/1.6 Carlito, sans-serif; color: #222; background: #fff; }
+  main { width: 560px; margin: 0 auto; padding: 96px 0; }
+  h1 { font-size: 16px; font-weight: 500; margin: 0 0 24px; }
+  p { margin: 0 0 16px; }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 40px 0; min-height: 300px; }
+  .cols h3 { font-size: 14px; font-weight: 400; color: #888; margin: 0 0 12px; }
+  .cols a { color: inherit; display: block; margin-top: 12px; }
+</style></head>
+<body><main>
+  <h1>Fixture Person</h1>
+  <p>Crafting interfaces. Building polished software and web experiences, experimenting with magical details in user interfaces.</p>
+  <p>In the past I have developed design systems, websites and dashboards for a number of product teams around the world.</p>
+  <div class="cols">
+    <div><h3>Building</h3><a href="#a">Craft</a><span>Interfaces and interactions.</span></div>
+    <div><h3>Projects</h3><a href="#b">Command menu</a><span>Composable React component.</span><a href="#c">Writer</a><span>Plain text editor.</span></div>
+    <div><h3>Writing</h3><a href="#d">Hooks</a><span>State in 50 lines.</span><a href="#e">Redesign</a><span>Return to simplicity.</span></div>
+  </div>
+  <h2 style="font-size:16px;font-weight:500">Now</h2>
+  <p>Developing skill through doing, guiltlessly exploring passion and interests, imbuing quality into everything that I make.</p>
+</main></body></html>

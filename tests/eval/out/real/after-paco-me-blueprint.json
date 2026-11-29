@@ -193,13 +193,13 @@
   "sticky": false
  },
  "layout": {
-  "system": "split-hero",
+  "system": "grid",
   "columns": 3,
   "container": 1072,
   "alignment": "start",
-  "hero_media": "right",
+  "hero_media": "none",
   "asymmetric": true,
-  "split_screen": true,
+  "split_screen": false,
   "page": {}
  },
  "typography": {
@@ -364,11 +364,11 @@
     "effects": [],
     "dominant_colors": [
      "#f8f8f8",
-     "#f0f8f8",
      "#f8f8f0",
-     "#f0f0f8",
-     "#e8f0f8",
-     "#282830"
+     "#e8d8d0",
+     "#f0e0e0",
+     "#f0f0e8",
+     "#a0a098"
     ],
     "overlays": [],
     "pointer": null,
@@ -377,14 +377,14 @@
      "dominant": "#f8f8f8",
      "colors": [
       "#f8f8f8",
-      "#f0f8f8",
       "#f8f8f0",
-      "#f0f0f8",
-      "#e8f0f8",
-      "#282830"
+      "#e8d8d0",
+      "#f0e0e0",
+      "#f0f0e8",
+      "#a0a098"
      ],
-     "dominant_share": 0.988,
-     "variation": 11.7,
+     "dominant_share": 0.985,
+     "variation": 12.5,
      "samples": 740
     }
    },
@@ -498,14 +498,14 @@
      "dominant": "#f8f8f8",
      "colors": [
       "#f8f8f8",
-      "#f0f8f8",
       "#f8f8f0",
-      "#f0f0f8",
-      "#e8f0f8",
-      "#282830"
+      "#e8d8d0",
+      "#f0e0e0",
+      "#f0f0e8",
+      "#a0a098"
      ],
-     "dominant_share": 0.988,
-     "variation": 11.7,
+     "dominant_share": 0.985,
+     "variation": 12.5,
      "samples": 740
     },
     "consistent": true,
@@ -560,10 +560,10 @@
   "layout": {
    "container": 1072,
    "columns": 3,
-   "hero": "split-hero",
-   "hero_media": "right",
+   "hero": "grid",
+   "hero_media": "none",
    "hero_detail": {
-    "composition": "split",
+    "composition": "minimal",
     "align": "start",
     "columns": 3,
     "min_height": null,
@@ -855,11 +855,11 @@
    "effects": [],
    "dominant_colors": [
     "#f8f8f8",
-    "#f0f8f8",
     "#f8f8f0",
-    "#f0f0f8",
-    "#e8f0f8",
-    "#282830"
+    "#e8d8d0",
+    "#f0e0e0",
+    "#f0f0e8",
+    "#a0a098"
    ],
    "overlays": [],
    "pointer": null,
@@ -868,14 +868,14 @@
     "dominant": "#f8f8f8",
     "colors": [
      "#f8f8f8",
-     "#f0f8f8",
      "#f8f8f0",
-     "#f0f0f8",
-     "#e8f0f8",
-     "#282830"
+     "#e8d8d0",
+     "#f0e0e0",
+     "#f0f0e8",
+     "#a0a098"
     ],
-    "dominant_share": 0.988,
-    "variation": 11.7,
+    "dominant_share": 0.985,
+    "variation": 12.5,
     "samples": 740
    }
   },
@@ -989,14 +989,14 @@
     "dominant": "#f8f8f8",
     "colors": [
      "#f8f8f8",
-     "#f0f8f8",
      "#f8f8f0",
-     "#f0f0f8",
-     "#e8f0f8",
-     "#282830"
+     "#e8d8d0",
+     "#f0e0e0",
+     "#f0f0e8",
+     "#a0a098"
     ],
-    "dominant_share": 0.988,
-    "variation": 11.7,
+    "dominant_share": 0.985,
+    "variation": 12.5,
     "samples": 740
    },
    "consistent": true,
@@ -1037,7 +1037,7 @@
   "degraded": false,
   "label": "Browser-measured"
  },
- "image_placement": "hero-right",
+ "image_placement": "inline",
  "measured": {
   "sections_found": 2,
   "nav_links": 0,

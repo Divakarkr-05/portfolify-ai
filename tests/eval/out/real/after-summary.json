@@ -65,7 +65,7 @@
   "warnings": [
    "No contact section was detected; a contact section is included only if you provide contact details."
   ],
-  "seconds": 19.1,
+  "seconds": 17.0,
   "generated": {
    "experienced-software": {
     "classes": "rp rp-nav-intro rp-composition-split-page rp-page-split rp-density-regular rp-motion-transition",
@@ -97,10 +97,10 @@
   ],
   "nav": "none",
   "nav_items": [],
-  "layout_system": "split-hero",
+  "layout_system": "grid",
   "columns": 3,
   "page_layout": {},
-  "hero": "split",
+  "hero": "minimal",
   "hero_media": "none",
   "heading_font": "Inter",
   "body_font": "Sohne",
@@ -135,11 +135,11 @@
   "warnings": [
    "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu."
   ],
-  "seconds": 8.8,
+  "seconds": 7.8,
   "generated": {
    "experienced-software": {
-    "classes": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-motion-transition",
-    "layout": "split",
+    "classes": "rp rp-nav-none rp-composition-minimal rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "minimal",
     "shell": "single",
     "bgType": "solid",
     "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
@@ -148,8 +148,8 @@
     "overflow": 0
    },
    "designer": {
-    "classes": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-motion-transition",
-    "layout": "split",
+    "classes": "rp rp-nav-none rp-composition-minimal rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "minimal",
     "shell": "single",
     "bgType": "solid",
     "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
@@ -223,7 +223,7 @@
    "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
    "No contact section was detected; a contact section is included only if you provide contact details."
   ],
-  "seconds": 8.6,
+  "seconds": 8.0,
   "generated": {
    "experienced-software": {
     "classes": "rp rp-nav-top rp-composition-band rp-page-content-aside rp-density-spacious rp-motion-transition rp-bg-particles",
@@ -292,7 +292,7 @@
    "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
    "No contact section was detected; a contact section is included only if you provide contact details."
   ],
-  "seconds": 13.2,
+  "seconds": 11.2,
   "generated": {
    "experienced-software": {
     "classes": "rp rp-nav-none rp-composition-centered rp-page-single rp-density-regular rp-motion-transition",
@@ -372,7 +372,7 @@
    "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
    "No contact section was detected; a contact section is included only if you provide contact details."
   ],
-  "seconds": 11.1,
+  "seconds": 7.8,
   "generated": {
    "experienced-software": {
     "classes": "rp rp-nav-none rp-composition-editorial rp-page-content-aside rp-density-regular rp-motion-transition",

@@ -1267,3 +1267,11 @@
 .rp-aside-art span { font-family: var(--rp-heading); font-size: 64px; line-height: 1; color: color-mix(in srgb, var(--rp-accent) 70%, var(--rp-text)); opacity: .85; }
 @container pf (max-width: 1023px) { .rp-aside-media { display: none; } }
 @media (max-width: 1023px) { .rp-aside-media { display: none; } }
+
+/* minimal hero: the reference's name is body-sized text, no media or CTAs */
+.rp-hero-minimal { padding: clamp(48px, 8vw, 112px) 0 clamp(24px, 4vw, 48px); max-width: var(--rp-measure, 640px); }
+.rp-hero-minimal .rp-hero-title { font-size: var(--rp-h1); margin: 0 0 4px; }
+.rp-minimal-role { color: var(--rp-muted); margin: 0 0 18px; font-size: var(--rp-body-size); }
+.rp-minimal-intro { font-size: var(--rp-body-size); line-height: var(--rp-body-line); margin: 0 0 14px; }
+.rp-minimal-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font-size: var(--rp-body-size); }
+.rp-minimal-links a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }

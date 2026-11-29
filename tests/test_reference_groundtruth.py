@@ -129,7 +129,7 @@ def analysed(gt_server):
     os.environ["PORTFOLIFY_TEST_ALLOW_LOCAL"] = "1"
     try:
         out = {}
-        for name in ("gt-split", "gt-grid", "gt-serif", "gt-aside"):
+        for name in ("gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal"):
             result = reference.analyze(f"{gt_server}/{name}.html", allow_browser=True)
             out[name] = result
         return out
@@ -239,6 +239,19 @@ def test_reference_facts_report_measured_background_kind(analysed):
     assert 'bp.get("backgrounds")' in inspect.getsource(api), "facts must read the blueprint's backgrounds key"
 
 
+def test_body_sized_name_without_media_gets_minimal_hero(analysed):
+    # gt-aside sets its h1 at the default 2em (32px) on a 16px body: not minimal
+    assert analysed["gt-aside"]["blueprint"]["tokens"]["layout"]["hero_detail"]["composition"] != "minimal"
+
+
+def test_body_sized_name_and_link_columns_are_minimal_not_split(analysed):
+    bp = analysed["gt-minimal"]["blueprint"]
+    hero = bp["tokens"]["layout"]["hero_detail"]
+    assert hero["composition"] == "minimal", hero
+    assert bp["layout"]["system"] != "split-hero" and not bp["layout"].get("split_screen")
+    assert 500 <= bp["tokens"]["layout"]["measure"] <= 580
+
+
 def test_blueprints_contain_no_unroutable_urls(analysed):
     for name, result in analysed.items():
         text = json.dumps(result["blueprint"])
@@ -299,6 +312,7 @@ def generated(analysed):
                         pointer: root.dataset.pointer || '',
                         pointerLayer: !!root.querySelector('.rp-pointer-layer'),
                         h1Font: h1 ? getComputedStyle(h1).fontFamily : '',
+                        bodyFont: getComputedStyle(root).fontFamily,
                         splitNav: root.querySelectorAll('.rp-split-nav a').length,
                         introSticky: intro ? getComputedStyle(intro).position : '',
                         index: root.querySelectorAll('.rp-index').length,
@@ -308,6 +322,8 @@ def generated(analysed):
                         metaItems: root.querySelectorAll('.rp-items-meta .rp-item').length,
                         projects: root.querySelectorAll('#projects .rp-project').length,
                         gridCols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0,
+                        heroButtons: root.querySelectorAll('#top .rp-btn, #top .rp-actions').length,
+                        heroComposition: (root.querySelector('#top') || {}).className || '',
                         heroStats: root.querySelectorAll('.rp-hero-stats').length,
                         topNav: !!root.querySelector('header.rp-nav'),
                         mediaAside: !!root.querySelector('.rp-aside-media'),
@@ -350,6 +366,8 @@ def test_generated_grid_cards_and_system_font(generated):
 def test_generated_serif_numbered_headings(generated):
     f = generated[("gt-serif", 1440)]
     assert "Fixture Serif" in f["h1Font"] and "serif" in f["h1Font"]
+    # body uses the same family: its fallback chain must stay serif, not sans
+    assert "Fixture Serif" in f["bodyFont"] and "sans-serif" not in f["bodyFont"]
     assert f["index"] >= 2 and f["rules"] >= 2
 
 
@@ -361,7 +379,14 @@ def test_generated_media_aside_keeps_sections_in_reading_column(generated):
     assert not generated[("gt-aside", 390)]["mediaAsideVisible"]
 
 
-@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside"])
+def test_generated_minimal_hero_has_no_ctas(generated):
+    f = generated[("gt-minimal", 1440)]
+    assert "rp-hero-minimal" in f["heroComposition"]
+    assert f["heroButtons"] == 0 and f["heroStats"] == 0
+    assert "Carlito" in f["h1Font"] or "sans" in f["h1Font"]
+
+
+@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal"])
 def test_generated_mobile_has_no_overflow_and_split_stacks(generated, name):
     f = generated[(name, 390)]
     assert not f["overflow"], name
@@ -369,7 +394,7 @@ def test_generated_mobile_has_no_overflow_and_split_stacks(generated, name):
         assert f["introSticky"] == "static"
 
 
-@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside"])
+@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal"])
 def test_generated_page_has_no_console_errors(generated, name):
     for width in (1440, 390):
         errs = [e for e in generated[(name, width)]["errors"] if "favicon" not in e]

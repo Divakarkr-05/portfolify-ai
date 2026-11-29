@@ -2014,8 +2014,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         hero_composition = "split-page"
     elif band_enabled:
         hero_composition = "band"
-    elif hero_columns >= 2 and (hero or {}).get("height", 0) > 280:
+    elif split:
         hero_composition = "split"
+    elif not hero_image and body_size and heading_size and heading_size <= body_size * 1.5:
+        # the name is set at (or near) body size: a quiet text-only intro
+        hero_composition = "minimal"
     elif align == "center":
         hero_composition = "centered"
     elif char_class == "mono":
