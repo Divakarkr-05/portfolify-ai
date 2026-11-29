@@ -257,3 +257,19 @@ def test_published_export_escapes_script_terminators():
     from pathlib import Path
     src = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "publish.js").read_text()
     assert 'JSON.stringify(p).replace(/</g, "\\\\u003c")' in src
+
+
+def test_ai_context_accepts_string_skills_and_editor_shapes():
+    """The AI assistant used to 500 when skills were plain strings."""
+    text = api.compact_context({
+        "profile": {"name": "Divakar", "title": "Frontend Engineer"},
+        "skills": ["React", {"name": "CSS"}, "", None],
+        "projects": [{"title": "Portfolify", "desc": "AI portfolio builder", "tech": ["Preact"]}],
+        "experience": [{"role": "Lead", "company": "Acme", "start": "2022", "end": "2025", "desc": "Shipped things"}],
+        "certifications": ["AWS"],  # tolerate stray strings too
+        "target": {"field": "About", "value": "current"},
+    })
+    assert "Skills: React, CSS" in text
+    assert "Project: Portfolify" in text and "AI portfolio builder" in text
+    assert "Experience: Lead at Acme" in text and "Shipped things" in text
+    assert "TARGET FIELD: About" in text

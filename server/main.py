@@ -689,29 +689,58 @@ class AssistPayload(BaseModel):
     instruction: str = ""
 
 
+def _field(item, *keys) -> str:
+    """Read the first non-empty field from a portfolio record.
+
+    Workspace records mix shapes: skills may be plain strings or {name}
+    objects, projects use title/desc in the editor but name/description in
+    imported data. Never raise on any of them — a malformed record must not
+    turn an AI request into a 500.
+    """
+    if isinstance(item, str):
+        # A bare string is the record's name/title, never its issuer or year.
+        return item.strip() if not keys or keys[0] in {"name", "title", "role", "degree", "field"} else ""
+    if not isinstance(item, dict):
+        return ""
+    keys = keys or ("name", "title", "label")
+    for key in keys:
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, (int, float)) and str(value).strip():
+            return str(value)
+        if isinstance(value, list):
+            parts = [_field(v, "name", "title", "label") for v in value]
+            joined = ", ".join(p for p in parts if p)
+            if joined:
+                return joined
+    return ""
+
+
 def compact_context(ctx: dict) -> str:
-    p = ctx.get("profile", {}) or {}
+    ctx = ctx if isinstance(ctx, dict) else {}
+    p = ctx.get("profile") if isinstance(ctx.get("profile"), dict) else {}
     lines = [
-        f"Name: {p.get('name','')}",
-        f"Title: {p.get('title','')}",
-        f"Location: {p.get('location','')}",
-        f"Intro: {p.get('intro','')}",
-        f"About: {p.get('about','')}",
-        "Skills: " + ", ".join(s.get("name", "") for s in ctx.get("skills", [])[:25]),
+        f"Name: {_field(p, 'name')}",
+        f"Title: {_field(p, 'title', 'headline')}",
+        f"Location: {_field(p, 'location')}",
+        f"Intro: {_field(p, 'intro', 'tagline')}",
+        f"About: {_field(p, 'about', 'summary', 'bio')}",
+        "Skills: " + ", ".join(filter(None, (_field(s) for s in ctx.get("skills", [])[:25]))),
     ]
     for e in ctx.get("experience", [])[:6]:
-        lines.append(f"Experience: {e.get('role','')} at {e.get('company','')} ({e.get('start','')}-{e.get('end','')}). {e.get('description','')}")
+        lines.append(f"Experience: {_field(e, 'role', 'title')} at {_field(e, 'company', 'org')} ({_field(e, 'start')}-{_field(e, 'end')}). {_field(e, 'description', 'desc', 'details')}")
     for e in ctx.get("projects", [])[:6]:
-        lines.append(f"Project: {e.get('name','')} — {e.get('tagline','')} [{', '.join(e.get('tech', []))}] {e.get('description','')}")
+        lines.append(f"Project: {_field(e, 'name', 'title')} — {_field(e, 'tagline', 'subtitle')} [{_field(e, 'tech', 'tags', 'stack')}] {_field(e, 'description', 'desc')}")
     for e in ctx.get("education", [])[:3]:
-        lines.append(f"Education: {e.get('degree','')}, {e.get('school','')} ({e.get('start','')}-{e.get('end','')}). {e.get('details','')}")
+        lines.append(f"Education: {_field(e, 'degree')}, {_field(e, 'school')} ({_field(e, 'start')}-{_field(e, 'end')}). {_field(e, 'details', 'description')}")
     for c in ctx.get("certifications", [])[:5]:
-        lines.append(f"Certification: {c.get('name','')} — {c.get('issuer','')} {c.get('year','')}")
+        lines.append(f"Certification: {_field(c, 'name', 'title')} — {_field(c, 'issuer', 'org')} {_field(c, 'year', 'date')}")
     for a in ctx.get("achievements", [])[:5]:
-        lines.append(f"Achievement: {a.get('title','')} — {a.get('detail','')} {a.get('year','')}")
-    target = ctx.get("target") or {}
+        lines.append(f"Achievement: {_field(a, 'title', 'name')} — {_field(a, 'detail', 'description')} {_field(a, 'year')}")
+    target = ctx.get("target") if isinstance(ctx.get("target"), dict) else {}
     if target:
-        lines.append(f"TARGET FIELD: {target.get('field','')} — current value: {target.get('value','')}")
+        lines.append(f"TARGET FIELD: {_field(target, 'field')} — current value: {_field(target, 'value')}")
     return "\n".join(l for l in lines if l.split(": ", 1)[-1].strip())
 
 
