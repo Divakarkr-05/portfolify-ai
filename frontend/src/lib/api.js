@@ -96,6 +96,20 @@ export const api = {
     return request("/api/publish", { method: "POST", body: JSON.stringify({ slug, data, editKey: editKey || "" }) });
   },
 
+  async exportPdf(data) {
+    const res = await fetch(`${base()}/api/export/pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data }),
+    });
+    if (!res.ok) {
+      let msg = `PDF export failed (${res.status})`;
+      try { const j = await res.json(); if (j?.detail) msg = j.detail; } catch { /* non-JSON error body */ }
+      throw new Error(msg);
+    }
+    return res.blob();
+  },
+
   async unpublish(slug, editKey) {
     return request("/api/unpublish", { method: "POST", body: JSON.stringify({ slug, editKey: editKey || "" }) });
   },

@@ -142,13 +142,13 @@ def open_template_step(page):
 
 def test_template_marketplace_browses_and_filters(page):
     open_template_step(page)
-    assert page.locator(".tm-card").count() >= 18, "marketplace should offer 18+ templates"
+    assert page.locator(".tm-card").count() >= 20, "marketplace should offer 20+ templates"
     assert page.locator(".tm-featured .tm-card").count() >= 4, "featured rail missing"
     assert page.locator(".tm-cat-chip").count() >= 10, "category filters missing"
-    assert page.locator(".tm-live").count() >= 18, "template thumbnails are not live renders"
+    assert page.locator(".tm-live").count() >= 20, "template thumbnails are not live renders"
     page.locator(".tm-cat-chip", has_text="Photography Portfolio").click()
     page.wait_for_timeout(400)
-    assert page.locator(".tm-card").count() == 2
+    assert page.locator(".tm-card").count() == 3
     page.locator(".tm-cat-chip", has_text="All").first.click()
     page.locator('input[aria-label="Search templates"]').fill("terminal")
     page.wait_for_timeout(400)
@@ -316,3 +316,51 @@ def test_inspiration_captures_palette(page):
     assert stored[0]["name"] == f"{name} palette", stored[0]
     assert stored[0]["source"] == "Inspiration"
     assert stored[0]["bg"].startswith("#") and len(stored[0]["bg"]) == 7
+
+
+def open_editor(page):
+    seed(page)
+    page.goto(BASE + "/#/app/editor/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    assert page.locator(".canvas-frame").count() == 1
+
+
+def test_editor_tablet_preview_background_and_history(page):
+    open_editor(page)
+    page.get_by_role("button", name="Tablet").click()
+    page.wait_for_timeout(300)
+    assert page.locator(".canvas-frame.tablet").count() == 1
+    page.get_by_role("tab", name="Design").click()
+    page.get_by_role("button", name="Background Paper").click()
+    page.wait_for_timeout(400)
+    bg = page.locator(".canvas-frame .pf-scroll").first.evaluate("el => el.style.getPropertyValue('--pf-bg')")
+    assert bg.strip().lower() == "#f7f1e6"
+    page.get_by_role("button", name="Undo").click()
+    page.wait_for_timeout(400)
+    bg = page.locator(".canvas-frame .pf-scroll").first.evaluate("el => el.style.getPropertyValue('--pf-bg')")
+    assert bg.strip().lower() != "#f7f1e6"
+    page.get_by_role("button", name="Redo").click()
+    page.wait_for_timeout(400)
+    bg = page.locator(".canvas-frame .pf-scroll").first.evaluate("el => el.style.getPropertyValue('--pf-bg')")
+    assert bg.strip().lower() == "#f7f1e6"
+
+
+def test_editor_removes_and_readds_sections(page):
+    open_editor(page)
+    page.get_by_role("tab", name="Sections").click()
+    page.wait_for_timeout(300)
+    before = page.locator(".section-list-item").count()
+    page.locator('button[aria-label^="Remove "]').first.click()
+    page.wait_for_timeout(300)
+    assert page.locator(".section-list-item").count() == before - 1
+    page.get_by_role("button", name="Undo").click()
+    page.wait_for_timeout(300)
+    assert page.locator(".section-list-item").count() == before
+
+
+def test_editor_exports_a_pdf(page):
+    open_editor(page)
+    with page.expect_download(timeout=20000) as dl:
+        page.get_by_role("button", name="Export PDF").click()
+    download = dl.value
+    assert download.suggested_filename.endswith(".pdf")

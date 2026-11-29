@@ -986,6 +986,7 @@ export function Portfolio({ p, className = "" }) {
     "--pf-accent": d.accent,
     "--pf-scale": d.scale,
     ...(d.headingFont ? { "--pf-heading": d.headingFont } : {}),
+    ...(d.bodyFont ? { "--pf-body": d.bodyFont } : {}),
     ...(d.radius ? { "--pf-r-sm": d.radius.sm, "--pf-r-md": d.radius.md, "--pf-r-lg": d.radius.lg } : {}),
   };
   const layout = d.layout || p.theme;

@@ -1140,6 +1140,164 @@ class BackupPayload(BaseModel):
     data: dict
 
 
+class PdfPayload(BaseModel):
+    data: dict = Field(default_factory=dict)
+
+
+THEME_ACCENTS = {
+    "minimal-dark": "#e9a93f", "minimal-light": "#b4552d", "creative-dev": "#c8c620",
+    "corporate": "#b8863b", "modern-glass": "#8f7cf6",
+}
+
+
+def _pdf_text(value: Any, limit: int = 4000) -> str:
+    return clean_str(value, limit).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+@app.post("/api/export/pdf")
+def export_pdf(payload: PdfPayload):
+    """Render the portfolio as a real, downloadable one-to-three page PDF résumé."""
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
+    except ImportError:  # pragma: no cover - dependency missing
+        raise HTTPException(status_code=503, detail="PDF export is unavailable on this server.")
+
+    d = payload.data or {}
+    if not isinstance(d, dict):
+        raise HTTPException(status_code=400, detail="Send a portfolio object as {data: {...}}.")
+    prof = d.get("profile") or {}
+    name = _pdf_text(prof.get("name"), 120) or "Your Name"
+    title = _pdf_text(prof.get("title"), 160)
+    design = d.get("design") or {}
+    accent_hex = _pdf_text(design.get("accent"), 9) if design.get("accent") else THEME_ACCENTS.get(str(d.get("theme")), "#b8863b")
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent_hex):
+        accent_hex = "#b8863b"
+    accent = colors.HexColor(accent_hex)
+    ink = colors.HexColor("#1c1b19")
+    muted = colors.HexColor("#5f5b54")
+    line = colors.HexColor("#d8d2c6")
+
+    base = ParagraphStyle("base", fontName="Helvetica", fontSize=9.5, leading=14, textColor=ink)
+    small = ParagraphStyle("small", parent=base, fontSize=8.5, leading=12, textColor=muted)
+    h1 = ParagraphStyle("h1", fontName="Helvetica-Bold", fontSize=25, leading=28, textColor=ink, spaceAfter=2)
+    h2 = ParagraphStyle("h2", fontName="Helvetica-Bold", fontSize=8.5, leading=11, textColor=accent, spaceBefore=2)
+    item = ParagraphStyle("item", parent=base, fontName="Helvetica-Bold", fontSize=10.5, leading=13)
+    body = ParagraphStyle("body", parent=base, spaceAfter=4)
+
+    story: list[Any] = [Paragraph(name, h1)]
+    if title:
+        story.append(Paragraph(title, ParagraphStyle("t", parent=base, fontSize=11.5, leading=15, textColor=accent)))
+    meta = [v for v in [prof.get("email"), prof.get("phone"), prof.get("location")] if v]
+    link_bits = [str(l.get("label")) for l in (prof.get("links") or []) if isinstance(l, dict) and l.get("label")]
+    if meta or link_bits:
+        story.append(Spacer(1, 4))
+        story.append(Paragraph("  ·  ".join(_pdf_text(v, 200) for v in meta + link_bits), small))
+    story.append(Spacer(1, 8))
+    story.append(HRFlowable(width="100%", thickness=1, color=line, spaceAfter=10))
+
+    def section(label: str) -> None:
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(label.upper(), h2))
+        story.append(HRFlowable(width="100%", thickness=0.6, color=line, spaceBefore=2, spaceAfter=7))
+
+    def bullets(items: list[str]) -> None:
+        for b in items:
+            if b:
+                story.append(Paragraph(f"• {_pdf_text(b, 600)}", body))
+
+    def paragraphs(text: str) -> None:
+        for para in re.split(r"\n\s*\n|\n", _pdf_text(text, 4000)):
+            if para.strip():
+                story.append(Paragraph(para.strip(), body))
+
+    if prof.get("about") or prof.get("intro"):
+        section("Profile")
+        paragraphs(prof.get("about") or prof.get("intro"))
+
+    skills = [s for s in (d.get("skills") or []) if isinstance(s, dict) and s.get("name")]
+    if skills:
+        section("Skills")
+        story.append(Paragraph("  ·  ".join(_pdf_text(s.get("name"), 80) for s in skills), body))
+
+    projects = [x for x in (d.get("projects") or []) if isinstance(x, dict) and x.get("name")]
+    if projects:
+        section("Projects")
+        for pr in projects:
+            story.append(Paragraph(_pdf_text(pr.get("name"), 160), item))
+            sub = "  ·  ".join(_pdf_text(v, 80) for v in [pr.get("role"), pr.get("year")] if v)
+            if pr.get("url"):
+                sub = (sub + "  ·  " if sub else "") + _pdf_text(pr.get("url"), 200)
+            if sub:
+                story.append(Paragraph(sub, small))
+            if pr.get("description"):
+                story.append(Paragraph(_pdf_text(pr.get("description"), 900), body))
+            if pr.get("tech"):
+                tech = pr.get("tech")
+                story.append(Paragraph("Tech: " + _pdf_text(", ".join(tech) if isinstance(tech, list) else tech, 200), small))
+            story.append(Spacer(1, 4))
+
+    experience = [x for x in (d.get("experience") or []) if isinstance(x, dict)]
+    if experience:
+        section("Experience")
+        for ex in experience:
+            role = _pdf_text(ex.get("role"), 160) or "Role"
+            company = _pdf_text(ex.get("company"), 160)
+            story.append(Paragraph(f"{role}{' — ' + company if company else ''}", item))
+            when = " – ".join(_pdf_text(v, 40) for v in [ex.get("start"), ex.get("end")] if v)
+            if when:
+                story.append(Paragraph(when, small))
+            if ex.get("description"):
+                story.append(Paragraph(_pdf_text(ex.get("description"), 900), body))
+            story.append(Spacer(1, 4))
+
+    education = [x for x in (d.get("education") or []) if isinstance(x, dict)]
+    if education:
+        section("Education")
+        for ed in education:
+            story.append(Paragraph(_pdf_text(ed.get("degree") or ed.get("school"), 200), item))
+            bits = [v for v in [ed.get("school") if ed.get("degree") else "", ed.get("year"), ed.get("grade")] if v]
+            if bits:
+                story.append(Paragraph("  ·  ".join(_pdf_text(v, 120) for v in bits), small))
+            story.append(Spacer(1, 3))
+
+    certs = [x for x in (d.get("certifications") or []) if isinstance(x, dict) and (x.get("name") or x.get("title"))]
+    if certs:
+        section("Certifications")
+        bullets([f"{c.get('name') or c.get('title')}{' — ' + str(c.get('issuer')) if c.get('issuer') else ''}{' (' + str(c.get('year')) + ')' if c.get('year') else ''}" for c in certs])
+
+    awards = [x for x in (d.get("achievements") or []) if isinstance(x, dict) and (x.get("title") or x.get("name"))]
+    if awards:
+        section("Achievements")
+        bullets([f"{a.get('title') or a.get('name')}{' — ' + str(a.get('description')) if a.get('description') else ''}" for a in awards])
+
+    buf = io.BytesIO()
+
+    def footer(canvas, _doc):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 7.5)
+        canvas.setFillColor(muted)
+        canvas.drawString(18 * mm, 10 * mm, "Generated with Portfolify AI")
+        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {canvas.getPageNumber()}")
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(
+        buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
+        topMargin=16 * mm, bottomMargin=18 * mm,
+        title=f"{name} — Résumé", author=name, creator="Portfolify AI",
+    )
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    pdf = buf.getvalue()
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "resume"
+    return Response(
+        content=pdf, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{slug}-resume.pdf"', "Cache-Control": "no-store"},
+    )
+
+
 @app.post("/api/backup")
 def save_backup(request: Request, payload: BackupPayload) -> dict:
     rate_limit(request, "backup", limit=12)

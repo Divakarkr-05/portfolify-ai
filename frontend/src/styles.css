@@ -1433,3 +1433,10 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 .tm-specs dd { font-size: 11.5px; color: var(--paper-2); text-align: right; text-transform: capitalize; }
 .tm-swatches { display: inline-flex; gap: 4px; }
 .tm-swatches i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); display: block; }
+
+/* editor: tablet preview, background preset, remove-section */
+.canvas-frame.tablet { width: 834px; max-width: 100%; border-radius: 14px; border: 6px solid #1a1a1e; overflow-y: auto; height: min(880px, calc(100dvh - 56px - 120px)); }
+.canvas-frame.tablet .pf-scroll { height: 100%; }
+.swatch.theme-swatch { background: linear-gradient(135deg, #f4f0e8 0 50%, #14141a 50% 100%); }
+.mini-icon.remove:hover { color: var(--clay); background: var(--clay-dim); }
+.design-row select { width: 100%; background: var(--ink-2, #141416); color: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 12.5px; }

@@ -14,11 +14,11 @@ import {
   CertificatesPanel,
 } from "./Editors.jsx";
 import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
-import { THEMES, ACCENTS, FONT_STACKS, themeById, THEME_COUNT, randomVariant } from "../lib/themes.js";
+import { THEMES, ACCENTS, FONT_STACKS, BACKGROUND_PRESETS, themeById, THEME_COUNT, randomVariant } from "../lib/themes.js";
 import { ThemeBrowser, ThemeGalleryModal } from "./ThemeGallery.jsx";
 import StyleCapture from "./StyleCapture.jsx";
 import { useRoomTotal } from "../lib/customPalettes.js";
-import { auditPortfolio, SECTION_DEFS } from "../lib/profile.js";
+import { auditPortfolio, SECTION_DEFS, uid } from "../lib/profile.js";
 import { api } from "../lib/api.js";
 import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
 import { exportPortfolioHtml } from "../lib/publish.js";
@@ -72,9 +72,11 @@ export default function Editor({ id, onExit }) {
   const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [history, setHistory] = useState([]);
+  const [future, setFuture] = useState([]);
   const [dragId, setDragId] = useState(null);
   const [pub, setPub] = useState({ status: existing?.status === "published" ? "published" : "idle", url: existing?.publishedUrl || "", error: "" });
   const [health, setHealth] = useState(null);
+  const [pdfState, setPdfState] = useState("idle");
 
   useEffect(() => {
     api.health().then(setHealth);
@@ -111,7 +113,10 @@ export default function Editor({ id, onExit }) {
   }
 
   const update = (patch, snapshot = true) => {
-    if (snapshot) setHistory((h) => [...h.slice(-19), p]);
+    if (snapshot) {
+      setHistory((h) => [...h.slice(-29), p]);
+      setFuture([]);
+    }
     setP({ ...p, ...patch });
   };
 
@@ -119,20 +124,49 @@ export default function Editor({ id, onExit }) {
     const prev = history[history.length - 1];
     if (!prev) return;
     setHistory((h) => h.slice(0, -1));
+    setFuture((f) => [p, ...f].slice(0, 30));
     setP(prev);
     toast("Reverted one step", "info");
   };
 
+  const redo = () => {
+    const next = future[0];
+    if (!next) return;
+    setFuture((f) => f.slice(1));
+    setHistory((h) => [...h.slice(-29), p]);
+    setP(next);
+    toast("Restored one step", "info");
+  };
+
   const resetDesign = () => {
-    setHistory((h) => [...h.slice(-19), p]);
+    setHistory((h) => [...h.slice(-29), p]);
+    setFuture([]);
     setP({ ...p, design: { accent: "", headingFont: "default", radius: "default", density: "default", scale: 1 } });
     toast("Design reset to the theme defaults", "info");
   };
 
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (key === "y") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const audit = auditPortfolio(p);
 
   const applySuggestion = (task, value) => {
-    setHistory((h) => [...h.slice(-19), p]);
+    setHistory((h) => [...h.slice(-29), p]);
+    setFuture([]);
     if (task === "headline") setP({ ...p, profile: { ...p.profile, title: value.replace(/^["“]|["”]$/g, "").slice(0, 120) } });
     else if (task === "about") setP({ ...p, profile: { ...p.profile, about: value } });
     else if (task === "summary") setP({ ...p, profile: { ...p.profile, intro: value } });
@@ -189,6 +223,38 @@ export default function Editor({ id, onExit }) {
     }
   }
 
+  async function doExportPdf() {
+    setPdfState("working");
+    try {
+      const blob = await api.exportPdf(p);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(p.name || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "portfolio"}-resume.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast("PDF résumé downloaded", "ok");
+      logActivity("export", `Exported “${p.name}” as a PDF résumé`);
+    } catch (err) {
+      toast(err.message || "PDF export failed — try Export HTML instead", "err");
+    } finally {
+      setPdfState("idle");
+    }
+  }
+
+  function addSection(def) {
+    update({ sections: [...p.sections, { id: uid("sec"), type: def.type, label: def.label, visible: true }] });
+    toast(`“${def.label}” section added`, "ok");
+  }
+
+  function removeSection(id) {
+    const s = p.sections.find((x) => x.id === id);
+    update({ sections: p.sections.filter((x) => x.id !== id) });
+    toast(`“${s?.label || "Section"}” removed — undo with Ctrl+Z`, "info");
+  }
+
   function moveSection(idx, dir) {
     const sections = [...p.sections];
     const target = idx + dir;
@@ -233,10 +299,13 @@ export default function Editor({ id, onExit }) {
 
         <div className="segmented" style={{ marginRight: 4 }}>
           <button className={device === "desktop" ? "active" : ""} onClick={() => setDevice("desktop")} title="Desktop preview"><Icon name="monitor" size={14} />Desktop</button>
+          <button className={device === "tablet" ? "active" : ""} onClick={() => setDevice("tablet")} title="Tablet preview"><Icon name="tablet" size={14} />Tablet</button>
           <button className={device === "mobile" ? "active" : ""} onClick={() => setDevice("mobile")} title="Mobile preview"><Icon name="mobile" size={14} />Mobile</button>
         </div>
-        <button className="icon-btn bordered" onClick={undo} disabled={!history.length} title="Undo last change" aria-label="Undo"><Icon name="undo" size={16} /></button>
+        <button className="icon-btn bordered" onClick={undo} disabled={!history.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" size={16} /></button>
+        <button className="icon-btn bordered" onClick={redo} disabled={!future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" size={16} /></button>
         <button className="icon-btn bordered" onClick={() => navigate(`/preview/p/${p.id}`)} title="Open full-page preview" aria-label="Full preview"><Icon name="eye" size={16} /></button>
+        <button className="icon-btn bordered" onClick={doExportPdf} disabled={pdfState === "working"} title="Export a PDF résumé" aria-label="Export PDF"><Icon name="file" size={16} /></button>
         <button className="btn btn-ghost btn-sm" onClick={doExport}><Icon name="download" size={14} />Export HTML</button>
         <button className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)}>
           <Icon name={p.status === "published" ? "refresh" : "rocket"} size={14} />
@@ -337,6 +406,40 @@ export default function Editor({ id, onExit }) {
                 </div>
 
                 <div className="design-row">
+                  <label>Body typeface</label>
+                  <select
+                    value={p.design.bodyFont || "default"}
+                    aria-label="Body typeface"
+                    onChange={(e) => update({ design: { ...p.design, bodyFont: e.target.value } })}
+                    style={{ width: "100%" }}
+                  >
+                    {Object.entries(FONT_STACKS).map(([key, f]) => (
+                      <option key={key} value={key}>{f ? `${f.label} — ${f.meta}` : "Theme default"}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="design-row">
+                  <label>Background</label>
+                  <div className="swatches">
+                    {BACKGROUND_PRESETS.map((b) => (
+                      <button
+                        key={b.id || "theme"}
+                        className={`swatch ${(p.design.background || "") === (b.color || "") ? "active" : ""} ${!b.color ? "theme-swatch" : ""}`}
+                        style={b.color ? { background: b.color } : undefined}
+                        onClick={() => update({ design: { ...p.design, background: b.color || "" } })}
+                        title={b.label}
+                        aria-label={`Background ${b.label}`}
+                      />
+                    ))}
+                    <span className="swatch custom" title="Custom background colour">
+                      <input type="color" value={p.design.background || "#101014"} onInput={(e) => update({ design: { ...p.design, background: e.target.value } }, false)} aria-label="Custom background colour" />
+                    </span>
+                  </div>
+                  <span className="field-hint">Text colours adapt automatically to light or dark backgrounds.</span>
+                </div>
+
+                <div className="design-row">
                   <label>Corner radius</label>
                   <div className="segmented">
                     {[["default", "Theme"], ["sharp", "Sharp"], ["soft", "Soft"]].map(([v, l]) => (
@@ -380,6 +483,7 @@ export default function Editor({ id, onExit }) {
                     </button>
                     <button className="mini-icon" onClick={() => moveSection(i, -1)} disabled={i === 0} aria-label="Move up"><Icon name="chevronDown" size={13} style={{ transform: "rotate(180deg)" }} /></button>
                     <button className="mini-icon" onClick={() => moveSection(i, 1)} disabled={i === p.sections.length - 1} aria-label="Move down"><Icon name="chevronDown" size={13} /></button>
+                    <button className="mini-icon remove" onClick={() => removeSection(s.id)} title="Remove section" aria-label={`Remove ${s.label || s.type} section`}><Icon name="trash" size={12} /></button>
                   </div>
                 ))}
                 <div className="divider" style={{ margin: "14px 0" }} />
@@ -392,6 +496,23 @@ export default function Editor({ id, onExit }) {
                   ))}
                   {!hiddenCount && <span className="field-hint">All sections are visible.</span>}
                 </div>
+                {(() => {
+                  const used = new Set(p.sections.map((s) => s.type));
+                  const missing = SECTION_DEFS.filter((d) => !used.has(d.type));
+                  if (!missing.length) return null;
+                  return (
+                    <>
+                      <div className="field-hint" style={{ margin: "14px 0 8px" }}>Add a new section:</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {missing.map((d) => (
+                          <button key={d.type} className="chip" style={{ cursor: "pointer" }} onClick={() => addSection(d)}>
+                            <Icon name={d.icon} size={11} />{d.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
                 <button className="btn btn-quiet btn-sm btn-block mt-24" onClick={() => setDeleteOpen(true)} style={{ color: "var(--clay)" }}>
                   <Icon name="trash" size={13} />Delete this portfolio
                 </button>
@@ -403,18 +524,18 @@ export default function Editor({ id, onExit }) {
         <div className="editor-canvas">
           <div className="canvas-toolbar">
             <span className="chip"><span className="dot" style={{ background: "var(--amber)" }} />{themeName}</span>
-            <span className="chip">{device === "desktop" ? "1280px desktop" : "390px mobile"}</span>
+            <span className="chip">{device === "desktop" ? "1280px desktop" : device === "tablet" ? "834px tablet" : "390px mobile"}</span>
             <span className="chip demo">{device === "mobile" ? "Responsive preview" : "Live preview"}</span>
           </div>
           <div className={`canvas-frame ${device}`}>
-            {device === "desktop" ? (
-              <Scaled designWidth={1280}>
-                <Portfolio p={p} />
-              </Scaled>
-            ) : (
+            {device === "mobile" ? (
               <div style={{ width: 390, minHeight: "100%" }}>
                 <Portfolio p={p} />
               </div>
+            ) : (
+              <Scaled designWidth={device === "tablet" ? 834 : 1280}>
+                <Portfolio p={p} />
+              </Scaled>
             )}
           </div>
         </div>

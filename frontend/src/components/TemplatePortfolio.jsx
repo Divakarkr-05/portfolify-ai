@@ -297,6 +297,68 @@ function HeroTimeline({ p, t }) {
   );
 }
 
+function HeroGallery({ p, t }) {
+  const pr = p.profile;
+  const plates = (p.projects.length ? p.projects.slice(0, 3) : p.skills.slice(0, 3).map((s) => ({ name: s.name, description: s.category || "" })));
+  return (
+    <section id="top" className="tp-hero tp-h-gallery">
+      <div className="tp-gal-top">
+        <span className="tp-kicker">{t.kicker || "Selected work"}</span>
+        <span className="tp-kicker">{pr.location || "Available worldwide"} · {new Date().getFullYear()}</span>
+      </div>
+      <h1>{nameOf(p)}</h1>
+      <div className="tp-gal-strip">
+        {plates.map((item, i) => (
+          <a key={`${item.name}-${i}`} className="tp-gal-plate" href="#projects">
+            <span className="tp-gal-num">{String(i + 1).padStart(2, "0")}</span>
+            <span className="tp-gal-mark">{pr.avatar && i === 0 ? <img src={pr.avatar} alt="" /> : <em>{String.fromCharCode(65 + i)}</em>}</span>
+            <span className="tp-gal-cap"><strong>{item.name}</strong><i>{item.description || pr.title || "Project"}</i></span>
+          </a>
+        ))}
+      </div>
+      <div className="tp-gal-foot">
+        <p>{pr.intro || pr.about || "Add a short introduction in the editor."}</p>
+        <div className="tp-row">
+          {p.projects.length > 0 && <a className="tp-btn" href="#projects">View the work <Icon name="arrowDown" size={13} /></a>}
+          {pr.email && <a className="tp-btn-ghost" href={`mailto:${pr.email}`}>Commission a project</a>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HeroIndex({ p, t }) {
+  const pr = p.profile;
+  const items = visibleSections(p);
+  return (
+    <section id="top" className="tp-hero tp-h-index">
+      <div className="tp-idx-top">
+        <span className="tp-kicker">{t.kicker || "Index"}</span>
+        <span className="tp-kicker">{new Date().getFullYear()}</span>
+      </div>
+      <h1>{nameOf(p)}</h1>
+      <p className="tp-idx-lede">{pr.intro || pr.about || pr.title}</p>
+      <ol className="tp-idx-list">
+        {items.map((s, i) => (
+          <li key={s.id}>
+            <a href={`#${s.type}`}>
+              <span className="tp-idx-n">{String(i + 1).padStart(2, "0")}</span>
+              <span className="tp-idx-l">{s.label || s.type}</span>
+              <span className="tp-idx-c">{s.type === "projects" ? `${p.projects.length} items` : s.type === "skills" ? `${p.skills.length} skills` : s.type === "experience" ? `${p.experience.length} roles` : ""}</span>
+              <Icon name="arrowUpRight" size={16} />
+            </a>
+          </li>
+        ))}
+      </ol>
+      <div className="tp-idx-foot">
+        {pr.title && <span>{pr.title}</span>}
+        {pr.email && <a href={`mailto:${pr.email}`}>{pr.email}</a>}
+        {links(pr).slice(0, 3).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
+      </div>
+    </section>
+  );
+}
+
 const HEROES = {
   split: HeroSplit,
   poster: HeroPoster,
@@ -306,6 +368,8 @@ const HEROES = {
   mosaic: HeroMosaic,
   terminal: HeroTerminal,
   timeline: HeroTimeline,
+  gallery: HeroGallery,
+  index: HeroIndex,
 };
 
 function initialsOf(p) {

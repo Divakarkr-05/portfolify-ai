@@ -289,3 +289,35 @@ def test_brand_icons_and_manifest_are_real_files(client):
     body = manifest.json()
     assert body["name"] == "Portfolify AI"
     assert {i["sizes"] for i in body["icons"]} >= {"192x192", "512x512"}
+
+
+def test_pdf_export_returns_a_real_pdf(client):
+    payload = {
+        "data": {
+            "theme": "minimal-dark",
+            "profile": {"name": "Ada Lovelace", "title": "Mathematician", "email": "ada@example.com", "about": "Pioneer of computing."},
+            "skills": [{"name": "Analytical Engine"}],
+            "projects": [{"name": "Notes", "description": "Extensive notes on the engine."}],
+            "experience": [{"role": "Analyst", "company": "Babbage & Co", "start": "1842", "end": "1843"}],
+            "education": [{"degree": "Mathematics", "school": "Private tuition", "year": "1840"}],
+            "certifications": [],
+            "achievements": [],
+        }
+    }
+    res = client.post("/api/export/pdf", json=payload)
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("application/pdf")
+    assert res.content.startswith(b"%PDF")
+    assert "attachment" in res.headers.get("content-disposition", "")
+    assert len(res.content) > 1000
+
+
+def test_pdf_export_escapes_markup_and_rejects_bad_payload(client):
+    res = client.post(
+        "/api/export/pdf",
+        json={"data": {"profile": {"name": "<b>Ada</b> & Co", "about": "Uses <script>alert(1)</script> in a sentence."}}},
+    )
+    assert res.status_code == 200
+    assert res.content.startswith(b"%PDF")
+    bad = client.post("/api/export/pdf", json={"data": "not-an-object"})
+    assert bad.status_code == 422

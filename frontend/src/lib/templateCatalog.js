@@ -226,6 +226,28 @@ const RAW = [
     font: font("sans"), radius: rad("soft"),
     popularity: 3520, added: "2026-11-20", featured: false,
   },
+  {
+    id: "aperture", name: "Aperture", kicker: "Photography portfolio",
+    blurb: "A full-width name over a contact sheet of three tall project plates.",
+    description: "Aperture is built for image-makers: a huge uppercase name, a strip of three tall plates standing in for your strongest series, and a short statement with a commission link. Work follows as a mosaic, then about and contact. Near-black canvas, warm amber highlight, sharp frames.",
+    categories: ["Photography Portfolio", "Creative Portfolio", "Freelancer Portfolio"], styles: ["Dark", "Bold", "Minimal"],
+    hero: "gallery", nav: "top", projectStyle: "mosaic", skillStyle: "chips", heading: "caps", density: "regular",
+    sections: ["projects", "about", "skills", "experience", "contact"],
+    palette: pal("aperture-amber", "Aperture Amber", "dark", "#0a0908", "#f3ede2", "#e0a03c", "#171412"),
+    font: font("grotesk"), radius: rad("sharp"),
+    popularity: 2130, added: "2026-11-26", featured: true,
+  },
+  {
+    id: "index", name: "Index", kicker: "Contents-page portfolio",
+    blurb: "A typographic contents page — your sections as a numbered index.",
+    description: "Index turns the hero into a table of contents: name and standfirst at the top, then every section listed as a numbered row with item counts and hover arrows. A side index follows you down the page. Off-white canvas, deep green accent and Fraunces headings. Ideal for researchers, consultants and writers who want structure up front.",
+    categories: ["Professional Portfolio", "Minimalist Portfolio", "Student Portfolio"], styles: ["Light", "Editorial", "Minimal"],
+    hero: "index", nav: "side", projectStyle: "list", skillStyle: "columns", heading: "plain", density: "spacious", aboutLayout: "columns",
+    sections: ["about", "experience", "projects", "education", "skills", "certifications", "achievements", "contact"],
+    palette: pal("index-forest", "Index Forest", "light", "#f8f7f2", "#1d2420", "#2f6b4f", "#222a25"),
+    font: font("fraunces"), radius: rad("sharp"),
+    popularity: 2480, added: "2026-11-27", featured: true,
+  },
 ];
 
 const FAV_KEY = "portfolify.favourites.v1";

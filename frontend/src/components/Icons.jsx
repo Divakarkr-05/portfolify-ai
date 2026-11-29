@@ -60,6 +60,8 @@ export const Icons = {
   bell: (p) => <Svg {...p}><path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" /><path d="M10.5 20a2 2 0 0 0 3 0" /></Svg>,
   refresh: (p) => <Svg {...p}><path d="M20 11a8 8 0 0 0-14.5-4M4 5v5h5M4 13a8 8 0 0 0 14.5 4M20 19v-5h-5" /></Svg>,
   undo: (p) => <Svg {...p}><path d="M9 7 4 12l5 5" /><path d="M4 12h9a6 6 0 0 1 0 12h-1" /></Svg>,
+  redo: (p) => <Svg {...p}><path d="m15 7 5 5-5 5" /><path d="M20 12h-9a6 6 0 0 0 0 12h1" /></Svg>,
+  tablet: (p) => <Svg {...p}><rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M10.5 18.5h3" /></Svg>,
   grip: (p) => <Svg {...p}><circle cx="9" cy="6" r="1.1" fill="currentColor" /><circle cx="15" cy="6" r="1.1" fill="currentColor" /><circle cx="9" cy="12" r="1.1" fill="currentColor" /><circle cx="15" cy="12" r="1.1" fill="currentColor" /><circle cx="9" cy="18" r="1.1" fill="currentColor" /><circle cx="15" cy="18" r="1.1" fill="currentColor" /></Svg>,
   clock: (p) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></Svg>,
   shield: (p) => <Svg {...p}><path d="M12 3 5 6v6c0 4.5 3 7.6 7 9 4-1.4 7-4.5 7-9V6z" /><path d="m9 12 2 2 4-4" /></Svg>,

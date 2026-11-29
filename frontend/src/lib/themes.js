@@ -133,20 +133,52 @@ export const DENSITY = {
 };
 
 /* Resolve effective design values for a portfolio */
+const lum = (hex) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+export const BACKGROUND_PRESETS = [
+  { id: "", label: "Theme", color: null },
+  { id: "ink", label: "Ink", color: "#0b0b0c" },
+  { id: "slate", label: "Slate", color: "#141821" },
+  { id: "paper", label: "Paper", color: "#f7f1e6" },
+  { id: "ivory", label: "Ivory", color: "#fffdf8" },
+  { id: "sand", label: "Sand", color: "#ece5d8" },
+];
+
 export function resolveDesign(p) {
   const t = themeById(p.theme);
   const d = p.design || {};
   const font = FONT_STACKS[d.headingFont] || null;
+  const bodyFont = FONT_STACKS[d.bodyFont] || null;
   const variantRadius = t.signature ? null : t.radius;
   const variantFont = t.signature ? null : t.font;
+  let tokens = themeTokens(t);
+  if (d.background && lum(d.background) !== null) {
+    const dark = lum(d.background) < 0.4;
+    tokens = paletteTokens({
+      mode: dark ? "dark" : "light",
+      bg: d.background,
+      ink: dark ? "#f4f0e8" : "#23221f",
+      accent: d.accent || t.accent,
+    });
+  }
   return {
     theme: t,
     layout: t.layout || t.id,
     accent: d.accent || t.accent,
     headingFont: font ? font.css : variantFont ? variantFont.css : null,
+    bodyFont: bodyFont ? bodyFont.css : null,
     radius: RADIUS[d.radius] || (variantRadius ? { sm: variantRadius.sm, md: variantRadius.md, lg: variantRadius.lg } : null),
     density: DENSITY[d.density] || null,
     scale: d.scale || 1,
-    tokens: themeTokens(t),
+    tokens,
   };
 }
