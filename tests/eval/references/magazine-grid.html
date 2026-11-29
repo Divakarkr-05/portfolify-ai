@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alex Rivera — Journal</title><style>
+body{margin:0;background:#f4f4f1;color:#141414;font-family:'Libre Baskerville',serif;font-size:15px;line-height:1.75}
+.nav{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;padding:14px 4vw;background:#f4f4f1;border-bottom:1px solid #cfcfc8}
+.nav a{color:#141414;text-decoration:none;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-left:16px}.brand{font-family:'Archivo',sans-serif;font-weight:800;margin-left:0!important}
+main{max-width:1180px;margin:0 auto;padding:0 4vw}
+.hero{padding:80px 0 50px;border-bottom:1px solid #cfcfc8}
+.hero h1{font-family:'Archivo',sans-serif;font-size:96px;line-height:.92;letter-spacing:-.05em;margin:0 0 18px;text-transform:uppercase}
+.hero p{font-size:18px;max-width:60ch;color:#3a3a36}
+section{padding:54px 0;border-bottom:1px solid #cfcfc8}
+h2{font-family:'Archivo',sans-serif;font-size:12px;text-transform:uppercase;letter-spacing:.18em;color:#1f5e4a;margin:0 0 24px}
+#projects{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}#projects h2{grid-column:1/-1}
+.card{border-top:2px solid #141414;padding-top:12px}.card h3{font-family:'Archivo',sans-serif;margin:0 0 6px;font-size:18px}.card p{margin:0;font-size:13px;color:#3a3a36}
+.tag{display:inline-block;margin-top:10px;font-family:'Archivo',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#1f5e4a}
+.row{display:grid;grid-template-columns:160px 1fr;gap:22px;padding:14px 0;border-top:1px solid #cfcfc8}.row span{font-family:'Archivo',sans-serif;font-size:11px;text-transform:uppercase;color:#1f5e4a}.row h3{margin:0 0 4px;font-size:16px;font-family:'Archivo',sans-serif}
+.skills{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px}
+@media(max-width:800px){#projects{grid-template-columns:1fr}.hero h1{font-size:52px}.row{grid-template-columns:1fr}}
+</style></head>
+<body class=""><header class="nav"><a class="brand" href="#top">ALEX RIVERA</a><nav><a href="#about">About</a><a href="#projects">Work</a><a href="#experience">Experience</a><a href="#contact">Contact</a></nav></header>
+<main><section class="hero" id="top"><h1>Alex Rivera</h1><p>Product designer and systems thinker. This page is a journal of work, process and the occasional strong opinion.</p></section><div id="root"></div></main>
+<script>
+const SECTIONS = {'about': '<section id="about"><h2>About</h2><p>I design and build digital products with a focus on clarity, craft and measurable outcomes.</p><p>Eight years across studios and product teams, from first sketch to shipped interface.</p></section>', 'projects': '<section id="projects"><h2>Selected Work</h2>\n      <article class="card"><h3>Atlas Dashboard</h3><p>A fleet analytics interface used by 12,000 operators.</p><span class="tag">Product design</span></article>\n      <article class="card"><h3>Field Notes</h3><p>Editorial system for a travel publication.</p><span class="tag">Art direction</span></article>\n      <article class="card"><h3>Signal Kit</h3><p>Open-source component library with 40 primitives.</p><span class="tag">Design systems</span></article></section>', 'experience': '<section id="experience"><h2>Experience</h2>\n      <div class="row"><span>2021 — Present</span><div><h3>Lead Product Designer · Northwind</h3><p>Owned the analytics suite and a team of four designers.</p></div></div>\n      <div class="row"><span>2018 — 2021</span><div><h3>Product Designer · Studio Nine</h3><p>Shipped onboarding for three fintech clients.</p></div></div></section>', 'skills': '<section id="skills"><h2>Skills</h2><ul class="skills"><li>Product strategy</li><li>Interaction design</li><li>Design systems</li><li>Figma</li><li>User research</li><li>Prototyping</li></ul></section>', 'contact': '<section id="contact"><h2>Contact</h2><p>Open to senior product design roles and selected collaborations.</p><p><a href="mailto:alex@example.com">alex@example.com</a></p></section>'};
+const root = document.getElementById('root');
+for (const key of ['about','projects','experience','skills','contact']) root.insertAdjacentHTML('beforeend', SECTIONS[key]);
+</script><script></script></body></html>

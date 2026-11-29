@@ -23,6 +23,11 @@ const TYPE_PATTERNS = {
   security: /\b(cyber\s*security|information security|infosec|security analyst|security engineer|penetration test\w*|soc analyst|cissp|comptia security)\b/i,
   product: /\b(product manager|product owner|product lead|roadmap|product strategy)\b/i,
   marketing: /\b(marketing|digital marketing|seo|content strateg\w*|social media|brand manager|campaigns?|growth)\b/i,
+  healthcare: /\b(nurse|nursing|clinical|healthcare|health care|physician|medical|pharmac\w*|dentist|therapist|patient care|hospital)\b/i,
+  education: /\b(teacher|teaching|educator|lecturer|professor|curriculum|school|classroom|tutor)\b/i,
+  engineering: /\b(mechanical|civil|electrical|electronics|manufacturing|structural|industrial|aerospace|automotive|robotics)\b/i,
+  finance: /\b(accountant|accounting|finance|financial analyst|audit\w*|taxation|chartered accountant|cpa|cfa)\b/i,
+  creative: /\b(photograph\w*|filmmak\w*|videograph\w*|illustrat\w*|artist|creative director|copywriter|writer|content creator|storyteller)\b/i,
   business: /\b(business analyst|consultant|consulting|operations|finance|accounting|strategy|sales)\b/i,
   software: /\b(software|developer|engineer|programmer|full[- ]?stack|frontend|backend|web|devops|cloud|sre)\b/i,
 };
@@ -37,6 +42,11 @@ const ORDERS = {
   marketing: ["about", "experience", "skills", "projects", "achievements", "education", "certifications", "leadership", "publications", "contact"],
   business: ["about", "experience", "skills", "projects", "achievements", "education", "certifications", "leadership", "contact"],
   software: ["about", "experience", "skills", "projects", "achievements", "publications", "research", "certifications", "education", "leadership", "extracurricular", "contact"],
+  healthcare: ["about", "experience", "skills", "education", "certifications", "achievements", "leadership", "extracurricular", "publications", "research", "contact"],
+  education: ["about", "experience", "skills", "education", "certifications", "achievements", "leadership", "extracurricular", "publications", "contact"],
+  engineering: ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "leadership", "publications", "contact"],
+  finance: ["about", "experience", "skills", "certifications", "education", "achievements", "projects", "leadership", "contact"],
+  creative: ["about", "projects", "experience", "skills", "achievements", "education", "certifications", "publications", "contact"],
   professional: ["about", "experience", "skills", "projects", "achievements", "education", "certifications", "leadership", "extracurricular", "contact"],
 };
 
@@ -51,8 +61,8 @@ export function classifyProfile(p = {}) {
   const title = text(pr.title).toLowerCase();
   const body = `${text(pr.title)} ${text(pr.about)} ${text(p.skills)} ${text(p.projects)} ${text(p.experience)}`.toLowerCase();
   let type = "professional";
-  const titleOrder = ["designer", "marketing", "product", "security", "research", "data", "business", "software"];
-  const bodyOrder = ["research", "data", "designer", "security", "product", "marketing", "business", "software"];
+  const titleOrder = ["designer", "marketing", "product", "security", "research", "healthcare", "education", "engineering", "finance", "data", "business", "software", "creative"];
+  const bodyOrder = ["research", "data", "designer", "security", "product", "marketing", "healthcare", "education", "engineering", "finance", "business", "software", "creative"];
   for (const key of titleOrder) {
     if (TYPE_PATTERNS[key].test(title)) { type = key; break; }
   }
@@ -81,7 +91,7 @@ export function planPortfolio(p = {}) {
   const preferred = ORDERS[key] || ORDERS.professional;
   const sections = preferred.map((section) => ({
     type: section,
-    label: section === "projects" && type === "designer" ? "Selected Work" : LABELS[section] || section,
+    label: section === "projects" && (type === "designer" || type === "creative") ? "Selected Work" : LABELS[section] || section,
     visible: hasContent(p, section),
     reason: hasContent(p, section) ? "content present" : "no content in the resume",
   }));

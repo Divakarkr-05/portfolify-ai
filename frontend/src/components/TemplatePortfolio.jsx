@@ -367,6 +367,56 @@ function HeroIndex({ p, t }) {
   );
 }
 
+/* Gradient-led hero: used when the reference measured a gradient background.
+   It reads the gradient from the root token style instead of hardcoding hues. */
+function HeroGradient({ p, t }) {
+  const pr = p.profile;
+  return (
+    <section id="top" className="tp-hero tp-h-gradient">
+      <div className="tp-grad-orb" aria-hidden="true" />
+      <div className="tp-grad-copy">
+        <span className="tp-kicker">{pr.title || t.kicker || "Portfolio"} · {pr.location || "Remote"}</span>
+        <h1>{nameOf(p)}</h1>
+        <p className="tp-lede">{pr.intro || pr.about || "Add a short introduction in the editor."}</p>
+        <div className="tp-row">
+          {pr.email && <a className="tp-btn" href={`mailto:${pr.email}`}>Get in touch <Icon name="arrowUpRight" size={13} /></a>}
+          {p.projects.length > 0 && <a className="tp-btn-ghost" href="#projects">View work</a>}
+        </div>
+      </div>
+      <div className="tp-grad-panel">
+        <div><strong>{String(p.projects.length).padStart(2, "0")}</strong><span>Projects</span></div>
+        <div><strong>{String(p.experience.length).padStart(2, "0")}</strong><span>Roles</span></div>
+        <div><strong>{String(p.skills.length).padStart(2, "0")}</strong><span>Skills</span></div>
+      </div>
+    </section>
+  );
+}
+
+/* Corporate header band: used when the reference paints the name/contact
+   block on a contrasting full-width band. */
+function HeroBand({ p, t }) {
+  const pr = p.profile;
+  const band = t.tokens?.layout?.header_band;
+  return (
+    <section id="top" className="tp-hero tp-h-band" style={band ? { background: band } : null}>
+      <div className="tp-band-head">
+        <div>
+          <span className="tp-kicker">{t.kicker || "Curriculum vitae"}</span>
+          <h1>{nameOf(p)}</h1>
+          <p>{pr.title || "Professional"}</p>
+        </div>
+        <div className="tp-band-contact">
+          {pr.email && <a href={`mailto:${pr.email}`}>{pr.email}</a>}
+          {pr.phone && <span>{pr.phone}</span>}
+          {pr.location && <span>{pr.location}</span>}
+          {links(pr).slice(0, 2).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
+        </div>
+      </div>
+      {(pr.intro || pr.about) && <p className="tp-band-summary">{pr.intro || pr.about}</p>}
+    </section>
+  );
+}
+
 const HEROES = {
   split: HeroSplit,
   poster: HeroPoster,
@@ -378,6 +428,8 @@ const HEROES = {
   timeline: HeroTimeline,
   gallery: HeroGallery,
   index: HeroIndex,
+  gradient: HeroGradient,
+  band: HeroBand,
 };
 
 function initialsOf(p) {
@@ -588,11 +640,44 @@ const SECTION_RENDERERS = {
   contact: Contact,
 };
 
+/* Measured design tokens from a reference blueprint. They are applied as CSS
+   variables so the same components can carry different design languages
+   (type scale, corners, borders, shadows, gradient, motion, density) without
+   adding a renderer per website. */
+function tokenStyle(t) {
+  const k = t?.tokens;
+  if (!k) return null;
+  const c = k.colors || {}, ty = k.typography || {}, sh = k.shape || {};
+  const lay = k.layout || {}, sp = k.spacing || {}, comp = k.components || {};
+  const gradient = c.gradient?.enabled
+    ? `linear-gradient(${Number(c.gradient.angle) || 135}deg, ${c.gradient.from}, ${c.gradient.to})`
+    : null;
+  const raw = {
+    "--pf-bg": c.bg,
+    "--pf-ink": c.ink,
+    "--pf-accent": c.accent,
+    "--pf-surface": c.surface,
+    "--tp-heading-size": ty.heading_size ? `${ty.heading_size}px` : null,
+    "--tp-body-size": ty.body_size ? `${ty.body_size}px` : null,
+    "--tp-heading-weight": ty.weight || null,
+    "--tp-tracking": ty.tracking && ty.tracking !== "normal" ? ty.tracking : null,
+    "--tp-section-pad": sp.section_padding ? `${sp.section_padding}px` : null,
+    "--tp-container": lay.container ? `${lay.container}px` : null,
+    "--tp-card-radius": comp.card_radius || (sh.radius_px != null ? `${sh.radius_px}px` : null),
+    "--tp-card-shadow": sh.shadow || comp.card_shadow ? "0 24px 60px -36px rgba(0, 0, 0, 0.6)" : "none",
+    "--tp-card-border": sh.border || comp.card_border ? "color-mix(in srgb, var(--pf-ink) 18%, transparent)" : null,
+    backgroundImage: gradient,
+    backgroundAttachment: gradient ? "scroll" : null,
+  };
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => v != null));
+}
+
 export default function TemplatePortfolio({ p }) {
   const theme = themeById(p.theme);
   const t = templateById(theme?.templateId) || templateById(p.theme) || null;
   if (!t || !p.profile) return null;
   const Hero = HEROES[t.hero] || HeroSplit;
+  const tk = t.tokens || null;
   /* User section management is authoritative: order, hidden rows and removed
      rows all come from p.sections. Template order is only a fallback for
      legacy portfolios that have never opened the Sections tab. */
@@ -603,8 +688,21 @@ export default function TemplatePortfolio({ p }) {
         .map((s) => s.type)
     : (t.sections || ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "contact"])
         .filter((k) => (k === "about" ? has.about(p) : has[k]?.(p)));
+  const tokenClasses = tk
+    ? [
+        "tp-token",
+        tk.typography?.uppercase ? "tp-token-caps" : "",
+        tk.nav?.uppercase ? "tp-token-navcaps" : "",
+        tk.layout?.timeline ? "tp-token-timeline" : "",
+        tk.motion?.enabled ? `tp-motion-${tk.motion.kind || "transition"}` : "tp-motion-none",
+      ].filter(Boolean).join(" ")
+    : "";
   return (
-    <div className={`tp tp-hero-${t.hero} tp-nav-${t.nav} tp-density-${t.density || "regular"}`}>
+    <div
+      className={`tp tp-hero-${t.hero} tp-nav-${t.nav} tp-density-${t.density || "regular"} ${tokenClasses}`}
+      style={tokenStyle(t)}
+      data-design={t.reference ? "reference" : "template"}
+    >
       <TplNav p={p} t={t} />
       <details className="pf-menu tp-mobile-menu">
         <summary aria-label="Open navigation">Menu</summary>

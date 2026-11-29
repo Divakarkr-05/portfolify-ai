@@ -123,6 +123,8 @@ export function composeReferenceTheme(blueprint, recipe, opts = {}) {
     palette,
     font,
     radius,
+    tokens: blueprint.tokens || recipe.tokens || null,
+    fidelity: blueprint.fidelity || recipe.fidelity || null,
     popularity: 0,
     added: new Date().toISOString().slice(0, 10),
     featured: false,

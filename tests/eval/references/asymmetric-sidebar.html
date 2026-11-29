@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alex Rivera — Studio</title><style>
+body{margin:0;background:#fbfaf7;color:#17161a;font-family:'Space Grotesk',sans-serif;font-size:15px;line-height:1.65}
+.rail{position:fixed;left:0;top:0;bottom:0;width:240px;border-right:1px solid #e2ded6;padding:34px 26px;display:flex;flex-direction:column;gap:40px;background:#fbfaf7;z-index:5}
+.rail .brand{font-weight:700;font-size:17px}.rail nav{display:flex;flex-direction:column;gap:12px}
+.rail nav a{color:#5c5850;text-decoration:none;font-size:13px}.rail nav a:hover{color:#e2553c}
+.rail .foot{margin-top:auto;font-size:11px;color:#8a857b;line-height:1.9}
+main{margin-left:240px;padding:0 5vw}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;min-height:78vh;padding:70px 0;border-bottom:1px solid #e2ded6}
+.hero h1{font-family:'Fraunces',serif;font-size:76px;line-height:.98;letter-spacing:-.03em;margin:0 0 20px}
+.hero p{color:#5c5850;max-width:44ch;font-size:17px}
+.portrait{aspect-ratio:4/5;background:#e9e2d6;border-radius:10px;display:grid;place-items:center;font-family:'Fraunces',serif;font-size:64px;color:#e2553c}
+section{padding:70px 0;border-bottom:1px solid #e2ded6}
+h2{font-family:'Fraunces',serif;font-size:36px;margin:0 0 26px;letter-spacing:-.02em}
+#projects{display:grid;grid-template-columns:1fr 1fr;gap:22px}#projects h2{grid-column:1/-1}
+.card{background:#fff;border:1px solid #e2ded6;border-radius:10px;padding:22px}.card h3{margin:0 0 6px;font-size:19px}.card p{color:#5c5850;font-size:13px}
+.tag{display:inline-block;margin-top:12px;color:#e2553c;font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.row{display:grid;grid-template-columns:140px 1fr;gap:24px;padding:16px 0;border-top:1px solid #e2ded6}.row span{font-size:12px;color:#8a857b}.row h3{margin:0 0 4px;font-size:16px}
+.skills{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:800px){.rail{position:static;width:auto;flex-direction:row;justify-content:space-between;border-right:0;border-bottom:1px solid #e2ded6}.rail nav{flex-direction:row;gap:10px}.rail .foot{display:none}main{margin-left:0}.hero{grid-template-columns:1fr}#projects{grid-template-columns:1fr}.hero h1{font-size:46px}}
+</style></head>
+<body class=""><aside class="rail"><div><span class="brand">Alex Rivera</span><nav><a href="#about">About</a><a href="#projects">Work</a><a href="#experience">Experience</a><a href="#contact">Contact</a></nav></div><div class="foot">alex@example.com<br>Bengaluru · IST</div></aside>
+<main><section class="hero" id="top"><div><h1>Quiet interfaces for loud problems.</h1><p>Alex Rivera is a product designer working between research, systems and front-end craft.</p></div><div class="portrait">AR</div></section>
+<section id="about"><h2>About</h2><p>I design and build digital products with a focus on clarity, craft and measurable outcomes.</p><p>Eight years across studios and product teams, from first sketch to shipped interface.</p></section>
+<section id="projects"><h2>Selected Work</h2>
+      <article class="card"><h3>Atlas Dashboard</h3><p>A fleet analytics interface used by 12,000 operators.</p><span class="tag">Product design</span></article>
+      <article class="card"><h3>Field Notes</h3><p>Editorial system for a travel publication.</p><span class="tag">Art direction</span></article>
+      <article class="card"><h3>Signal Kit</h3><p>Open-source component library with 40 primitives.</p><span class="tag">Design systems</span></article></section>
+<section id="experience"><h2>Experience</h2>
+      <div class="row"><span>2021 — Present</span><div><h3>Lead Product Designer · Northwind</h3><p>Owned the analytics suite and a team of four designers.</p></div></div>
+      <div class="row"><span>2018 — 2021</span><div><h3>Product Designer · Studio Nine</h3><p>Shipped onboarding for three fintech clients.</p></div></div></section>
+<section id="skills"><h2>Skills</h2><ul class="skills"><li>Product strategy</li><li>Interaction design</li><li>Design systems</li><li>Figma</li><li>User research</li><li>Prototyping</li></ul></section>
+<section id="contact"><h2>Contact</h2><p>Open to senior product design roles and selected collaborations.</p><p><a href="mailto:alex@example.com">alex@example.com</a></p></section></main><script></script></body></html>

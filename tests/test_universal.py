@@ -1,10 +1,10 @@
 """Universal resume understanding and content-driven structure tests.
 
-Ten structurally different synthetic resumes cover freshers, experienced
+Fifteen structurally different synthetic resumes cover freshers, experienced
 engineers, data scientists, designers, marketers, analysts, researchers,
-security professionals, product managers and non-technical profiles. They
-assert extraction, section selection, ordering and the absence of invented
-content.
+security professionals, product managers, non-technical profiles, mechanical
+engineers, nurses, accountants, teachers and photographers. They assert
+extraction, section selection, ordering and the absence of invented content.
 """
 from __future__ import annotations
 
@@ -366,7 +366,199 @@ Teach weekend reading classes.
         "must_not": ["publications", "research"],
         "name": "Divya Menon", "email": "divya.menon@example.com",
     },
+    {
+        "id": "mechanical-engineer",
+        "text": """ARJUN DESHPANDE
+Mechanical Design Engineer
+Pune, India | arjun.d@example.com | linkedin.com/in/arjund
+
+Summary
+Mechanical engineer with 6 years designing automotive and industrial components.
+
+Skills
+CAD: SolidWorks, CATIA, AutoCAD
+Analysis: FEA, ANSYS, GD&T
+
+Experience
+Senior Design Engineer at Tata Motors | 2021 - Present
+Designed mounting brackets for a new electric platform.
+• Reduced bracket weight by 8%.
+
+Design Engineer at Thermax | 2018 - 2021
+Modeled pressure vessels and prepared manufacturing drawings.
+
+Projects
+Lightweight Bracket Redesign | 2023
+Topology optimisation cut mass while keeping safety factor above 2.
+
+Education
+B.E. Mechanical Engineering, COEP Pune | 2014 - 2018
+
+Certifications
+SolidWorks Professional | Dassault Systèmes | 2019
+""",
+        "type": "engineering", "seniority": "experienced",
+        "must": ["about", "experience", "skills", "projects", "education", "certifications"],
+        "must_not": ["publications", "research"],
+        "name": "Arjun Deshpande", "email": "arjun.d@example.com",
+    },
+    {
+        "id": "nurse",
+        "text": """ANITA JOSEPH
+Registered Nurse
+Kochi, India | anita.joseph@example.com
+
+Summary
+Registered nurse with 8 years in medical-surgical and critical care units.
+
+Skills
+Clinical: Patient Care, Triage, Wound Care, Medication Administration
+Systems: Epic, Excel
+
+Experience
+Senior Staff Nurse at Amrita Hospital | 2019 - Present
+Managed a 24-bed medical ward and mentored junior nurses.
+• Introduced a handover checklist that cut missed observations.
+
+Staff Nurse at Medical Trust Hospital | 2016 - 2019
+Provided post-operative care in the surgical unit.
+
+Education
+B.Sc. Nursing, University of Kerala | 2012 - 2016
+
+Certifications
+Basic Life Support (BLS) | American Heart Association | 2023
+
+Leadership
+Infection Control Committee Member | Amrita Hospital | 2022 - Present
+Reviewed ward hygiene audits each month.
+""",
+        "type": "healthcare", "seniority": "experienced",
+        "must": ["about", "experience", "skills", "education", "certifications", "leadership"],
+        "must_not": ["publications", "research"],
+        "name": "Anita Joseph", "email": "anita.joseph@example.com",
+    },
+    {
+        "id": "accountant",
+        "text": """SANJAY KULKARNI
+Chartered Accountant
+Mumbai, India | sanjay.kulkarni@example.com
+
+Summary
+Chartered accountant with 7 years in statutory audit, GST and financial reporting.
+
+Skills
+Accounting: Tally, SAP FICO, IFRS, GST
+Analysis: Excel, Power BI
+
+Experience
+Senior Accountant at Meridian Industries | 2020 - Present
+Led monthly close for three group entities.
+• Automated reconciliation and saved two days per close.
+
+Audit Assistant at Shah & Associates | 2016 - 2020
+Prepared audit working papers for manufacturing clients.
+
+Education
+B.Com Accounting, University of Mumbai | 2012 - 2015
+
+Certifications
+Chartered Accountant | ICAI | 2016
+
+Achievements
+Best Audit Team | Shah & Associates | 2019
+Recognised for clean statutory audits.
+""",
+        "type": "finance", "seniority": "experienced",
+        "must": ["about", "experience", "skills", "certifications", "education", "achievements"],
+        "must_not": ["publications", "research"],
+        "name": "Sanjay Kulkarni", "email": "sanjay.kulkarni@example.com",
+    },
+    {
+        "id": "teacher",
+        "text": """REKHA IYER
+Secondary School Teacher
+Chennai, India | rekha.iyer@example.com
+
+Summary
+Mathematics teacher with 9 years teaching grades 8 to 12 and leading the math club.
+
+Skills
+Teaching: Curriculum Design, Lesson Planning, Classroom Management
+Tools: Google Classroom, Smart Board
+
+Experience
+Mathematics Teacher at Kendriya Vidyalaya | 2015 - Present
+Taught 180 students across five sections.
+• Raised board exam pass rates from 82% to 96%.
+
+Education
+M.Ed. Education, University of Madras | 2013 - 2015
+B.Sc. Mathematics, Stella Maris College | 2009 - 2012
+
+Certifications
+CTET | CBSE | 2014
+
+Leadership
+Math Club Coordinator | Kendriya Vidyalaya | 2018 - Present
+Organised an annual inter-school olympiad.
+
+Extracurricular
+Volunteer Tutor, Chennai Public Library | 2016 - Present
+Run weekend maths classes for underprivileged students.
+""",
+        "type": "education", "seniority": "early",
+        "must": ["about", "experience", "skills", "education", "certifications", "leadership", "extracurricular"],
+        "must_not": ["publications", "research"],
+        "name": "Rekha Iyer", "email": "rekha.iyer@example.com",
+    },
+    {
+        "id": "photographer",
+        "text": """ADIL SHEIKH
+Freelance Photographer
+Goa, India | adil.sheikh@example.com | instagram.com/adilsheikh
+
+Summary
+Documentary and product photographer working with brands and editorial clients.
+
+Skills
+Photography: Lighting, Retouching, Adobe Lightroom, Capture One
+Business: Client Relations, Studio Management
+
+Experience
+Freelance Photographer | 2018 - Present
+Shot campaigns for 20+ hospitality and lifestyle clients.
+• Published in two national travel magazines.
+
+Studio Assistant at Goa Photo Studio | 2016 - 2018
+Managed lighting setups and digital asset archives.
+
+Projects
+Coastal Stories | 2023
+A documentary series on fishing communities along the Konkan coast.
+
+Education
+BFA Photography, Goa College of Art | 2012 - 2016
+
+Achievements
+National Photography Award | 2022
+Won the documentary category for Coastal Stories.
+""",
+        "type": "creative", "seniority": "experienced",
+        "must": ["about", "projects", "experience", "skills", "education", "achievements"],
+        "must_not": ["publications", "research"],
+        "label_projects": "Selected Work",
+        "name": "Adil Sheikh", "email": "adil.sheikh@example.com",
+    },
 ]
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limit():
+    """Each test gets a fresh in-memory rate-limit bucket."""
+    api._buckets.clear()
+    yield
+    api._buckets.clear()
 
 
 def _visible(plan):

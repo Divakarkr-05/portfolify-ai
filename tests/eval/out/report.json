@@ -1,0 +1,1251 @@
+{
+  "summary": {
+    "fixtures": 10,
+    "passed": 10,
+    "browser_measured": 10,
+    "checks": 140,
+    "checks_passed": 140,
+    "mean_palette_distance": 17.9
+  },
+  "results": [
+    {
+      "fixture": "asymmetric-sidebar",
+      "url": "http://127.0.0.1:8811/asymmetric-sidebar.html",
+      "cv": "fresher-cs",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.95,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.94,
+      "blueprint": {
+        "bg": "#fbfaf7",
+        "ink": "#17161a",
+        "accent": "#e2553c",
+        "heading_family": "Fraunces",
+        "heading_size": 76,
+        "columns": 2,
+        "radius_px": 10,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "projects",
+          "about",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(251, 250, 247)",
+        "bgImage": "none",
+        "font": "Fraunces, Newsreader, Georgia, serif",
+        "h1Size": 59.28,
+        "h1Weight": "700",
+        "h1Transform": "none",
+        "cardRadius": "10px",
+        "cardShadow": "none",
+        "cardBorder": "color(srgb 0.0901961 0.0862745 0.101961 / 0.18)",
+        "projectCols": 1,
+        "sectionPadding": "70px",
+        "sections": [
+          "projects",
+          "about",
+          "skills",
+          "contact",
+          "education",
+          "certifications"
+        ],
+        "className": "tp tp-hero-split tp-nav-top tp-density-spacious tp-token tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(23, 22, 26)",
+        "pColor": "rgb(73, 72, 75)",
+        "inkVar": "#17161a",
+        "softVar": "#49484b",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "projects",
+        "about",
+        "skills",
+        "contact",
+        "education",
+        "certifications"
+      ],
+      "palette_distance": 9.9,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/asymmetric-sidebar-reference.png",
+        "generated": "tests/eval/out/asymmetric-sidebar-generated.png",
+        "tablet": "tests/eval/out/asymmetric-sidebar-tablet.png",
+        "mobile": "tests/eval/out/asymmetric-sidebar-mobile.png"
+      }
+    },
+    {
+      "fixture": "brutalist-poster",
+      "url": "http://127.0.0.1:8811/brutalist-poster.html",
+      "cv": "experienced-software",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.95,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.94,
+      "blueprint": {
+        "bg": "#f5e900",
+        "ink": "#0a0a0a",
+        "accent": "#0000ee",
+        "heading_family": "Archivo",
+        "heading_size": 168,
+        "columns": 3,
+        "radius_px": 0,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "about",
+          "intro",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(245, 233, 0)",
+        "bgImage": "none",
+        "font": "Archivo, Newsreader, Georgia, serif",
+        "h1Size": 131.04,
+        "h1Weight": "900",
+        "h1Transform": "uppercase",
+        "cardRadius": "0px",
+        "cardShadow": "rgba(0, 0, 0, 0.6) 0px 24px 60px -36px",
+        "cardBorder": "color(srgb 0.0392157 0.0392157 0.0392157 / 0.18)",
+        "projectCols": 1,
+        "sectionPadding": "60px",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact",
+          "achievements",
+          "education"
+        ],
+        "className": "tp tp-hero-poster tp-nav-top tp-density-regular tp-token tp-token-caps tp-token-navcaps tp-motion-none",
+        "overflow": 0,
+        "h2Color": "",
+        "pColor": "rgb(62, 59, 8)",
+        "inkVar": "#0a0a0a",
+        "softVar": "#3e3b08",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "projects",
+        "experience",
+        "skills",
+        "contact",
+        "achievements",
+        "education"
+      ],
+      "palette_distance": 49.3,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/brutalist-poster-reference.png",
+        "generated": "tests/eval/out/brutalist-poster-generated.png",
+        "tablet": "tests/eval/out/brutalist-poster-tablet.png",
+        "mobile": "tests/eval/out/brutalist-poster-mobile.png"
+      }
+    },
+    {
+      "fixture": "corporate-resume",
+      "url": "http://127.0.0.1:8811/corporate-resume.html",
+      "cv": "data-scientist",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.77,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": false,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": false,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "navigation_detected",
+          "layout_measured",
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.82,
+      "blueprint": {
+        "bg": "#ffffff",
+        "ink": "#1f1f1d",
+        "accent": "#b3832f",
+        "heading_family": "DM Sans",
+        "heading_size": 48,
+        "columns": 1,
+        "radius_px": 0,
+        "gradient": false,
+        "nav": "none",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(255, 255, 255)",
+        "bgImage": "none",
+        "font": "\"DM Sans\", Manrope, ui-sans-serif, sans-serif",
+        "h1Size": 37.44,
+        "h1Weight": "700",
+        "h1Transform": "none",
+        "cardRadius": "0px",
+        "cardShadow": "none",
+        "cardBorder": "rgb(228, 228, 228)",
+        "projectCols": 1,
+        "sectionPadding": "48px",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact",
+          "research",
+          "publications",
+          "education"
+        ],
+        "className": "tp tp-hero-band tp-nav-none tp-density-compact tp-token tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(31, 31, 29)",
+        "pColor": "rgb(80, 80, 79)",
+        "inkVar": "#1f1f1d",
+        "softVar": "#50504f",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "projects",
+        "experience",
+        "skills",
+        "contact",
+        "research",
+        "publications",
+        "education"
+      ],
+      "palette_distance": 3.2,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/corporate-resume-reference.png",
+        "generated": "tests/eval/out/corporate-resume-generated.png",
+        "tablet": "tests/eval/out/corporate-resume-tablet.png",
+        "mobile": "tests/eval/out/corporate-resume-mobile.png"
+      }
+    },
+    {
+      "fixture": "editorial-light",
+      "url": "http://127.0.0.1:8811/editorial-light.html",
+      "cv": "designer",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.95,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.94,
+      "blueprint": {
+        "bg": "#f7f2e8",
+        "ink": "#211d18",
+        "accent": "#a4512e",
+        "heading_family": "Newsreader",
+        "heading_size": 72,
+        "columns": 2,
+        "radius_px": 0,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "about",
+          "intro",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(247, 242, 232)",
+        "bgImage": "none",
+        "font": "Newsreader, Newsreader, Georgia, serif",
+        "h1Size": 56.16,
+        "h1Weight": "500",
+        "h1Transform": "none",
+        "cardRadius": "0px",
+        "cardShadow": "none",
+        "cardBorder": "color(srgb 0.129412 0.113725 0.0941176 / 0.18)",
+        "projectCols": 1,
+        "sectionPadding": "110px",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact",
+          "education"
+        ],
+        "className": "tp tp-hero-editorial tp-nav-top tp-density-spacious tp-token tp-token-navcaps tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(33, 29, 24)",
+        "pColor": "rgb(80, 76, 70)",
+        "inkVar": "#211d18",
+        "softVar": "#504c46",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "projects",
+        "experience",
+        "skills",
+        "contact",
+        "education"
+      ],
+      "palette_distance": 12.2,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/editorial-light-reference.png",
+        "generated": "tests/eval/out/editorial-light-generated.png",
+        "tablet": "tests/eval/out/editorial-light-tablet.png",
+        "mobile": "tests/eval/out/editorial-light-mobile.png"
+      }
+    },
+    {
+      "fixture": "gallery-image",
+      "url": "http://127.0.0.1:8811/gallery-image.html",
+      "cv": "marketer",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.85,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": false,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "navigation_detected",
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.87,
+      "blueprint": {
+        "bg": "#0a0a0a",
+        "ink": "#f2efe8",
+        "accent": "#d9a441",
+        "heading_family": "Space Grotesk",
+        "heading_size": 132,
+        "columns": 3,
+        "radius_px": 0,
+        "gradient": false,
+        "nav": "none",
+        "sections": [
+          "projects",
+          "intro",
+          "about",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(10, 10, 10)",
+        "bgImage": "none",
+        "font": "\"Space Grotesk\", Manrope, ui-sans-serif, sans-serif",
+        "h1Size": 102.96,
+        "h1Weight": "700",
+        "h1Transform": "uppercase",
+        "cardRadius": "0px",
+        "cardShadow": "none",
+        "cardBorder": "rgb(42, 42, 41)",
+        "projectCols": 1,
+        "sectionPadding": "110px",
+        "sections": [
+          "projects",
+          "about",
+          "experience",
+          "skills",
+          "contact",
+          "education",
+          "certifications"
+        ],
+        "className": "tp tp-hero-poster tp-nav-none tp-density-spacious tp-token tp-token-caps tp-motion-none",
+        "overflow": 0,
+        "h2Color": "",
+        "pColor": "rgb(196, 193, 188)",
+        "inkVar": "#f2efe8",
+        "softVar": "#c4c1bc",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "projects",
+        "about",
+        "experience",
+        "skills",
+        "contact",
+        "education",
+        "certifications"
+      ],
+      "palette_distance": 27.5,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/gallery-image-reference.png",
+        "generated": "tests/eval/out/gallery-image-generated.png",
+        "tablet": "tests/eval/out/gallery-image-tablet.png",
+        "mobile": "tests/eval/out/gallery-image-mobile.png"
+      }
+    },
+    {
+      "fixture": "gradient-saas",
+      "url": "http://127.0.0.1:8811/gradient-saas.html",
+      "cv": "business-analyst",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.98,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": true,
+          "motion_detected": false
+        },
+        "missing": [
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.96,
+      "blueprint": {
+        "bg": "#2b1055",
+        "ink": "#f4f0e8",
+        "accent": "#8b5cf6",
+        "heading_family": "Manrope",
+        "heading_size": 88,
+        "columns": 3,
+        "radius_px": 999,
+        "gradient": true,
+        "nav": "top",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(43, 16, 85)",
+        "bgImage": "linear-gradient(135deg, rgb(43, 16, 85), rgb(117, 151, 222))",
+        "font": "Manrope, Manrope, ui-sans-serif, sans-serif",
+        "h1Size": 68.64,
+        "h1Weight": "700",
+        "h1Transform": "none",
+        "cardRadius": "",
+        "cardShadow": "",
+        "cardBorder": "",
+        "projectCols": 0,
+        "sectionPadding": "120px",
+        "sections": [
+          "about",
+          "experience",
+          "skills",
+          "contact",
+          "achievements",
+          "education"
+        ],
+        "className": "tp tp-hero-gradient tp-nav-top tp-density-spacious tp-token tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(244, 240, 232)",
+        "pColor": "rgb(204, 195, 203)",
+        "inkVar": "#f4f0e8",
+        "softVar": "#ccc3cb",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "experience",
+        "skills",
+        "contact",
+        "achievements",
+        "education"
+      ],
+      "palette_distance": 31.3,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/gradient-saas-reference.png",
+        "generated": "tests/eval/out/gradient-saas-generated.png",
+        "tablet": "tests/eval/out/gradient-saas-tablet.png",
+        "mobile": "tests/eval/out/gradient-saas-mobile.png"
+      }
+    },
+    {
+      "fixture": "magazine-grid",
+      "url": "http://127.0.0.1:8811/magazine-grid.html",
+      "cv": "researcher",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.95,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.94,
+      "blueprint": {
+        "bg": "#f4f4f1",
+        "ink": "#141414",
+        "accent": "#1f5e4a",
+        "heading_family": "Archivo",
+        "heading_size": 96,
+        "columns": 3,
+        "radius_px": 0,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(244, 244, 241)",
+        "bgImage": "none",
+        "font": "Archivo, Newsreader, Georgia, serif",
+        "h1Size": 74.88,
+        "h1Weight": "700",
+        "h1Transform": "uppercase",
+        "cardRadius": "",
+        "cardShadow": "",
+        "cardBorder": "",
+        "projectCols": 0,
+        "sectionPadding": "80px",
+        "sections": [
+          "about",
+          "skills",
+          "contact",
+          "research",
+          "publications",
+          "education"
+        ],
+        "className": "tp tp-hero-poster tp-nav-top tp-density-regular tp-token tp-token-caps tp-token-navcaps tp-motion-none",
+        "overflow": 0,
+        "h2Color": "",
+        "pColor": "rgb(69, 69, 69)",
+        "inkVar": "#141414",
+        "softVar": "#454545",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "skills",
+        "contact",
+        "research",
+        "publications",
+        "education"
+      ],
+      "palette_distance": 18.1,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/magazine-grid-reference.png",
+        "generated": "tests/eval/out/magazine-grid-generated.png",
+        "tablet": "tests/eval/out/magazine-grid-tablet.png",
+        "mobile": "tests/eval/out/magazine-grid-mobile.png"
+      }
+    },
+    {
+      "fixture": "pastel-cards",
+      "url": "http://127.0.0.1:8811/pastel-cards.html",
+      "cv": "cybersecurity",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.95,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.94,
+      "blueprint": {
+        "bg": "#fdf0f5",
+        "ink": "#2a1c26",
+        "accent": "#7d5a6b",
+        "heading_family": "Poppins",
+        "heading_size": 72,
+        "columns": 2,
+        "radius_px": 24,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "about",
+          "intro",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(253, 240, 245)",
+        "bgImage": "none",
+        "font": "Poppins, Manrope, ui-sans-serif, sans-serif",
+        "h1Size": 56.16,
+        "h1Weight": "700",
+        "h1Transform": "uppercase",
+        "cardRadius": "",
+        "cardShadow": "",
+        "cardBorder": "",
+        "projectCols": 0,
+        "sectionPadding": "100px",
+        "sections": [
+          "about",
+          "experience",
+          "skills",
+          "contact",
+          "certifications",
+          "education"
+        ],
+        "className": "tp tp-hero-poster tp-nav-top tp-density-regular tp-token tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(42, 28, 38)",
+        "pColor": "rgb(88, 75, 84)",
+        "inkVar": "#2a1c26",
+        "softVar": "#584b54",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "experience",
+        "skills",
+        "contact",
+        "certifications",
+        "education"
+      ],
+      "palette_distance": 15.2,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/pastel-cards-reference.png",
+        "generated": "tests/eval/out/pastel-cards-generated.png",
+        "tablet": "tests/eval/out/pastel-cards-tablet.png",
+        "mobile": "tests/eval/out/pastel-cards-mobile.png"
+      }
+    },
+    {
+      "fixture": "terminal-dark",
+      "url": "http://127.0.0.1:8811/terminal-dark.html",
+      "cv": "product-manager",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.87,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": false,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "layout_measured",
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.88,
+      "blueprint": {
+        "bg": "#070b08",
+        "ink": "#eafff0",
+        "accent": "#7fae8b",
+        "heading_family": "JetBrains Mono",
+        "heading_size": 52,
+        "columns": 1,
+        "radius_px": 0,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(7, 11, 8)",
+        "bgImage": "none",
+        "font": "\"JetBrains Mono\", \"IBM Plex Mono\", ui-monospace, monospace",
+        "h1Size": 40.56,
+        "h1Weight": "700",
+        "h1Transform": "none",
+        "cardRadius": "0px",
+        "cardShadow": "none",
+        "cardBorder": "rgb(39, 45, 40)",
+        "projectCols": 1,
+        "sectionPadding": "54px",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact",
+          "achievements",
+          "education"
+        ],
+        "className": "tp tp-hero-terminal tp-nav-top tp-density-compact tp-token tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(234, 255, 240)",
+        "pColor": "rgb(189, 206, 194)",
+        "inkVar": "#eafff0",
+        "softVar": "#bdcec2",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 1,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "projects",
+        "experience",
+        "skills",
+        "contact",
+        "achievements",
+        "education"
+      ],
+      "palette_distance": 3.1,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/terminal-dark-reference.png",
+        "generated": "tests/eval/out/terminal-dark-generated.png",
+        "tablet": "tests/eval/out/terminal-dark-tablet.png",
+        "mobile": "tests/eval/out/terminal-dark-mobile.png"
+      }
+    },
+    {
+      "fixture": "timeline-dark",
+      "url": "http://127.0.0.1:8811/timeline-dark.html",
+      "cv": "nontechnical",
+      "method": "browser",
+      "fidelity": {
+        "method": "browser",
+        "score": 0.95,
+        "signals": {
+          "rendered_dom": true,
+          "sections_detected": true,
+          "navigation_detected": true,
+          "font_measured": true,
+          "palette_sampled": true,
+          "layout_measured": true,
+          "spacing_measured": true,
+          "mobile_measured": true,
+          "screenshot_captured": true,
+          "gradient_detected": false,
+          "motion_detected": false
+        },
+        "missing": [
+          "gradient_detected",
+          "motion_detected"
+        ],
+        "notes": [
+          "Browser-rendered DOM and computed styles were measured.",
+          "Mobile layout was measured at 390px."
+        ]
+      },
+      "confidence": 0.94,
+      "blueprint": {
+        "bg": "#140a10",
+        "ink": "#fbe8f0",
+        "accent": "#ff7aa8",
+        "heading_family": "Playfair Display",
+        "heading_size": 72,
+        "columns": 2,
+        "radius_px": 20,
+        "gradient": false,
+        "nav": "top",
+        "sections": [
+          "about",
+          "projects",
+          "experience",
+          "skills",
+          "contact"
+        ]
+      },
+      "generated": {
+        "bg": "rgb(20, 10, 16)",
+        "bgImage": "none",
+        "font": "\"Playfair Display\", Newsreader, Georgia, serif",
+        "h1Size": 56.16,
+        "h1Weight": "700",
+        "h1Transform": "none",
+        "cardRadius": "",
+        "cardShadow": "",
+        "cardBorder": "",
+        "projectCols": 0,
+        "sectionPadding": "80px",
+        "sections": [
+          "about",
+          "experience",
+          "skills",
+          "contact",
+          "education",
+          "leadership",
+          "extracurricular"
+        ],
+        "className": "tp tp-hero-editorial tp-nav-top tp-density-spacious tp-token tp-motion-none",
+        "overflow": 0,
+        "h2Color": "rgb(251, 232, 240)",
+        "pColor": "rgb(205, 188, 195)",
+        "inkVar": "#fbe8f0",
+        "softVar": "#cdbcc3",
+        "opacity": "1"
+      },
+      "responsive": {
+        "tablet": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": false
+        },
+        "mobile": {
+          "overflow": 0,
+          "cols": 0,
+          "navCollapsed": true
+        }
+      },
+      "expected_order": [
+        "about",
+        "experience",
+        "skills",
+        "contact",
+        "education",
+        "leadership",
+        "extracurricular"
+      ],
+      "palette_distance": 9.0,
+      "checks": {
+        "browser_measured": true,
+        "sections_rendered": true,
+        "background_matches": true,
+        "heading_font_matches": true,
+        "type_scale_plausible": true,
+        "gradient_preserved": true,
+        "desktop_columns": true,
+        "radius_applied": true,
+        "nav_style_matches": true,
+        "desktop_no_overflow": true,
+        "tablet_no_overflow": true,
+        "mobile_no_overflow": true,
+        "mobile_single_column": true,
+        "mobile_nav_collapsed": true
+      },
+      "passed": true,
+      "screenshots": {
+        "reference": "tests/eval/out/timeline-dark-reference.png",
+        "generated": "tests/eval/out/timeline-dark-generated.png",
+        "tablet": "tests/eval/out/timeline-dark-tablet.png",
+        "mobile": "tests/eval/out/timeline-dark-mobile.png"
+      }
+    }
+  ]
+}

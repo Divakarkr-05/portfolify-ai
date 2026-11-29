@@ -29,6 +29,11 @@ PROFILE_TYPES = {
     "security": r"\b(cyber\s*security|information security|infosec|security analyst|security engineer|penetration test\w*|soc analyst|cissp|compTIA security)\b",
     "product": r"\b(product manager|product owner|product lead|roadmap|product strategy)\b",
     "marketing": r"\b(marketing|digital marketing|seo|content strateg\w*|social media|brand manager|campaigns?|growth)\b",
+    "healthcare": r"\b(nurse|nursing|clinical|healthcare|health care|physician|medical|pharmac\w*|dentist|therapist|patient care|hospital)\b",
+    "education": r"\b(teacher|teaching|educator|lecturer|professor|curriculum|school|classroom|tutor)\b",
+    "engineering": r"\b(mechanical|civil|electrical|electronics|manufacturing|structural|industrial|aerospace|automotive|robotics)\b",
+    "finance": r"\b(accountant|accounting|finance|financial analyst|audit\w*|taxation|chartered accountant|cpa|cfa)\b",
+    "creative": r"\b(photograph\w*|filmmak\w*|videograph\w*|illustrat\w*|artist|creative director|copywriter|writer|content creator|storyteller)\b",
     "business": r"\b(business analyst|consultant|consulting|operations|finance|accounting|strategy|sales)\b",
     "software": r"\b(software|developer|engineer|programmer|full[- ]?stack|frontend|backend|web|devops|cloud|sre)\b",
 }
@@ -43,10 +48,15 @@ ORDERS = {
     "marketing": ["about", "experience", "skills", "projects", "achievements", "education", "certifications", "leadership", "publications", "contact"],
     "business": ["about", "experience", "skills", "projects", "achievements", "education", "certifications", "leadership", "contact"],
     "software": ["about", "experience", "skills", "projects", "achievements", "publications", "research", "certifications", "education", "leadership", "extracurricular", "contact"],
+    "healthcare": ["about", "experience", "skills", "education", "certifications", "achievements", "leadership", "extracurricular", "publications", "research", "contact"],
+    "education": ["about", "experience", "skills", "education", "certifications", "achievements", "leadership", "extracurricular", "publications", "contact"],
+    "engineering": ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "leadership", "publications", "contact"],
+    "finance": ["about", "experience", "skills", "certifications", "education", "achievements", "projects", "leadership", "contact"],
+    "creative": ["about", "projects", "experience", "skills", "achievements", "education", "certifications", "publications", "contact"],
     "professional": ["about", "experience", "skills", "projects", "achievements", "education", "certifications", "leadership", "extracurricular", "contact"],
 }
 
-TYPE_LABELS = {"designer": "Designer", "data": "Data & ML", "research": "Researcher", "security": "Cybersecurity", "product": "Product", "marketing": "Marketing", "business": "Business", "software": "Software", "professional": "Professional"}
+TYPE_LABELS = {"designer": "Designer", "data": "Data & ML", "research": "Researcher", "security": "Cybersecurity", "product": "Product", "marketing": "Marketing", "business": "Business", "software": "Software", "healthcare": "Healthcare", "education": "Education", "engineering": "Engineering", "finance": "Finance", "creative": "Creative", "professional": "Professional"}
 
 
 def _text(value: Any) -> str:
@@ -89,13 +99,13 @@ def classify_profile(portfolio: dict) -> tuple[str, str, list[str]]:
     # The professional title is the strongest signal. "Digital Marketing
     # Specialist" must not become a data profile just because the body
     # mentions Google Analytics.
-    for candidate in ("designer", "marketing", "product", "security", "research", "data", "business", "software"):
+    for candidate in ("designer", "marketing", "product", "security", "research", "healthcare", "education", "engineering", "finance", "data", "business", "software", "creative"):
         if re.search(PROFILE_TYPES[candidate], title):
             discipline = candidate
             evidence.append(f"title matched {candidate} vocabulary")
             break
     if discipline == "professional":
-        for candidate in ("research", "data", "designer", "security", "product", "marketing", "business", "software"):
+        for candidate in ("research", "data", "designer", "security", "product", "marketing", "healthcare", "education", "engineering", "finance", "business", "software", "creative"):
             if re.search(PROFILE_TYPES[candidate], lower):
                 discipline = candidate
                 evidence.append(f"body matched {candidate} vocabulary")
@@ -149,7 +159,7 @@ def build_content_plan(portfolio: dict) -> dict:
     for section in preferred:
         present = has_content(portfolio, section)
         label = LABELS[section]
-        if section == "projects" and discipline == "designer":
+        if section == "projects" and discipline in ("designer", "creative"):
             label = "Selected Work"
         elif section == "projects" and discipline == "data":
             label = "Projects"

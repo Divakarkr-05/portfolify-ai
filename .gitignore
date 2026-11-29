@@ -8,3 +8,6 @@ qa/
 Portfolify AI.html
 .env
 .DS_Store
+
+# Visual evaluation screenshots (regenerate with tests/eval/run_eval.py)
+tests/eval/out/*.png

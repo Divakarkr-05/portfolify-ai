@@ -31,6 +31,11 @@ export default function BlueprintPanel({ result, compact = false }) {
   const comps = bp.components || {};
   const spacing = bp.spacing || {};
   const responsive = bp.responsive || {};
+  const tokens = bp.tokens || {};
+  const fidelity = bp.fidelity || {};
+  const signals = fidelity.signals || {};
+  const measuredCount = Object.values(signals).filter(Boolean).length;
+  const signalCount = Object.keys(signals).length;
   const warnings = result.warnings || bp.warnings || [];
   const measured = bp.method === "browser";
   const method = measured ? "Browser-measured" : "Degraded static analysis";
@@ -46,6 +51,7 @@ export default function BlueprintPanel({ result, compact = false }) {
           </div>
           <p className="field-hint">
             {bp.title || bp.source_url} · confidence {Math.round((bp.confidence || 0) * 100)}%
+            {signalCount > 0 && ` · ${measuredCount}/${signalCount} signals measured`}
           </p>
         </div>
         {bp.preview && !compact && <a className="bp-shot-link" href={bp.preview} target="_blank" rel="noopener noreferrer">Open screenshot</a>}
@@ -86,6 +92,11 @@ export default function BlueprintPanel({ result, compact = false }) {
             <div className="bp-kv"><span>Spacing</span><b>{spacing.density}{spacing.section_padding ? ` · ${Math.round(spacing.section_padding)}px sections` : ""}</b></div>
             <div className="bp-kv"><span>Components</span><b>{comps.buttons?.count || 0} buttons · {comps.cards?.count || 0} cards{comps.timeline ? " · timeline" : ""}</b></div>
             <div className="bp-kv"><span>Mobile</span><b>{responsive.nav_collapse ? "menu collapses" : "nav stays"} · {responsive.mobile_columns || 1} column{responsive.overflow ? " · horizontal overflow" : ""}</b></div>
+            <div className="bp-kv"><span>Type scale</span><b>{tokens.typography?.heading_size ? `${tokens.typography.heading_size}px / ${tokens.typography.body_size || 16}px` : "not measured"}</b></div>
+            <div className="bp-kv"><span>Surface</span><b>{tokens.shape?.shadow ? "shadowed" : "flat"}{tokens.shape?.border ? " · bordered" : ""}{tokens.shape?.radius_px ? ` · ${tokens.shape.radius_px}px radius` : ""}</b></div>
+            <div className="bp-kv"><span>Background</span><b>{tokens.colors?.gradient?.enabled ? `gradient ${tokens.colors.gradient.angle}°` : "solid"}</b></div>
+            <div className="bp-kv"><span>Motion</span><b>{tokens.motion?.enabled ? tokens.motion.kind : "none detected"}</b></div>
+            <div className="bp-kv"><span>Media</span><b>{tokens.media?.images ?? 0} images{tokens.media?.hero_image ? " · hero image" : ""}</b></div>
           </div>
 
           <div className="bp-block">
@@ -106,6 +117,9 @@ export default function BlueprintPanel({ result, compact = false }) {
             <li key={i}><Icon name="info" size={12} />{w}</li>
           ))}
         </ul>
+      )}
+      {fidelity.missing?.length > 0 && (
+        <p className="field-hint">Not measured: {fidelity.missing.join(", ")}. Those tokens fall back to inferred defaults.</p>
       )}
     </div>
   );
