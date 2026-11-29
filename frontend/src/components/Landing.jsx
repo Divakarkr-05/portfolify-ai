@@ -26,7 +26,7 @@ function BrowserFrame({ p, children, url = "portfolify.ai/p/your-name", tall = f
       <div className="browser-view">
         {children || (
           <Scaled designWidth={1280} fill>
-            <Portfolio p={p} />
+            <Portfolio p={p} demo />
           </Scaled>
         )}
       </div>
@@ -95,7 +95,7 @@ function HeroVisual() {
           </div>
           <div className="browser-view">
             <Scaled designWidth={1280} fill>
-              <Portfolio p={DEMO} />
+              <Portfolio p={DEMO} demo />
             </Scaled>
           </div>
         </div>
@@ -225,7 +225,7 @@ export default function Landing() {
           <div className="demo-stage">
             <div className="browser-view">
               <Scaled designWidth={1280} fill>
-                <Portfolio p={{ ...DEMO, theme: tab }} />
+                <Portfolio p={{ ...DEMO, theme: tab }} demo />
               </Scaled>
             </div>
           </div>
@@ -429,7 +429,7 @@ export default function Landing() {
                 <div className="tpl-thumb-art" inert>
                   <LazyMount style={{ position: "absolute", inset: 0 }}>
                     <Scaled designWidth={1280} fill>
-                      <Portfolio p={{ ...DEMO, theme: t.id }} />
+                      <Portfolio p={{ ...DEMO, theme: t.id }} demo />
                     </Scaled>
                   </LazyMount>
                 </div>

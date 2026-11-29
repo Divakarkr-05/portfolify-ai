@@ -70,7 +70,8 @@ function SectionHead({ index, label, extra }) {
 /* ============================================================
    THEME 1 — MINIMAL DARK
    ============================================================ */
-function MinimalDark({ p }) {
+function MinimalDark({ p, demo = false }) {
+  const H = demo ? "h2" : "h1";
   const pr = p.profile;
   const [first, last] = splitName(displayName(p));
   let n = 0;
@@ -107,11 +108,11 @@ function MinimalDark({ p }) {
             <span className="pd-hero-sep">/</span>
             <span>{pr.title || "Professional"}</span>
           </div>
-          {pr.avatar && <div className="pd-avatar"><img src={pr.avatar} alt="" /></div>}
-          <h1 className="pd-name">
+          {pr.avatar && <div className="pd-avatar"><img src={pr.avatar} alt={`${displayName(p)} portrait`} /></div>}
+          <H className="pd-name">
             <span>{first}</span>
             {last && <span className="pd-name-last">{last}</span>}
-          </h1>
+          </H>
           <p className="pd-title">{pr.title || "Professional"}</p>
           {pr.intro && <p className="pd-intro">{pr.intro}</p>}
           <div className="pd-links">
@@ -269,7 +270,8 @@ function MinimalDark({ p }) {
 /* ============================================================
    THEME 2 — MINIMAL LIGHT
    ============================================================ */
-function MinimalLight({ p }) {
+function MinimalLight({ p, demo = false }) {
+  const H = demo ? "h2" : "h1";
   const pr = p.profile;
   const [first, last] = splitName(displayName(p));
   let n = 0;
@@ -290,10 +292,10 @@ function MinimalLight({ p }) {
       <main className="pl-main">
         <section id="top" className="pl-hero">
           <p className="pl-kicker">{pr.location || "Available worldwide"} · {pr.title || "Professional"}</p>
-          {pr.avatar && <div className="pl-avatar"><img src={pr.avatar} alt="" /></div>}
-          <h1 className="pl-name">
+          {pr.avatar && <div className="pl-avatar"><img src={pr.avatar} alt={`${displayName(p)} portrait`} /></div>}
+          <H className="pl-name">
             {first} {last && <em>{last}</em>}
-          </h1>
+          </H>
           {pr.intro && <p className="pl-intro">{pr.intro}</p>}
           <div className="pl-hero-foot">
             <div className="pl-links">
@@ -439,7 +441,8 @@ function MinimalLight({ p }) {
 /* ============================================================
    THEME 3 — CREATIVE DEVELOPER
    ============================================================ */
-function CreativeDev({ p }) {
+function CreativeDev({ p, demo = false }) {
+  const H = demo ? "h2" : "h1";
   const pr = p.profile;
   const [first, last] = splitName(displayName(p));
   const ticker = [...p.skills.map((s) => s.name), "OPEN TO WORK", "DESIGN × CODE", "LET'S BUILD"].filter(Boolean);
@@ -474,11 +477,11 @@ function CreativeDev({ p }) {
         <section id="top" className="pc-hero">
           <div className="pc-hero-copy">
             <p className="pc-kicker"><span className="pc-pill">● {pr.location || "Remote"}</span>{pr.title || "Creative developer"}</p>
-            {pr.avatar && <div className="pc-avatar"><img src={pr.avatar} alt="" /></div>}
-            <h1 className="pc-name">
+            {pr.avatar && <div className="pc-avatar"><img src={pr.avatar} alt={`${displayName(p)} portrait`} /></div>}
+            <H className="pc-name">
               <span>{first}</span>
               {last && <span className="pc-name-outline">{last}</span>}
-            </h1>
+            </H>
             {pr.intro && <p className="pc-intro">{pr.intro}</p>}
             <div className="pc-hero-actions">
               {pr.email && <a className="pc-btn" href={`mailto:${pr.email}`}>Start a conversation <Icon name="arrowUpRight" size={14} /></a>}
@@ -640,7 +643,8 @@ function CreativeDev({ p }) {
 /* ============================================================
    THEME 4 — CORPORATE PROFESSIONAL
    ============================================================ */
-function Corporate({ p }) {
+function Corporate({ p, demo = false }) {
+  const H = demo ? "h2" : "h1";
   const pr = p.profile;
   const contacts = [pr.email, pr.phone, pr.location].filter(Boolean);
 
@@ -649,9 +653,9 @@ function Corporate({ p }) {
       <header className="pco-header">
         <div className="pco-header-inner">
           <div className="pco-id">
-            {pr.avatar && <div className="pco-avatar"><img src={pr.avatar} alt="" /></div>}
+            {pr.avatar && <div className="pco-avatar"><img src={pr.avatar} alt={`${displayName(p)} portrait`} /></div>}
             <div>
-              <h1>{displayName(p)}</h1>
+              <H>{displayName(p)}</H>
               <p className="pco-title">{pr.title || "Professional"}</p>
             </div>
           </div>
@@ -792,7 +796,8 @@ function Corporate({ p }) {
 /* ============================================================
    THEME 5 — MODERN GLASS
    ============================================================ */
-function ModernGlass({ p }) {
+function ModernGlass({ p, demo = false }) {
+  const H = demo ? "h2" : "h1";
   const pr = p.profile;
   const [first, last] = splitName(displayName(p));
 
@@ -819,7 +824,7 @@ function ModernGlass({ p }) {
         <section id="top" className="pg-hero">
           <div className="pg-hero-copy">
             <span className="pg-badge"><i />{pr.location || "Open to remote"}</span>
-            <h1>{first}<br /><span>{last || pr.title}</span></h1>
+            <H>{first}<br /><span>{last || pr.title}</span></H>
             <p className="pg-title">{pr.title || "Professional"}</p>
             {pr.intro && <p className="pg-intro">{pr.intro}</p>}
             <div className="pg-actions">
@@ -828,7 +833,7 @@ function ModernGlass({ p }) {
             </div>
           </div>
           <div className="pg-hero-card">
-            <div className="pg-avatar">{pr.avatar ? <img src={pr.avatar} alt="" /> : initials(displayName(p))}</div>
+            <div className="pg-avatar">{pr.avatar ? <img src={pr.avatar} alt={`${displayName(p)} portrait`} /> : initials(displayName(p))}</div>
             <div className="pg-card-rows">
               {pr.title && <div><span>Role</span><strong>{pr.title}</strong></div>}
               {pr.location && <div><span>Based</span><strong>{pr.location}</strong></div>}
@@ -979,7 +984,7 @@ const RENDERERS = {
   "modern-glass": ModernGlass,
 };
 
-export function Portfolio({ p, className = "" }) {
+export function Portfolio({ p, className = "", demo = false }) {
   if (!p) return null;
   if (p.blueprint?.recipe) ensureReferenceTheme(p);
   const d = resolveDesign(p);
@@ -1002,7 +1007,7 @@ export function Portfolio({ p, className = "" }) {
   const Theme = RENDERERS[layout] || MinimalDark;
   return (
     <div className={`pf-scroll pf-theme-${layout} ${className}`} style={style}>
-      <Theme p={p} />
+      <Theme p={p} demo={demo} />
     </div>
   );
 }
