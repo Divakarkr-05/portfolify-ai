@@ -114,6 +114,10 @@ export const api = {
     return request("/api/unpublish", { method: "POST", body: JSON.stringify({ slug, editKey: editKey || "" }) });
   },
 
+  async deletePublished(slug, editKey) {
+    return request("/api/delete", { method: "POST", body: JSON.stringify({ slug, editKey: editKey || "" }) });
+  },
+
   async getPublished(slug) {
     return request(`/api/published/${encodeURIComponent(slug)}`);
   },

@@ -194,19 +194,37 @@ def set_published(slug: str, published: bool, edit_key: str = "") -> bool:
         conn.close()
 
 
+def delete_portfolio(slug: str, edit_key: str = "") -> bool:
+    """Delete a published record (and its views) when the edit key matches."""
+    init()
+    existing = get_portfolio(slug)
+    if not existing:
+        return False
+    if existing.get("editKey") and existing["editKey"] != edit_key:
+        raise PermissionError("This public link belongs to a different portfolio.")
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM portfolio_views WHERE slug=%s", (slug,))
+            cur.execute("DELETE FROM portfolios WHERE slug=%s", (slug,))
+            return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
 def published_portfolios() -> list[dict]:
     init()
     conn = connect()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT slug, data FROM portfolios WHERE published=1 ORDER BY updated_at DESC")
+            cur.execute("SELECT slug, data, updated_at FROM portfolios WHERE published=1 ORDER BY updated_at DESC")
             rows = cur.fetchall()
     finally:
         conn.close()
     out = []
-    for slug, raw in rows:
+    for slug, raw, updated in rows:
         try:
-            out.append({"slug": slug, "data": json.loads(raw)})
+            out.append({"slug": slug, "data": json.loads(raw), "updatedAt": updated})
         except json.JSONDecodeError:
             continue
     return out

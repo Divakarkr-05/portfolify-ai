@@ -69,6 +69,7 @@ export function emptyPortfolio(theme = "minimal-dark") {
     status: "draft",
     theme,
     design: { accent: "", headingFont: "default", radius: "default", density: "default", scale: 1 },
+    seo: { title: "", description: "", index: true },
     profile: emptyProfile(),
     skills: [],
     projects: [],
@@ -225,6 +226,7 @@ export function normalizePortfolio(raw) {
     p[k] = Array.isArray(raw?.[k]) ? raw[k] : [];
   });
   p.design = { accent: "", headingFont: "default", radius: "default", density: "default", scale: 1, ...(raw?.design || {}) };
+  p.seo = { title: "", description: "", index: true, ...(raw?.seo || {}) };
   const types = new Set((p.sections || []).map((s) => s.type));
   p.sections = (Array.isArray(raw?.sections) ? raw.sections : SECTION_DEFS.map((s) => ({ id: uid("sec"), type: s.type, label: s.label, visible: true })))
     .filter((s) => s && s.type);

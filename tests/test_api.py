@@ -45,7 +45,17 @@ class FakeStore:
         return True
 
     def published_portfolios(self):
-        return [{"slug": s, "data": r["data"]} for s, r in self.rows.items() if r["published"]]
+        return [{"slug": s, "data": r["data"], "updatedAt": r.get("updatedAt")} for s, r in self.rows.items() if r["published"]]
+
+    def delete_portfolio(self, slug, edit_key):
+        row = self.rows.get(slug)
+        if not row:
+            return False
+        if row.get("editKey") != edit_key:
+            raise PermissionError("key mismatch")
+        self.rows.pop(slug, None)
+        self.views.pop(slug, None)
+        return True
 
     def views_summary(self, slug):
         return {"views": len(self.views.get(slug, [])), "daily": [], "sources": [], "recent": []}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icons.jsx";
 import { Portfolio } from "./Portfolio.jsx";
-import { Scaled, Modal, navigate, toast, copyText, ConfirmDialog } from "./ui.jsx";
+import { Scaled, Modal, navigate, toast, copyText, ConfirmDialog, Toggle } from "./ui.jsx";
 import {
   ProfileFields,
   LinksEditor,
@@ -16,9 +16,11 @@ import {
 import { getPortfolio, savePortfolio, logActivity, deletePortfolio, useWorkspace } from "../lib/store.js";
 import { THEMES, ACCENTS, FONT_STACKS, BACKGROUND_PRESETS, themeById, THEME_COUNT, randomVariant } from "../lib/themes.js";
 import { ThemeBrowser, ThemeGalleryModal } from "./ThemeGallery.jsx";
+import SeoPanel from "./SeoPanel.jsx";
 import StyleCapture from "./StyleCapture.jsx";
 import { useRoomTotal } from "../lib/customPalettes.js";
 import { auditPortfolio, SECTION_DEFS, uid } from "../lib/profile.js";
+import { seoDefaults, seoLengthStatus } from "../lib/seo.js";
 import { api } from "../lib/api.js";
 import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
 import { exportPortfolioHtml } from "../lib/publish.js";
@@ -33,6 +35,7 @@ const CONTENT_GROUPS = [
   { id: "education", label: "Education", icon: "cap" },
   { id: "certifications", label: "Certifications", icon: "award" },
   { id: "achievements", label: "Achievements", icon: "trophy" },
+  { id: "search", label: "Search & sharing", icon: "search" },
 ];
 
 function useDebouncedSave(portfolio, setSaveState) {
@@ -202,7 +205,7 @@ export default function Editor({ id, onExit }) {
     setPub((x) => ({ ...x, status: "working" }));
     try {
       await unpublishPortfolio(p);
-      const next = { ...p, status: "draft", publishedUrl: "" };
+      const next = { ...p, status: "unpublished", publishedUrl: "" };
       setP(next);
       savePortfolio(next, { touch: false });
       setPub({ status: "idle", url: "", error: "" });
@@ -289,8 +292,8 @@ export default function Editor({ id, onExit }) {
             aria-label="Portfolio name"
             onInput={(e) => update({ name: e.target.value }, false)}
           />
-          <span className={`chip ${p.status === "published" ? "published" : "draft"}`} style={{ height: 22 }}>
-            <span className="dot" />{p.status === "published" ? "Published" : "Draft"}
+          <span className={`chip ${p.status === "published" ? "published" : "draft"}`} style={{ height: 22 }} title={p.status === "unpublished" ? "Removed from public access and sitemap" : p.status === "published" ? "Live and listed in sitemap.xml" : "Private — not on the public web"}>
+            <span className="dot" />{p.status === "published" ? (p.seo?.index === false ? "Published · noindex" : "Published · indexed") : p.status === "unpublished" ? "Unpublished" : "Draft · private"}
           </span>
         </div>
         <span className={`save-state ${saveState}`}><span className="dot" />{saveState === "saving" ? "Saving…" : "Saved locally"}</span>
@@ -309,7 +312,7 @@ export default function Editor({ id, onExit }) {
         <button className="btn btn-ghost btn-sm" onClick={doExport}><Icon name="download" size={14} />Export HTML</button>
         <button className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)}>
           <Icon name={p.status === "published" ? "refresh" : "rocket"} size={14} />
-          {p.status === "published" ? "Update live" : "Publish"}
+          {p.status === "published" ? "Update live" : p.status === "unpublished" ? "Publish again" : "Publish"}
         </button>
       </header>
 
@@ -330,7 +333,7 @@ export default function Editor({ id, onExit }) {
                 </div>
                 {CONTENT_GROUPS.map((g) => {
                   const isOpen = open[g.id];
-                  const counts = { profile: 1, links: p.profile.links.length, skills: p.skills.length, projects: p.projects.length, experience: p.experience.length, education: p.education.length, certifications: p.certifications.length, achievements: p.achievements.length };
+                  const counts = { profile: 1, links: p.profile.links.length, skills: p.skills.length, projects: p.projects.length, experience: p.experience.length, education: p.education.length, certifications: p.certifications.length, achievements: p.achievements.length, search: p.seo?.index === false ? "noindex" : "index" };
                   return (
                     <div className={`acc-group ${isOpen ? "open" : ""}`} key={g.id}>
                       <button className="acc-head" onClick={() => setOpen({ ...open, [g.id]: !isOpen })} aria-expanded={isOpen}>
@@ -354,6 +357,7 @@ export default function Editor({ id, onExit }) {
                           {g.id === "education" && <EducationEditor items={p.education} onChange={(education) => update({ education })} />}
                           {g.id === "certifications" && <CertificationsEditor items={p.certifications} onChange={(certifications) => update({ certifications }, false)} />}
                           {g.id === "achievements" && <AchievementsEditor items={p.achievements} onChange={(achievements) => update({ achievements })} />}
+                          {g.id === "search" && <SeoPanel p={p} update={update} onOpenPublish={() => setPublishOpen(true)} />}
                         </div>
                       )}
                     </div>
@@ -580,6 +584,7 @@ export default function Editor({ id, onExit }) {
               { ok: p.projects.length > 0 || p.experience.length > 0, label: "At least one project or role", warn: "The page will publish, but will look sparse without work." },
               { ok: !!p.profile.email, label: "Contact email present", warn: "Add an email so visitors can reach you." },
               { ok: !!p.slug, label: "Address available", warn: "An address will be generated from your name." },
+              { ok: !!(p.seo?.title || p.profile.title), label: "Search title ready", warn: "Add a professional title so the search result isn't generic." },
             ].map((c) => (
               <div className={`publish-check ${c.ok ? "ok" : "warn"}`} key={c.label}>
                 <span className="pc-icon"><Icon name={c.ok ? "check" : "alert"} size={10} /></span>
@@ -587,6 +592,34 @@ export default function Editor({ id, onExit }) {
               </div>
             ))}
           </div>
+
+          <div className="publish-visibility">
+            <div className="pv-head">Choose how this page is shared</div>
+            <label className={`pv-option ${p.seo?.index !== false ? "active" : ""}`}>
+              <input type="radio" name="visibility" checked={p.seo?.index !== false} onChange={() => update({ seo: { ...(p.seo || {}), index: true } }, false)} />
+              <div>
+                <strong>Publish publicly and allow Google to index it</strong>
+                <span>Anyone with the link can view it, it is listed in sitemap.xml, and search engines may show it in results. I confirm the details on this page are accurate and mine to share.</span>
+              </div>
+            </label>
+            <label className={`pv-option ${p.seo?.index === false ? "active" : ""}`}>
+              <input type="radio" name="visibility" checked={p.seo?.index === false} onChange={() => update({ seo: { ...(p.seo || {}), index: false } }, false)} />
+              <div>
+                <strong>Publish with a private link (hidden from search)</strong>
+                <span>The page works for people you send the link to, but sends <code>noindex</code> and is excluded from sitemap.xml. You can switch this later.</span>
+              </div>
+            </label>
+            <p className="field-hint" style={{ marginTop: 6 }}>
+              A <strong>draft</strong> stays private until you press publish. <strong>Unpublishing</strong> later removes the page from public access and the sitemap and returns HTTP 410 to the old link.
+            </p>
+          </div>
+
+          {p.status === "unpublished" && (
+            <div className="demo-banner mt-12">
+              <Icon name="info" size={14} />
+              <span>This portfolio is currently unpublished. Publishing again restores the same address.</span>
+            </div>
+          )}
 
           {pub.status === "published" && pub.url && (
             <>
@@ -624,9 +657,16 @@ export default function Editor({ id, onExit }) {
       {deleteOpen && (
         <ConfirmDialog
           title={`Delete “${p.name}”?`}
-          body="This removes the portfolio from this browser's workspace. If it is published, unpublish it first if you want the link to stop working."
+          body={p.status === "published" || p.status === "unpublished" ? "This removes the portfolio from this browser and permanently deletes the published page, so the link stops working and the URL leaves sitemap.xml." : "This removes the private draft from this browser. It was never published, so nothing was ever publicly accessible."}
           onClose={() => setDeleteOpen(false)}
-          onConfirm={() => {
+          onConfirm={async () => {
+            if (p.slug) {
+              try {
+                await api.deletePublished(p.slug, p.editKey);
+              } catch (err) {
+                if (err.status !== 404) toast(`Local copy removed, but the published page could not be deleted: ${err.message}`, "err");
+              }
+            }
             deletePortfolio(p.id);
             toast("Portfolio deleted", "info");
             onExit();

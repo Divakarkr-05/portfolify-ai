@@ -40,10 +40,12 @@ try:
     from . import db as store
     from . import reference as refengine
     from . import scoring
+    from . import seo
 except ImportError:  # pragma: no cover - direct script execution
     import db as store  # type: ignore
     import reference as refengine  # type: ignore
     import scoring  # type: ignore
+    import seo  # type: ignore
 
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/svg+xml", ".svg")
@@ -57,6 +59,11 @@ PUBLISHED = DATA / "published"  # legacy local files, read only when present
 VIEWS = DATA / "views"
 
 MODEL = os.getenv("PF_MODEL", "gpt-6-luna")
+# Canonical origin for sitemap, canonical and og:url tags. Set PUBLIC_BASE_URL
+# in production; the fallback is this project's configured public domain.
+DEFAULT_PUBLIC_ORIGIN = "https://portfolify-ytqmy3en.manus.space"
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+GOOGLE_SITE_VERIFICATION = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
 
 
 def ai_env() -> tuple[str, str]:
@@ -803,6 +810,22 @@ def public_base(request: Request) -> str:
     return f"{proto}://{host}"
 
 
+def seo_base(request: Request) -> str:
+    """Configured public origin for canonical URLs and the sitemap.
+
+    Production uses the configured project domain (or PUBLIC_BASE_URL); only
+    local development falls back to the request origin so tests stay on
+    localhost instead of claiming a production canonical.
+    """
+    if PUBLIC_BASE_URL:
+        return PUBLIC_BASE_URL
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc)).split(",")[0].strip().lower()
+    if host.startswith(("localhost", "127.0.0.1", "0.0.0.0", "[::1]", "testserver")):
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+        return f"{proto}://{host}"
+    return DEFAULT_PUBLIC_ORIGIN
+
+
 @app.post("/api/publish")
 def publish(request: Request, payload: PublishPayload) -> dict:
     rate_limit(request, "publish", limit=30)
@@ -970,7 +993,8 @@ def public_page(request: Request, slug: str) -> HTMLResponse:
         record = load_published(slug)
     except HTTPException as exc:
         return HTMLResponse(
-            f"""<!doctype html><html><head><meta charset="utf-8"><title>Portfolio not found</title>
+            f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="robots" content="noindex,nofollow"><title>Portfolio not found — Portfolify AI</title>
             <style>body{{background:#0a0a0b;color:#f4f0e8;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center}}
             a{{color:#e9a93f}}</style></head><body><div><h1 style="font-weight:500">This portfolio isn't available</h1>
             <p style="color:#8f8b83">{"It has been unpublished or the link is incorrect." if exc.status_code in (404, 410) else exc.detail}</p>
@@ -978,33 +1002,52 @@ def public_page(request: Request, slug: str) -> HTMLResponse:
             status_code=exc.status_code,
         )
     if not record.get("published"):
-        return HTMLResponse("<h1>This portfolio has been unpublished.</h1>", status_code=410)
+        return HTMLResponse(
+            """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="robots" content="noindex,nofollow"><title>Portfolio unpublished — Portfolify AI</title>
+            <style>body{background:#0a0a0b;color:#f4f0e8;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center}
+            a{color:#e9a93f}</style></head><body><div><h1 style="font-weight:500">This portfolio has been unpublished.</h1>
+            <p style="color:#8f8b83">The author removed this page from public view.</p><p><a href="/">Go to Portfolify AI</a></p></div></body></html>""",
+            status_code=410,
+        )
     data = record["data"]
-    name = (data.get("profile", {}) or {}).get("name") or "Portfolio"
-    title = (data.get("profile", {}) or {}).get("title") or "Portfolio"
-    about = ((data.get("profile", {}) or {}).get("about") or (data.get("profile", {}) or {}).get("intro") or "")[:180]
+    base = seo_base(request)
+    canonical = f"{base}/p/{slug}"
+    image = f"{base}/api/og/{slug}.png"
+    metadata = seo.head_metadata(
+        data, slug=slug, canonical=canonical, image=image, verification=GOOGLE_SITE_VERIFICATION
+    )
+    snapshot = seo.static_portfolio_html(data, canonical=canonical, slug=slug, base=base)
     safe = json.dumps(data).replace("</", "<\\/")
     html = f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(name)} — {escape(title)}</title>
-<meta name="description" content="{escape(about)}">
-<meta property="og:title" content="{escape(name)} — {escape(title)}">
-<meta property="og:description" content="{escape(about)}">
-<meta property="og:type" content="profile">
-<meta property="og:image" content="{public_base(request)}/api/og/{slug}.png">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="{escape(name)} — {escape(title)}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="{public_base(request)}/api/og/{slug}.png">
+{metadata}
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Space+Grotesk:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
-<script>window.__PORTFOLIO__={safe};window.__PF_SLUG__={json.dumps(slug)};</script>
-</head><body><div id="root"></div><script src="/app.js"></script>
+<style>
+.pf-js .pf-static-shell{{display:none}}
+.pf-static-shell{{max-width:1080px;margin:0 auto;padding:32px 24px 64px;font:15px/1.65 "Manrope",system-ui,sans-serif}}
+.pf-static-header{{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid rgba(127,127,127,.25)}}
+.pf-static-brand{{font-weight:600;color:inherit;text-decoration:none}}
+.pf-static-header ul{{display:flex;flex-wrap:wrap;gap:14px;list-style:none;margin:0;padding:0}}
+.pf-static-header a{{color:inherit;text-decoration:none;font-size:13px}}
+.pf-static-main section{{padding:26px 0;border-bottom:1px solid rgba(127,127,127,.18)}}
+.pf-static-main h1{{font-size:clamp(34px,6vw,64px);line-height:1.05;margin:8px 0}}
+.pf-static-main h2{{font-size:clamp(22px,3vw,30px);margin:0 0 12px}}
+.pf-static-main h3{{font-size:17px;margin:0 0 4px}}
+.pf-static-main ul{{margin:0;padding-left:20px}}
+.pf-static-main li{{margin:6px 0}}
+.pf-static-role{{font-size:18px;color:#c9a24a;margin:0 0 8px}}
+.pf-static-meta{{opacity:.7;font-size:13px}}
+.pf-static-footer{{padding-top:24px;opacity:.7;font-size:12px}}
+</style>
+<script>document.documentElement.className='pf-js';window.__PORTFOLIO__={safe};window.__PF_SLUG__={json.dumps(slug)};</script>
+</head><body><div id="root"><div class="pf-static-shell">{snapshot}</div></div><script src="/app.js" defer onerror="document.documentElement.className=''"></script>
 <script>fetch('/api/view/{slug}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{ref:document.referrer||''}})}}).catch(function(){{}});</script>
 <footer style="position:fixed;right:14px;bottom:12px;z-index:5;font:11px/1.4 system-ui;color:#8f8b83">
 <a href="/" style="color:#e9a93f;text-decoration:none">Built with Portfolify AI</a>
@@ -1012,6 +1055,83 @@ def public_page(request: Request, slug: str) -> HTMLResponse:
 </footer>
 </body></html>"""
     return HTMLResponse(html)
+
+
+# ----------------------------------------------------------------------------
+# Crawler documents: robots.txt, sitemap.xml and Search Console status
+# ----------------------------------------------------------------------------
+@app.get("/robots.txt", response_class=Response, include_in_schema=False)
+def robots_txt(request: Request) -> Response:
+    return Response(seo.robots_txt(seo_base(request)), media_type="text/plain")
+
+
+@app.get("/sitemap.xml", response_class=Response, include_in_schema=False)
+def sitemap_xml(request: Request) -> Response:
+    try:
+        rows = store.published_portfolios()
+    except Exception:
+        rows = []
+    xml = seo.sitemap_xml(rows, seo_base(request))
+    return Response(xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/api/seo/status")
+def seo_status(request: Request) -> dict:
+    """Public, read-only search-readiness summary (no private workspace data)."""
+    base = seo_base(request)
+    try:
+        rows = store.published_portfolios()
+    except Exception:
+        rows = []
+    items = []
+    for row in rows:
+        data = row.get("data") or {}
+        info = seo.seo_for(data)
+        profile = data.get("profile") or {}
+        items.append(
+            {
+                "slug": row.get("slug"),
+                "name": profile.get("name") or "Portfolio",
+                "url": f"{base}/p/{row.get('slug')}",
+                "indexable": info["indexable"],
+                "title": info["title"],
+                "description": info["description"],
+                "updatedAt": row.get("updatedAt"),
+            }
+        )
+    return {
+        "origin": base,
+        "sitemapUrl": f"{base}/sitemap.xml",
+        "robotsUrl": f"{base}/robots.txt",
+        "verification": {
+            "htmlMetaConfigured": bool(GOOGLE_SITE_VERIFICATION),
+            "envVar": "GOOGLE_SITE_VERIFICATION",
+        },
+        "published": items,
+        "indexable": sum(1 for i in items if i["indexable"]),
+        "excluded": sum(1 for i in items if not i["indexable"]),
+    }
+
+
+class DeletePayload(BaseModel):
+    slug: str
+    editKey: str = ""
+
+
+@app.post("/api/delete")
+def delete_published(request: Request, payload: DeletePayload) -> dict:
+    """Remove a published record so the link and sitemap entry disappear."""
+    rate_limit(request, "delete", limit=20)
+    valid_slug(payload.slug)
+    try:
+        ok = store.delete_portfolio(payload.slug, payload.editKey)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
+    if not ok:
+        raise HTTPException(status_code=404, detail="That portfolio has not been published.")
+    return {"slug": payload.slug, "deleted": True}
 
 
 def escape(value: str) -> str:
@@ -1121,6 +1241,22 @@ def og_image(name: str, title: str, about: str, accent: str) -> bytes:
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()
+
+
+@app.get("/api/og-home.png")
+def og_home():
+    cached = _og_cache.get("__home__")
+    now = time.time()
+    if cached and now - cached[0] < 86400:
+        return Response(cached[1], media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    png = og_image(
+        "Portfolify AI",
+        "Your portfolio, built by AI",
+        "Turn your resume into a polished, editable portfolio in minutes. No code, no blank page.",
+        "#e9a93f",
+    )
+    _og_cache["__home__"] = (now, png)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/og/{slug}.png")
@@ -1519,10 +1655,33 @@ if DIST.exists():
             return FileResponse(candidate)
         if full_path and "." in full_path.rsplit("/", 1)[-1]:
             raise HTTPException(status_code=404, detail="Not Found")
-        return FileResponse(
-            DIST / "index.html",
-            headers={"Cache-Control": "no-cache, must-revalidate"},
-        )
+        index = (DIST / "index.html").read_text("utf-8")
+        base = seo_base(request)
+        is_public_home = full_path in ("", "index.html")
+        extra = []
+        if is_public_home:
+            extra = [
+                f'<link rel="canonical" href="{base}/">',
+                '<meta property="og:type" content="website">',
+                '<meta property="og:site_name" content="Portfolify AI">',
+                f'<meta property="og:url" content="{base}/">',
+                '<meta property="og:title" content="Portfolify AI — Your portfolio, built by AI">',
+                '<meta property="og:description" content="Turn your resume, experience and ideas into a polished, editable professional portfolio in minutes.">',
+                f'<meta property="og:image" content="{base}/api/og-home.png">',
+                '<meta name="twitter:card" content="summary_large_image">',
+                '<meta name="twitter:title" content="Portfolify AI — Your portfolio, built by AI">',
+                '<meta name="twitter:description" content="Turn your resume into a polished, editable portfolio in minutes.">',
+                f'<meta name="twitter:image" content="{base}/api/og-home.png">',
+            ]
+        else:
+            extra = ['<meta name="robots" content="noindex,nofollow">']
+        if GOOGLE_SITE_VERIFICATION:
+            extra.append(f'<meta name="google-site-verification" content="{GOOGLE_SITE_VERIFICATION}">')
+        index = index.replace("</head>", "\n".join(extra) + "\n</head>")
+        headers = {"Cache-Control": "no-cache, must-revalidate"}
+        if not is_public_home:
+            headers["X-Robots-Tag"] = "noindex, nofollow"
+        return HTMLResponse(index, headers=headers)
 
     app.mount("/", StaticFiles(directory=str(DIST), html=True), name="app")
 else:  # pragma: no cover

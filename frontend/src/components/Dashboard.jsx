@@ -12,6 +12,7 @@ import { api } from "../lib/api.js";
 import { publishPortfolio, unpublishPortfolio } from "../lib/publishFlow.js";
 import Inspiration from "./Inspiration.jsx";
 import Quality from "./Quality.jsx";
+import SearchVisibility from "./SearchVisibility.jsx";
 import { downloadText } from "../lib/publish.js";
 
 const NAV = [
@@ -24,6 +25,7 @@ const NAV = [
     { id: "inspiration", label: "Inspiration", icon: "layers" },
   ] },
   { group: "Workspace", items: [
+    { id: "seo", label: "Search & visibility", icon: "search" },
     { id: "quality", label: "Portfolio score", icon: "shield" },
     { id: "assistant", label: "AI assistant", icon: "wand" },
     { id: "analytics", label: "Analytics", icon: "chart" },
@@ -38,6 +40,7 @@ const PAGE_META = {
   references: ["Reference designs", "Analyse a portfolio you admire, then build an original direction."],
   inspiration: ["Inspiration", "The latest real portfolios, matched to a theme you can build with."],
   quality: ["Portfolio score", "Grade your page, match it to a job posting, and share a live badge."],
+  seo: ["Search & visibility", "robots.txt, sitemap, canonicals and Search Console setup."],
   assistant: ["AI assistant", "Writing help grounded in your own facts."],
   analytics: ["Analytics", "Real view data for published portfolios."],
   settings: ["Settings", "Workspace, AI connection and data."],
@@ -126,7 +129,9 @@ function PortfolioRow({ p, onPublish, onUnpublish, onDelete, onDuplicate }) {
         </div>
       </div>
       <span className="mono" style={{ fontSize: 10, color: audit.score > 60 ? "var(--sage)" : "var(--mute)" }}>{audit.score}%</span>
-      <span className={`chip ${p.status === "published" ? "published" : "draft"}`}><span className="dot" />{p.status}</span>
+      <span className={`chip ${p.status === "published" ? "published" : "draft"}`} title={p.status === "published" ? (p.seo?.index === false ? "Live but hidden from search engines" : "Live and listed in sitemap.xml") : p.status === "unpublished" ? "Removed from public access and sitemap" : "Private draft"}>
+        <span className="dot" />{p.status === "published" ? (p.seo?.index === false ? "published · noindex" : "published") : p.status === "unpublished" ? "unpublished" : "draft"}
+      </span>
       <div className="row-actions" onClick={(e) => e.stopPropagation()}>
         <button className="mini-icon" title="Open editor" onClick={() => navigate(`/app/editor/${p.id}`)}><Icon name="edit" size={14} /></button>
         <button className="mini-icon" title="Full preview" onClick={() => navigate(`/preview/p/${p.id}`)}><Icon name="eye" size={14} /></button>
@@ -1109,7 +1114,7 @@ export default function Dashboard({ section }) {
   async function unpublish(p) {
     try {
       await unpublishPortfolio(p);
-      savePortfolio({ ...p, status: "draft", publishedUrl: "" }, { touch: false });
+      savePortfolio({ ...p, status: "unpublished", publishedUrl: "" }, { touch: false });
       logActivity("unpublish", `Unpublished “${p.name}”`, p.id);
       toast("Portfolio unpublished", "info");
     } catch (err) {
@@ -1151,7 +1156,8 @@ export default function Dashboard({ section }) {
             {section === "settings" && <Settings health={health} />}
             {section === "assistant" && <AssistantPage portfolios={ws.portfolios} />}
             {section === "quality" && <Quality />}
-            {!["overview", "portfolios", "templates", "references", "analytics", "settings", "assistant", "quality"].includes(section) && (
+            {section === "seo" && <SearchVisibility />}
+            {!["overview", "portfolios", "templates", "references", "analytics", "settings", "assistant", "quality", "seo"].includes(section) && (
               <div className="card"><div className="empty-state"><h3>{meta[0]}</h3><p>{meta[1]}</p><button className="btn btn-primary btn-sm" onClick={() => navigate("/app/overview")}>Back to overview</button></div></div>
             )}
           </div>
@@ -1161,9 +1167,19 @@ export default function Dashboard({ section }) {
       {confirm && (
         <ConfirmDialog
           title={`Delete “${confirm.name}”?`}
-          body={confirm.status === "published" ? "This portfolio is published — its live link will keep working until you unpublish it. The draft will be removed from this browser." : "This removes the portfolio from this browser's workspace. This cannot be undone."}
+          body={confirm.status === "published" || confirm.status === "unpublished" ? "This permanently deletes the published page, so its link stops working and the URL is removed from sitemap.xml, and removes the draft from this browser." : "This removes the private draft from this browser. It was never published, so nothing was publicly accessible. This cannot be undone."}
           onClose={() => setConfirm(null)}
-          onConfirm={() => { deletePortfolio(confirm.id); toast("Portfolio deleted", "info"); }}
+          onConfirm={async () => {
+            if (confirm.slug) {
+              try {
+                await api.deletePublished(confirm.slug, confirm.editKey);
+              } catch (err) {
+                if (err.status !== 404) toast(`Local copy removed, but the published page could not be deleted: ${err.message}`, "err");
+              }
+            }
+            deletePortfolio(confirm.id);
+            toast("Portfolio deleted", "info");
+          }}
         />
       )}
     </div>
