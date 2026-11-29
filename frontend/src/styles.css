@@ -1541,3 +1541,9 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
   .preview-toolbar .btn-quiet { font-size: 0; gap: 0; padding: 0 8px; }
   .preview-toolbar .btn-quiet svg { width: 16px; height: 16px; }
 }
+
+/* Reference generation validation */
+.ref-validation-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; }
+.ref-check { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+.ref-check.ok { border-color: color-mix(in srgb, var(--sage) 35%, transparent); color: var(--sage); }
+.ref-check.fail { border-color: var(--amber-line); color: var(--amber); }

@@ -210,13 +210,18 @@ DOM_SCRIPT = r"""
       text: (el.innerText || "").slice(0, 400),
       font: cs.fontFamily, size: cs.fontSize, weight: cs.fontWeight,
       line: cs.lineHeight, spacing: cs.letterSpacing, transform: cs.textTransform,
-      color: cs.color, background: cs.backgroundColor, radius: cs.borderRadius,
+      color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage,
+      radius: cs.borderRadius,
       shadow: cs.boxShadow, border: cs.borderTopWidth + " " + cs.borderTopColor,
+      borderBottom: cs.borderBottomWidth + " " + cs.borderBottomStyle + " " + cs.borderBottomColor,
       display: cs.display, align: cs.textAlign, columns: cs.gridTemplateColumns,
       gap: cs.gap, padding: cs.padding, margin: cs.margin,
+      justify: cs.justifyContent, align_items: cs.alignItems, flex_direction: cs.flexDirection,
+      max_width: cs.maxWidth, min_height: cs.minHeight,
       position: cs.position,
       rows: el.querySelectorAll("li, article, tr").length,
       cards: el.querySelectorAll("article, [class*=card], [class*=project], [class*=work-item]").length,
+      images: el.querySelectorAll("img, picture, video").length,
       dates: ((el.innerText || "").match(/\b(19|20)\d{2}\b/g) || []).length
     };
   };
@@ -250,7 +255,7 @@ DOM_SCRIPT = r"""
   const cards = [...document.querySelectorAll("[class*=card], article, [class*=project], [class*=work-item]")].slice(0, 10).map(pick);
   const imgs = [...document.querySelectorAll("img")].slice(0, 20).map(img => {
     const r = img.getBoundingClientRect();
-    return {src: (img.currentSrc || img.src || "").slice(0, 300), alt: (img.alt || "").slice(0, 120), top: Math.round(r.top + window.scrollY), width: Math.round(r.width), height: Math.round(r.height)};
+    return {src: (img.currentSrc || img.src || "").slice(0, 300), alt: (img.alt || "").slice(0, 120), top: Math.round(r.top + window.scrollY), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height)};
   });
   const body = pick(document.body);
   const h1 = pick(document.querySelector("h1"));
@@ -774,14 +779,20 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         for order, s in enumerate(fetched.dom_sections):
             heading = re.sub(r"\s+", " ", (s.get("heading") or "")).strip()[:90]
             kind = classify_section(f"{s.get('id', '')} {s.get('cls', '')} {s.get('role', '')}", heading)
+            # Landmarks are never content sections, even when their link text
+            # happens to contain section words such as "About" or "Work".
+            if not kind and s.get("tag") in ("header", "footer"):
+                kind = "nav" if s.get("tag") == "header" else "footer"
+            # A top-of-page section with its own h1 is the hero, even when its
+            # copy mentions "projects" or "work". Classifying it as a content
+            # section would merge it into the real projects section and lose
+            # the reference's hero composition.
+            if not kind and order <= 1 and (s.get("height") or 0) >= 120 and s.get("heading") and s.get("tag") == "section":
+                kind = "intro"
             if not kind and s.get("text"):
                 kind = classify_section(re.sub(r"\s+", " ", s["text"])[:300])
             if not kind:
-                if s.get("tag") == "header":
-                    kind = "nav"
-                elif s.get("tag") == "footer":
-                    kind = "footer"
-                elif (s.get("height") or 0) >= 120 and order <= 1 and not any(x["type"] == "intro" for x in sections):
+                if (s.get("height") or 0) >= 120 and order <= 1 and not any(x["type"] == "intro" for x in sections):
                     kind = "intro"
                 elif (s.get("height") or 0) >= 120 and sum(1 for x in sections if x["type"] == "content") < 3:
                     kind = "content"
@@ -793,12 +804,28 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
                 "order": order,
                 "top": s.get("top", 0),
                 "height": s.get("height", 0),
-                "images": 0,
+                "images": s.get("images", 0),
                 "columns": len([part for part in str(s.get("columns") or "").split() if part.endswith(("px", "fr", "%"))]),
                 "align": s.get("align", ""),
                 "display": s.get("display", ""),
                 "padding": s.get("padding", ""),
                 "background": to_hex(s.get("background", "")),
+                "background_image": str(s.get("backgroundImage") or "")[:300],
+                "cards": s.get("cards", 0),
+                "rows": s.get("rows", 0),
+                "dates": s.get("dates", 0),
+                "gap": s.get("gap", ""),
+                "border": s.get("border", ""),
+                "border_bottom": s.get("borderBottom", ""),
+                "radius": s.get("radius", ""),
+                "justify": s.get("justify", ""),
+                "align_items": s.get("align_items", ""),
+                "flex_direction": s.get("flex_direction", ""),
+                "max_width": s.get("max_width", ""),
+                "min_height": s.get("min_height", ""),
+                "font": s.get("font", ""),
+                "size": s.get("size", ""),
+                "weight": s.get("weight", ""),
                 "source": "dom",
             })
     if not sections:
@@ -841,7 +868,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     nav_info = nav.get("info") or {}
     nav_position = (nav_info.get("position") or "").lower()
     nav_style = "top"
-    if nav_position in ("fixed", "sticky") and (nav_info.get("width") or 1440) < 260:
+    nav_width = nav_info.get("width") or 1440
+    nav_vertical = (nav_info.get("flex_direction") or "").lower() == "column"
+    if nav_width < 260 and (nav_position in ("fixed", "sticky") or nav.get("tag") in ("aside", "nav")):
+        nav_style = "side"
+    if nav_vertical and nav_width < 320:
         nav_style = "side"
     if nav.get("tag") == "aside":
         nav_style = "side"
@@ -863,8 +894,10 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         return len([part for part in text.split() if part.endswith(("px", "fr", "%"))])
 
     page_columns = max([_column_count(s.get("columns")) for s in sections] or [0])
-    align = (detected[0].get("align") if detected else "") or "left"
-    hero = detected[0] if detected else None
+    hero_section = next((s for s in detected if s["type"] == "intro"), detected[0] if detected else None)
+    hero_align = (h1_style.get("align") or (hero_section or {}).get("align") or "left")
+    align = hero_align
+    hero = hero_section
     hero_images = sum(1 for s in (fetched.dom_sections or []) if s.get("images"))
     hero_columns = _column_count(hero.get("columns")) if hero else 0
     split = bool(hero_columns >= 2 and hero and hero.get("height", 0) > 280)
@@ -1047,6 +1080,102 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         motion_kind = "marquee" if "marquee" in motion_blob or "scroll" in motion_blob else "transition"
     hero_image = styles.get("heroImage") or {}
     shadows_measured = bool(has_shadow) or any("box-shadow" in str(c.get("shadow", "")) and "none" not in str(c.get("shadow", "")) for c in cards)
+
+    # ---- per-section design system (background, columns, rhythm, media) ----
+    # The reference page is a sequence of differently designed bands; a single
+    # page-level palette cannot express it. Keep each detected section's own
+    # design so the generator can reproduce the rhythm rather than one template.
+    def _design_for_section(s: dict[str, Any]) -> dict[str, Any]:
+        cols = _column_count(s.get("columns"))
+        bg_img = str(s.get("background_image") or "")
+        grad = gradient_tokens(bg_img) if "gradient" in bg_img.lower() else {"enabled": False}
+        pad = str(s.get("padding") or "").split()
+        pad_y = px(pad[0], 0) if pad else 0
+        border = str(s.get("border") or "")
+        border_bottom = str(s.get("border_bottom") or "")
+        border_on = border.split(" ")[0] not in ("", "0px") or border_bottom.split(" ")[0] not in ("", "0px")
+        width = s.get("width") or 0
+        return {
+            "background": to_hex(s.get("background", "")),
+            "background_image": bg_img[:300],
+            "gradient": grad if grad.get("enabled") else None,
+            "columns": cols,
+            "align": s.get("align") or "",
+            "padding_y": round(pad_y) if pad_y else None,
+            "min_height": round(px(s.get("min_height", ""), 0)) or None,
+            "cards": int(s.get("cards") or 0),
+            "rows": int(s.get("rows") or 0),
+            "images": int(s.get("images") or 0),
+            "gap": round(px(s.get("gap", ""), 0)) or None,
+            "border": border_on,
+            "radius": s.get("radius") or "",
+            "full_bleed": bool(width and fetched.screenshot_px and width >= (fetched.screenshot_px[0] or 1440) * 0.9),
+            "layout": "grid" if cols >= 2 else "stack",
+            "justify": s.get("justify") or "",
+            "align_items": s.get("align_items") or "",
+            "font": readable_family(s.get("font", "")),
+            "size": s.get("size") or "",
+            "weight": s.get("weight") or "",
+            "height": s.get("height") or 0,
+        }
+
+    section_design: dict[str, dict[str, Any]] = {}
+    for s in detected:
+        design = _design_for_section(s)
+        if s["type"] in section_design:
+            # keep the richer/dominant variant for repeated sections
+            prev = section_design[s["type"]]
+            if (s.get("height") or 0) > (prev.get("height") or 0):
+                section_design[s["type"]] = design
+        else:
+            section_design[s["type"]] = design
+    if hero and hero["type"] in section_design:
+        # hero measurements override the generic first-section values
+        section_design[hero["type"]].update({
+            "align": hero.get("align") or section_design[hero["type"]].get("align") or "",
+            "columns": max(hero_columns, section_design[hero["type"]].get("columns") or 0),
+        })
+
+    hero_left = int(hero_image.get("left") or 0)
+    hero_media_side = "right"
+    if hero_image and hero_image.get("top", 0) < 1100 and hero_left and fetched.screenshot_px:
+        hero_media_side = "right" if hero_left > (fetched.screenshot_px[0] or 1440) * 0.42 else "left"
+    if band_enabled:
+        hero_composition = "band"
+    elif hero_columns >= 2 and (hero or {}).get("height", 0) > 280:
+        hero_composition = "split"
+    elif align == "center":
+        hero_composition = "centered"
+    elif char_class == "mono":
+        hero_composition = "terminal"
+    elif nav_style == "side":
+        hero_composition = "sidebar"
+    elif (round(heading_size) or 0) >= 104 and (hero or {}).get("height", 0) >= 320:
+        hero_composition = "poster"
+    elif char_class == "serif":
+        hero_composition = "editorial"
+    elif grid_evidence:
+        hero_composition = "editorial"
+    else:
+        hero_composition = "centered"
+
+    hero_design = {
+        "composition": hero_composition,
+        "align": align,
+        "columns": hero_columns,
+        "min_height": round(px((hero or {}).get("min_height", ""), 0)) or None,
+        "height": (hero or {}).get("height") or 0,
+        "background": to_hex((hero or {}).get("background", "")),
+        "background_image": str((hero or {}).get("background_image") or "")[:300],
+        "media_side": hero_media_side if hero_image else "none",
+        "media_treatment": "full-bleed" if (hero_image.get("width") or 0) >= 1000 else "inline" if hero_image else "none",
+        "has_media": bool(hero_image),
+        "has_gradient": bool(gradient.get("enabled")),
+        "header_band": band if band_enabled else "",
+        "uppercase": transform == "uppercase",
+        "kicker": (hero or {}).get("align") == "center" or bool(nav_links),
+        "heading_size": round(heading_size) or None,
+    }
     tokens = {
         "colors": {
             "bg": bg,
@@ -1068,8 +1197,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "weight": str(weight or "") or None,
             "h2_weight": str(h2_style.get("weight") or "") or None,
             "line_height": line or styles.get("bodyLine") or None,
+            "body_line_height": styles.get("bodyLine") or None,
             "tracking": spacing,
+            "h2_tracking": h2_style.get("spacing") or None,
             "uppercase": transform == "uppercase",
+            "h2_uppercase": (h2_style.get("transform") or "").lower() == "uppercase",
         },
         "shape": {
             "radius_px": round(radius_px),
@@ -1082,6 +1214,8 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "columns": max(page_columns, 1),
             "hero": system,
             "hero_media": "right" if split else ("image" if hero_image else "none"),
+            "hero_detail": hero_design,
+            "section_design": section_design,
             "section_pattern": "grid" if grid_evidence else "stack",
             "timeline": timeline,
             "header_band": band if band_enabled else "",
@@ -1097,13 +1231,30 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "uppercase": nav_case == "uppercase",
             "tracking": nav_spacing if nav_spacing not in ("normal", "") else None,
             "items": len(nav_links),
+            "background": to_hex(nav_info.get("background", "")),
+            "border": str(nav_info.get("border", "")).split(" ")[0] not in ("", "0px"),
+            "height": round(nav_info.get("height") or 0) or None,
+            "width": round(nav_width) if nav_width and nav_width < 1400 else None,
+            "radius": nav_info.get("radius") or None,
+            "max_width": nav_info.get("max_width") if nav_info.get("max_width") not in ("none", "") else None,
+            "padding": nav_info.get("padding") or None,
+            "floating": bool(nav_info.get("radius") and px(nav_info.get("radius", ""), 0) >= 20 and nav_width < 1250),
+            "font_size": nav_link.get("size") or None,
+            "weight": nav_link.get("weight") or None,
         },
         "components": {
-            "button_radius": (button0.get("radius") or radius),
+            "button_radius": round(px(button0.get("radius", ""), radius_px)),
+            "button_radius_style": radius,
             "button_fill": to_hex(button0.get("background", "")) or accent,
+            "button_color": to_hex(button0.get("color", "")) or "",
+            "button_border": str(button0.get("border", "")).split(" ")[0] not in ("", "0px"),
+            "button_padding": button0.get("padding") or "",
             "card_radius": card0.get("radius") or radius,
+            "card_radius_px": round(px(card0.get("radius", ""), card_radius)) if card0.get("radius") else round(card_radius),
+            "card_background": to_hex(card0.get("background", "")) or "",
             "card_shadow": bool(card0.get("shadow")) and "none" not in str(card0.get("shadow")),
             "card_border": str(card0.get("border", "")).split(" ")[0] not in ("", "0px"),
+            "card_padding": card0.get("padding") or "",
             "project_cards": bool(project_section and project_cards >= 2),
             "timeline": timeline,
             "badges": bool(re.search(r"badge|chip|tag|pill", fetched.html[:400000], re.I)),
@@ -1163,6 +1314,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
                 "heading": s.get("heading", ""),
                 "height": s.get("height", 0),
                 "images": s.get("images", 0),
+                "cards": s.get("cards", 0),
+                "rows": s.get("rows", 0),
+                "columns": s.get("columns", 0),
+                "background": section_design.get(s["type"], {}).get("background", ""),
+                "design": section_design.get(s["type"], {}),
             }
             for i, s in enumerate(detected)
         ],

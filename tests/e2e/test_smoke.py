@@ -495,6 +495,20 @@ def test_reference_mode_builds_blueprint_and_offers_design_options(page):
     page.wait_for_timeout(800)
     assert page.locator(".tm-card").count() >= 20, "marketplace (mode B) should still work"
 
+    # Choosing a template is an explicit exit from reference mode: the template
+    # renderer must win over the retained blueprint, and reference validation
+    # must not block generation.
+    page.locator(".tm-thumb").first.click()
+    page.wait_for_timeout(500)
+    page.locator(".tm-preview").get_by_role("button", name="Use this template").click()
+    page.wait_for_timeout(800)
+    assert page.locator(".preview-stage .rp").count() == 0, "reference renderer overrode the chosen template"
+    assert page.locator(".preview-stage .pf-theme-template").count() == 1, "chosen template was not rendered"
+    assert page.locator("text=Reference design validation").count() == 0
+    page.locator(".wizard-foot .btn-primary").click()
+    page.wait_for_timeout(700)
+    assert page.locator(".gen-stage").count() == 1, "template workflow was blocked at the theme step"
+
 
 # ---------------------------------------------------------------------------
 # Post-QA sprint regressions (B1 section management, B2 responsive, B5 fonts)
@@ -875,3 +889,100 @@ def test_regression_every_dashboard_section_renders(page, section, heading):
     assert "This page moved on" not in page.content()
     assert heading in page.locator("#main").inner_text()
     assert page.locator(".nav-item.active").count() == 1
+
+
+def _reference_design(page, scope=".rp"):
+    return page.locator(scope).first.evaluate(
+        """el => {
+          const heading = el.querySelector('h1');
+          return {
+            design: el.getAttribute('data-design'),
+            composition: el.getAttribute('data-reference-layout'),
+            background: getComputedStyle(el).backgroundColor,
+            headingFont: heading ? getComputedStyle(heading).fontFamily : '',
+            hero: !!el.querySelector('.rp-hero'),
+          };
+        }"""
+    )
+
+
+def test_reference_portfolio_preview_uses_blueprint_renderer(page):
+    seed_regressions(page)
+    page.goto(BASE + "/#/preview/p/pf_font", wait_until="networkidle")
+    page.wait_for_timeout(800)
+    assert page.locator(".canvas-frame .rp, .rp").count() >= 1
+    design = _reference_design(page)
+    assert design["design"] == "reference"
+    assert design["hero"] is True
+    assert design["background"] == "rgb(11, 11, 12)", design
+    assert "Roboto" in design["headingFont"], design
+    assert design["composition"], design
+
+
+def test_reference_portfolio_preview_is_responsive_at_390px(page):
+    seed_regressions(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(BASE + "/#/preview/p/pf_font", wait_until="networkidle")
+    page.wait_for_timeout(800)
+    assert page.locator(".rp").count() == 1
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"reference preview overflows by {overflow}px"
+    assert page.locator(".rp-mobile-menu").first.is_visible()
+
+
+def test_reference_export_preserves_blueprint_tokens(page, tmp_path):
+    seed_regressions(page)
+    page.goto(BASE + "/#/app/editor/pf_font", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    assert page.locator(".canvas-frame .rp").count() == 1
+    with page.expect_download(timeout=25000) as dl:
+        page.get_by_role("button", name="Export HTML").click()
+    target = tmp_path / "reference-portfolio.html"
+    dl.value.save_as(str(target))
+    pg = page.context.new_page()
+    pg.goto(target.as_uri(), wait_until="networkidle")
+    pg.wait_for_timeout(700)
+    assert pg.locator(".rp").count() == 1
+    design = _reference_design(pg)
+    assert design["design"] == "reference"
+    assert design["background"] == "rgb(11, 11, 12)", design
+    assert "Roboto" in design["headingFont"], design
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_timeout(500)
+    overflow = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"exported reference page overflows by {overflow}px"
+    pg.close()
+
+
+@pytest.mark.skipif(os.getenv("PF_E2E_PUBLISH") != "1", reason="set PF_E2E_PUBLISH=1 with a writable database")
+def test_published_reference_portfolio_keeps_blueprint_design(page):
+    seed_regressions(page)
+    page.goto(BASE + "/#/app/editor/pf_font", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    page.get_by_role("button", name="Publish", exact=True).first.click()
+    page.wait_for_timeout(700)
+    with page.expect_response("**/api/publish", timeout=30000) as published:
+        page.get_by_role("button", name="Publish now").click()
+    assert published.value.status == 200
+    row = wait_for_published_draft(page, "pf_font")
+    assert row["slug"] and row["editKey"]
+    page.goto(f"{BASE}/p/{row['slug']}", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    assert page.locator(".rp").count() == 1
+    design = _reference_design(page)
+    assert design["background"] == "rgb(11, 11, 12)", design
+    assert "Roboto" in design["headingFont"], design
+    assert row["editKey"] not in page.content()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload(wait_until="networkidle")
+    page.wait_for_timeout(500)
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"published reference page overflows by {overflow}px"
+    page.evaluate(
+        """({ slug, key }) => fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, editKey: key }),
+        })""",
+        {"slug": row["slug"], "key": row["editKey"]},
+    )

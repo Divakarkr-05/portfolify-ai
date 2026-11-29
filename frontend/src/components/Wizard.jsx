@@ -30,6 +30,7 @@ import TemplateMarketplace from "./TemplateMarketplace.jsx";
 import BlueprintPanel from "./BlueprintPanel.jsx";
 import { TEMPLATES, CATEGORIES, templateById } from "../lib/templateCatalog.js";
 import { composeReferenceTheme, referenceThemeId, REF_PALETTES } from "../lib/referenceDesign.js";
+import { validateReferencePortfolio } from "../lib/referenceValidation.js";
 import { planPortfolio, sectionsFromPlan, sectionsFromContentAndDesign } from "../lib/structure.js";
 
 const METHODS = [
@@ -306,6 +307,10 @@ export default function Wizard({ initialTheme }) {
   }, [ref.status, method]);
 
   const refMode = method === "reference" && !!draft.blueprint?.recipe;
+  // Once a marketplace template is applied the reference layout is no longer the
+  // output, so reference validation must not block the template workflow.
+  const refDesignActive = refMode && themeById(draft.theme)?.layout === "reference" && !draft.blueprint?.structureTemplateId;
+  const refValidation = refDesignActive ? validateReferencePortfolio(draft) : null;
 
   /* ---------- navigation ---------- */
   function next() {
@@ -319,6 +324,9 @@ export default function Wizard({ initialTheme }) {
     if (stepId === "theme" && !themeById(draft.theme)) {
       patch({ theme: "minimal-dark" });
       toast("That theme is no longer available — switched to Minimal Dark", "info");
+    }
+    if (stepId === "theme" && refDesignActive && refValidation && !refValidation.passed) {
+      return setError(`Reference design validation failed: ${refValidation.failures.map((f) => f.label).join(", ")}. Re-apply the reference design or choose a template.`);
     }
     if (stepId === "review") {
       if (!draft.profile.name.trim()) {
@@ -788,6 +796,29 @@ export default function Wizard({ initialTheme }) {
                 </div>
               )}
 
+              {refDesignActive && refValidation && (
+                <div className="card card-pad" style={{ marginBottom: 20, borderColor: refValidation.passed ? "var(--sage-line, var(--line))" : "var(--amber-line)" }}>
+                  <div className="row gap-8" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                    <div className="panel-title" style={{ margin: 0 }}>
+                      <Icon name={refValidation.passed ? "check" : "alert"} size={13} style={{ display: "inline", marginRight: 6 }} />
+                      Reference design validation · {refValidation.score}%
+                    </div>
+                    <span className="chip" style={{ height: 22 }}>{refValidation.passed ? "Ready to generate" : "Needs attention"}</span>
+                  </div>
+                  <div className="ref-validation-grid">
+                    {refValidation.checks.map((check) => (
+                      <span key={check.id} className={`ref-check ${check.ok ? "ok" : "fail"}`} title={check.detail}>
+                        <Icon name={check.ok ? "check" : "alert"} size={10} />{check.label}
+                      </span>
+                    ))}
+                  </div>
+                  {!refValidation.passed && (
+                    <p className="field-hint mt-8" style={{ color: "var(--amber)" }}>
+                      {refValidation.failures.map((f) => `${f.label}${f.detail ? ` (${f.detail})` : ""}`).join(" · ")}. Choose “Use reference design” or switch to a template before generating.
+                    </p>
+                  )}
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 260px", gap: 20, alignItems: "start" }}>
                 <div className="preview-stage">
                   <div className="preview-toolbar">

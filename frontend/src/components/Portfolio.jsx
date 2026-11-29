@@ -2,6 +2,7 @@ import { Fragment } from "preact";
 import { ensureReferenceTheme } from "../lib/referenceDesign.js";
 import { resolveDesign } from "../lib/themes.js";
 import TemplatePortfolio from "./TemplatePortfolio.jsx";
+import ReferencePortfolio from "./ReferencePortfolio.jsx";
 import { initials, isUrl } from "../lib/profile.js";
 import { Icon } from "./Icons.jsx";
 import { ExtraSection } from "./SectionExtras.jsx";
@@ -1082,6 +1083,13 @@ export function Portfolio({ p, className = "", demo = false }) {
     ...(d.radius ? { "--pf-r-sm": d.radius.sm, "--pf-r-md": d.radius.md, "--pf-r-lg": d.radius.lg } : {}),
   };
   const layout = d.layout || p.theme;
+  if (layout === "reference" || (layout !== "template" && p.blueprint?.recipe && !p.blueprint?.structureTemplateId && !p.blueprint?.option?.startsWith?.("structure"))) {
+    return (
+      <div className={`pf-scroll pf-theme-reference ${className}`} style={style} onClick={handleSectionAnchor}>
+        <ReferencePortfolio p={p} />
+      </div>
+    );
+  }
   if (layout === "template") {
     return (
       <div className={`pf-scroll pf-theme-template ${className}`} style={style} onClick={handleSectionAnchor}>
