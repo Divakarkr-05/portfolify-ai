@@ -1102,7 +1102,7 @@ def seo_status(request: Request) -> dict:
         )
     return {
         "origin": base,
-        "sitemapUrl": f"{base}/sitemap",
+        "sitemapUrl": f"{base}/sitemap.xml",
         "robotsUrl": f"{base}/robots.txt",
         "verification": {
             "htmlMetaConfigured": bool(GOOGLE_SITE_VERIFICATION),
