@@ -122,26 +122,45 @@ with `analytics.enabled=false`; that is a product decision, not a bug fix.
 ## 3. Post-change verification on the deployed application
 
 Performed against https://portfolify-ai.manus.space after the deployment of
-`app.js?v=bbc597ee12`:
+`app.js?v=bbc597ee12` (and the server build from commit `1b6c4f0`):
 
-- Production page: four scripts, none with eval; no `cdnjs` reference in the bundle.
-- `securitypolicyviolation` sweep across `/`, `/#/templates`, `/#/app/create`,
-  `/#/app/editor/…`, `/#/preview/p/…`, `/#/app/overview`, `/#/app/settings`:
-  zero violations.
-- Resume upload with a real PDF: server-side extraction path exercised (PyMuPDF).
-- AI generation, reference analysis, visual editor, preview and publishing:
-  exercised end-to-end on the deployed app (results recorded below once the run
-  completes).
+| Check | Result |
+|-------|--------|
+| Page scripts | 4 scripts: `/app.js?v=bbc597ee12`, Plausible, inline Plausible stub, Manus Analytics (nonce); none contains eval |
+| `securitypolicyviolation` sweep (landing, templates, create, editor, preview, overview, settings, a published page) | 0 violations |
+| Page-level `eval`/`Function` calls | 0 (Playwright's own utility frames excluded) |
+| `/api/health` | `ai: live (gpt-6-luna)`, `storage: mysql` |
+| Resume upload (generated PDF, `/api/extract/resume`) | 200, `engine: ai`, 1 page, profile returned |
+| Content plan (`/api/structure/plan`) | 200 |
+| Reference analysis (`https://brittanychiang.com`, browser-measured) | 200: split-page, 2 columns, 4 sections, heading font Inter |
+| AI writing assistant (`/api/ai/assist`) | 200 ("React is part of the professional skill set.") after the fix below |
+| Publishing (`/api/publish` → `GET /p/<slug>`) | 200; public page renders the name; `editKey` absent from the public HTML; CSP header present |
+| Unpublish | 200, and the public URL then returns 410 |
+| E2E against production (dashboard, template preview/apply, editor panel, mobile overflow, CSP test) | 5 passed |
 
-*(Filled in after the production run — see the "Production verification" log.)*
+**Additional defect found and fixed while testing AI generation:** `/api/ai/assist`
+returned `500 Internal Server Error` for any workspace whose `skills` were plain
+strings (`AttributeError: 'str' object has no attribute 'get'` in
+`compact_context`, which assumed `{name}` objects and `name/tagline/description`
+project keys). `compact_context` now reads the first non-empty of several aliases
+(`name/title`, `title/headline`, `desc/description/details`, `tech/tags/stack`),
+accepts bare strings, and drops empty entries. A regression test
+(`test_ai_context_accepts_string_skills_and_editor_shapes`) covers string skills,
+editor-shaped projects/experience and stray strings. Verified 500 → 200 on the
+deployed app.
 
 ---
 
 ## 4. GitHub Actions
 
-Commit `7b65bee` — see the run listed in the final summary. All three checks
-(Lint and build, API tests, Browser smoke tests) are expected to pass; the new
-backend and E2E tests run inside them.
+| Commit | Run | Result |
+|--------|-----|--------|
+| `7b65bee` (CSP/pdf.js + tests) | 46275183827 | completed success — Lint and build, API tests, Browser smoke tests all passed |
+| `ee45ce8` (report) | same tree, docs only | – |
+| `1b6c4f0` (assistant fix + test) | 46276189484 | completed success |
+
+Final local totals: backend 207 passed, E2E 67 passed, design eval 42/42 with
+1,512/1,512 checks, ESLint clean.
 
 ---
 
