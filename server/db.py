@@ -79,6 +79,12 @@ SCHEMA = [
         created_at VARCHAR(40) NULL,
         updated_at VARCHAR(40) NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS rate_limits (
+        bucket VARCHAR(200) NOT NULL PRIMARY KEY,
+        hits INT NOT NULL DEFAULT 0,
+        reset_at DOUBLE NOT NULL,
+        INDEX idx_reset (reset_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 ]
 
 
@@ -116,6 +122,35 @@ def init(retries: int = 20) -> bool:
 
 def status() -> dict:
     return {"configured": bool(os.getenv("DATABASE_URL")), "ready": _ready, "error": _last_error or None}
+
+
+def hit_rate_limit(bucket: str, limit: int, window: int) -> bool:
+    """Atomically count a request in a shared bucket. False means over limit.
+
+    Production can run several instances, so an in-process deque cannot
+    enforce a limit across them. The upsert is atomic in MySQL/TiDB and the
+    row resets once the window expires.
+    """
+    init()
+    now = time.time()
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO rate_limits (bucket, hits, reset_at) VALUES (%s, 1, %s)
+                   ON DUPLICATE KEY UPDATE
+                     hits = IF(reset_at <= %s, 1, hits + 1),
+                     reset_at = IF(reset_at <= %s, %s, reset_at)""",
+                (bucket, now + window, now, now, now + window),
+            )
+            cur.execute("SELECT hits FROM rate_limits WHERE bucket=%s", (bucket,))
+            row = cur.fetchone()
+            hits = int(row[0] or 0) if row else limit + 1
+            if int(now) % 50 == 0:
+                cur.execute("DELETE FROM rate_limits WHERE reset_at < %s", (now - 86400,))
+        return hits <= limit
+    finally:
+        conn.close()
 
 
 def _now() -> str:

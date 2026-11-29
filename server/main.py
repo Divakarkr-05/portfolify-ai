@@ -236,7 +236,20 @@ def client_ip(request: Request) -> str:
 
 def rate_limit(request: Request, key: str, limit: int = 20, window: int = 60) -> None:
     ip = client_ip(request)
-    bucket = _buckets[f"{key}:{ip}"]
+    bucket_key = f"{key}:{ip}"
+    # Serverless/multi-instance deployments do not share memory: use the
+    # database so rotating X-Forwarded-For values cannot get a fresh bucket
+    # on every request. Fall back to memory when storage is unavailable.
+    if store.status().get("ready") and hasattr(store, "hit_rate_limit"):
+        try:
+            allowed = store.hit_rate_limit(bucket_key, limit, window)
+        except Exception:
+            allowed = None
+        if allowed is False:
+            raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+        if allowed is True:
+            return
+    bucket = _buckets[bucket_key]
     now = time.time()
     while bucket and now - bucket[0] > window:
         bucket.popleft()
