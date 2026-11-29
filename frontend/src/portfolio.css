@@ -1034,6 +1034,8 @@
 .rp-name-tail { color: var(--rp-accent); }
 .rp-hero-panel { align-self: center; border: var(--rp-card-border); border-radius: var(--rp-card-radius); padding: 20px; background: var(--rp-card-bg); box-shadow: var(--rp-card-shadow); }
 .rp-hero-panel img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: calc(var(--rp-card-radius) * .8); display: block; }
+.rp-hero-wordmark { padding-top: clamp(24px, 3vw, 48px); padding-bottom: 0; }
+.rp-hero-wordmark .rp-hero-title { margin: 0; }
 .rp-hero-panel .rp-monogram { max-height: 460px; aspect-ratio: 4 / 5; border-radius: calc(var(--rp-card-radius) * .8); background: color-mix(in srgb, var(--rp-accent) 14%, transparent); }
 .rp-hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
 .rp-hero-stats strong { display: block; font-family: var(--rp-heading); font-size: 22px; }
@@ -1265,6 +1267,8 @@
 /* content + media aside (the reference pairs a reading column with artwork) */
 .rp-aside-media-shell .rp-aside-content .rp-hero { padding-top: var(--rp-section-pad); }
 .rp-aside-media { padding: var(--rp-section-pad) 0; }
+.rp-aside-media img, .rp-aside-media .rp-aside-art { max-height: min(78vh, 820px); width: 100%; object-fit: cover; }
+.rp-aside-media .rp-aside-art { display: grid; place-items: center; }
 .rp-aside-media img, .rp-aside-art { width: 100%; aspect-ratio: 4 / 7; max-height: calc(100vh - 48px); object-fit: cover; border-radius: var(--rp-card-radius, 12px); display: block; }
 .rp-aside-art { display: grid; place-items: end start; padding: 28px; box-sizing: border-box;
   background: radial-gradient(120% 80% at 20% 10%, color-mix(in srgb, var(--rp-accent) 38%, transparent), transparent 60%),

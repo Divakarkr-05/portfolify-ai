@@ -208,7 +208,9 @@ function designVars(p) {
     "--rp-body-line": ty.body_line_height && ty.body_line_height !== "normal" ? ty.body_line_height : "1.65",
     "--rp-container": lay.container ? `${lay.container}px` : "1180px",
     "--rp-columns": String(Math.max(1, Math.min(4, lay.columns || 1))),
-    "--rp-section-pad": sp.section_padding ? `${sp.section_padding}px` : "clamp(48px, 6vw, 96px)",
+    /* Only override when the reference's padding was actually measured;
+       otherwise the density class (compact/regular/spacious) decides. */
+    ...(sp.section_padding ? { "--rp-section-pad": `${sp.section_padding}px` } : {}),
     "--rp-gap": sp.gap ? `${sp.gap}px` : "24px",
     "--rp-card-radius": cardRadius != null ? `${cardRadius}px` : "12px",
     "--rp-card-bg": comp.card_background_css || comp.card_background || "var(--rp-surface)",
@@ -352,6 +354,15 @@ function RefHero({ p, t }) {
   // the reading column would duplicate it and squeeze the copy.
   const inMediaAside = t.layout?.page?.type === "content-aside" && t.layout?.page?.aside_kind === "media";
   const cls = `rp-hero rp-hero-${composition} rp-media-${media}${inMediaAside ? " rp-hero-compact" : ""}`;
+  if (composition === "wordmark") {
+    /* The reference opens with a bare wordmark: name only, no kicker, CTAs
+       or portrait. The intro paragraph lives in the About section. */
+    return (
+      <section id="top" className={`${cls} rp-hero-wordmark`} style={style}>
+        <h1 className="rp-hero-title">{nameOf(p)}</h1>
+      </section>
+    );
+  }
   if (composition === "minimal") {
     /* The reference sets its name at body size with no media: a quiet
        text intro (name, role, paragraph, inline links), no kicker or CTAs. */
@@ -486,14 +497,16 @@ function RefHero({ p, t }) {
 }
 
 /* ---------- section headings ---------- */
-function Head({ t, index, label, extra }) {
+function Head({ t, index, label, type, extra }) {
+  const measured = t.layout?.section_labels?.[type];
+  const shown = measured && measured.toLowerCase() !== String(label || "").toLowerCase() ? measured : label;
   const caps = t.typography?.uppercase || t.typography?.h2_uppercase;
   const mode = headMode(t);
   const cls = ["rp-head", caps ? "rp-head-caps" : "", mode.hidden ? "rp-head-hidden" : "", mode.ruled ? "" : "rp-head-plain"].filter(Boolean).join(" ");
   return (
     <div className={cls}>
       {mode.numbered && <span className="rp-index">{String(index).padStart(2, "0")}</span>}
-      <h2>{label}</h2>
+      <h2>{shown}</h2>
       {mode.ruled && <i />}
       {!mode.hidden && extra}
     </div>
@@ -507,7 +520,7 @@ function About({ p, t, index }) {
   const cols = (d.columns || 0) >= 2;
   return (
     <section id="about" className={`rp-section rp-about ${cols ? "rp-split-section" : ""}`} style={sectionStyle(p, "about")}>
-      <Head t={t} index={index} label="About" />
+      <Head t={t} index={index} type="about" label="About" />
       <div className="rp-about-body">
         <p>{pr.about || pr.intro}</p>
         <dl className="rp-facts">
@@ -526,7 +539,7 @@ function Skills({ p, t, index }) {
   const style = t.components?.badges ? "chips" : d.columns >= 2 ? "columns" : "bars";
   return (
     <section id="skills" className="rp-section rp-skills" style={sectionStyle(p, "skills")}>
-      <Head t={t} index={index} label="Skills" extra={<span className="rp-count">{p.skills.length} tools</span>} />
+      <Head t={t} index={index} type="skills" label="Skills" extra={<span className="rp-count">{p.skills.length} tools</span>} />
       {style === "chips" && <div className="rp-skill-chips">{p.skills.map((s, i) => <span key={i}>{s.name}</span>)}</div>}
       {style === "columns" && (
         <div className="rp-skill-columns">{p.skills.map((s, i) => <span key={i}><b>{String(i + 1).padStart(2, "0")}</b>{s.name}</span>)}</div>
@@ -575,7 +588,7 @@ function Projects({ p, t, index }) {
   if (it) {
     return (
       <section id="projects" className="rp-section rp-projects" style={sectionStyle(p, "projects")} data-items={it.kind}>
-        <Head t={t} index={index} label="Selected work" extra={<span className="rp-count">{String(p.projects.length).padStart(2, "0")} projects</span>} />
+        <Head t={t} index={index} type="projects" label="Selected work" extra={<span className="rp-count">{String(p.projects.length).padStart(2, "0")} projects</span>} />
         <ProjectItems p={p} t={t} it={it} />
       </section>
     );
@@ -584,7 +597,7 @@ function Projects({ p, t, index }) {
   const media = (d.images || 0) > 0 || t.media?.image_heavy || t.media?.treatment === "full-bleed";
   return (
     <section id="projects" className="rp-section rp-projects" style={sectionStyle(p, "projects")}>
-      <Head t={t} index={index} label="Selected work" extra={<span className="rp-count">{String(p.projects.length).padStart(2, "0")} projects</span>} />
+      <Head t={t} index={index} type="projects" label="Selected work" extra={<span className="rp-count">{String(p.projects.length).padStart(2, "0")} projects</span>} />
       <div className={`rp-project-grid ${grid ? "rp-project-grid-cards" : "rp-project-grid-list"}`}>
         {p.projects.map((pj, i) => (
           <LinkOut key={i} href={pj.link} className="rp-project">
@@ -615,7 +628,7 @@ function Experience({ p, t, index }) {
   const inline = it && !it.meta_column;
   return (
     <section id="experience" className={`rp-section rp-experience ${cols ? "rp-split-section" : ""}`} style={sectionStyle(p, "experience")} data-items={it?.kind || "timeline"}>
-      <Head t={t} index={index} label="Experience" />
+      <Head t={t} index={index} type="experience" label="Experience" />
       <div className={`rp-exp-list ${timeline ? "rp-timeline" : ""} ${itemClasses(it)} ${inline ? "rp-exp-inline" : ""}`} style={itemStyle(it)}>
         {p.experience.map((e, i) => (
           <div className={`rp-exp-row ${it ? "rp-item" : ""}`} key={i}>
@@ -636,7 +649,7 @@ function Education({ p, t, index }) {
   const d = sectionDesign(p.blueprint, "education") || {};
   return (
     <section id="education" className="rp-section rp-education" style={sectionStyle(p, "education")}>
-      <Head t={t} index={index} label="Education" />
+      <Head t={t} index={index} type="education" label="Education" />
       <div className={`rp-exp-list ${d.columns >= 2 ? "rp-split-section" : ""}`}>
         {p.education.map((e, i) => (
           <div className="rp-exp-row" key={i}>
@@ -652,7 +665,7 @@ function Education({ p, t, index }) {
 function Certifications({ p, t, index }) {
   return (
     <section id="certifications" className="rp-section rp-certs" style={sectionStyle(p, "certifications")}>
-      <Head t={t} index={index} label="Certifications" />
+      <Head t={t} index={index} type="certifications" label="Certifications" />
       <ul>{p.certifications.map((c, i) => <li key={i}><span>{c.name}</span><em>{c.issuer}{c.year ? ` · ${c.year}` : ""}</em></li>)}</ul>
     </section>
   );
@@ -661,7 +674,7 @@ function Certifications({ p, t, index }) {
 function Achievements({ p, t, index }) {
   return (
     <section id="achievements" className="rp-section rp-awards" style={sectionStyle(p, "achievements")}>
-      <Head t={t} index={index} label="Achievements" />
+      <Head t={t} index={index} type="achievements" label="Achievements" />
       <ul>{p.achievements.map((a, i) => <li key={i}><em>{a.year || "—"}</em><div><strong>{a.title}</strong>{a.detail && <p>{a.detail}</p>}</div></li>)}</ul>
     </section>
   );
@@ -671,7 +684,7 @@ function Contact({ p, t, index }) {
   const pr = p.profile;
   return (
     <section id="contact" className="rp-section rp-contact" style={sectionStyle(p, "contact")}>
-      <Head t={t} index={index} label="Contact" />
+      <Head t={t} index={index} type="contact" label="Contact" />
       <p className="rp-contact-lead">Let’s build something worth showing.</p>
       {pr.email && <a className="rp-contact-mail" href={`mailto:${pr.email}`}>{pr.email}<Icon name="arrowUpRight" size={18} /></a>}
       <div className="rp-contact-meta">
@@ -686,7 +699,7 @@ function Contact({ p, t, index }) {
 function Extra({ p, t, type, index, label }) {
   return (
     <section id={type} className={`rp-section rp-extra rp-extra-${type}`} style={sectionStyle(p, type)}>
-      <Head t={t} index={index} label={label} />
+      <Head t={t} index={index} type={type} label={label} />
       <ExtraList p={p} type={type} />
     </section>
   );
@@ -853,7 +866,7 @@ export default function ReferencePortfolio({ p }) {
   }
   if (page) {
     vars["--rp-shell-cols"] = ratioColumns(page);
-    vars["--rp-shell-gap"] = `${Math.max(24, Math.min(120, Number(page.gap) || 48))}px`;
+    vars["--rp-shell-gap"] = `${Math.max(24, Math.min(320, Number(page.gap) || 48))}px`;
   }
   const renderSections = (keys) => keys.map((key, i) => {
     const C = RENDERERS[key];

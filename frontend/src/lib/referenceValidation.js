@@ -22,7 +22,7 @@ export function validateReferencePortfolio(p) {
 
   if (!bp?.recipe) {
     add("blueprint", "Reference blueprint is attached", false, "No analysed blueprint was found.");
-    return { passed: false, checks, score: 0, failures: checks.filter((c) => !c.ok) };
+    return { passed: false, checks, score: 0, failures: checks.filter((c) => !c.ok), warnings: [] };
   }
 
   const t = tokensForBlueprint(bp);
@@ -58,7 +58,14 @@ export function validateReferencePortfolio(p) {
     const sectionBgs = Object.values(sectionDesigns).filter((d) => d && d.backgrounds && (d.backgrounds.css || (d.backgrounds.type && d.backgrounds.type !== "transparent")));
     add("section-backgrounds", "Section-level backgrounds are preserved", sectionBgs.length === 0 || sectionBgs.every((d) => !!d.backgrounds.css || !!d.backgrounds.color), `${sectionBgs.length} section surface(s)`);
     add("nav-surface", "Transparent or frosted navigation is represented", !nav.background_css || alpha(nav.background_css) >= 0.99 || !!nav.backdrop || nav.background_css === "", nav.backdrop ? `backdrop ${nav.backdrop}` : nav.background_css || "transparent");
-    add("card-surface", "Card surface material is preserved", !backgrounds.cards || !!comp.card_background_css || !!comp.card_background_image || !!comp.card_bg, backgrounds.cards ? "card material measured" : "no card surface");
+    /* Only a page that actually renders card-like repeated items needs a card
+       surface. Many sites report a `cards` summary with count 0 (or a hover
+       surface on plain list rows); demanding material for those blocked
+       generation even though there was nothing to paint. */
+    const cardItems = Object.values(lay.items || {}).filter((it) => it && it.kind === "card" && (it.count || 0) > 0 && it.boxed);
+    const cardCount = Number(backgrounds.cards?.count || 0);
+    const needsCardSurface = cardItems.length > 0 || (cardCount > 0 && backgrounds.cards?.material);
+    add("card-surface", "Card surface material is preserved", !needsCardSurface || !!comp.card_background_css || !!comp.card_background_image || !!comp.card_bg, needsCardSurface ? `${cardCount || cardItems.length} measured card(s)` : "no boxed cards on the reference");
     add("visual-validation", "CSS and screenshot background evidence agree", !backgrounds.validation || backgrounds.validation.consistent !== false, backgrounds.validation?.note || "CSS and screenshot agree");
   }
   add("typography", "Measured heading and body families applied", !!ty.heading_family && !!ty.body_family, `${ty.heading_family || "?"} / ${ty.body_family || "?"}`);
@@ -81,8 +88,16 @@ export function validateReferencePortfolio(p) {
   add("section-order", "Section hierarchy follows the reference order", orderOk, `${visibleContent.slice(0, 6).join(" → ")}${visibleContent.length > 6 ? " …" : ""}`);
 
   const failures = checks.filter((ch) => !ch.ok);
+  /* Blocking set: a reference portfolio may only be generated when the
+     renderer, the page identity (background, type, hero, nav) and the section
+     hierarchy actually carry the blueprint. Detail-level misses (a card
+     surface, a component radius) are reported as warnings instead of forcing
+     the user into a marketplace template. */
+  const critical = new Set(["blueprint", "renderer", "background", "typography", "hero", "navigation", "section-order"]);
+  const blockers = failures.filter((ch) => critical.has(ch.id));
   return {
-    passed: failures.length === 0,
+    passed: blockers.length === 0,
+    warnings: failures.filter((ch) => !critical.has(ch.id)),
     checks,
     score: Math.round(((checks.length - failures.length) / checks.length) * 100),
     failures,

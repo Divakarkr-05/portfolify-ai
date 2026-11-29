@@ -7,7 +7,8 @@
     "start": "uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-3000}",
     "lint": "eslint frontend/src --max-warnings 80",
     "test": "python3 -m pytest tests/test_api.py -q",
-    "test:e2e": "python3 -m pytest tests/e2e -q"
+    "test:e2e": "python3 -m pytest tests/e2e -q",
+    "test:js": "node tests/js/reference_tokens.test.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"
