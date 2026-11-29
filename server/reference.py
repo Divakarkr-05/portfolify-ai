@@ -18,6 +18,7 @@ import json
 import re
 import os
 import socket
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 import threading
@@ -34,6 +35,7 @@ MAX_CSS_FILES = 6
 MAX_CSS_BYTES = 400_000
 FETCH_TIMEOUT = 12.0
 BROWSER_TIMEOUT_MS = 25_000
+RENDER_BUDGET = 16.0
 BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal"}
 
 SECTION_KEYWORDS: dict[str, list[str]] = {
@@ -342,7 +344,7 @@ def fetch_rendered(url: str) -> FetchResult:
             page.route("**/*", _route_filter)
             page.goto(url, wait_until="domcontentloaded", timeout=BROWSER_TIMEOUT_MS)
             try:
-                page.wait_for_load_state("networkidle", timeout=4000)
+                page.wait_for_load_state("networkidle", timeout=2500)
             except Exception:
                 pass
             _scroll_page(page)
@@ -358,7 +360,7 @@ def fetch_rendered(url: str) -> FetchResult:
             mobile: dict[str, Any] = {}
             try:
                 page.set_viewport_size({"width": 390, "height": 844})
-                page.wait_for_timeout(500)
+                page.wait_for_timeout(300)
                 mobile = page.evaluate(MOBILE_SCRIPT)
             except Exception:
                 mobile = {}
@@ -400,11 +402,11 @@ def _route_filter(route) -> None:  # pragma: no cover - browser side effect
 
 def _scroll_page(page) -> None:  # pragma: no cover - browser side effect
     try:
-        height = page.evaluate("Math.min(document.body.scrollHeight, 12000)")
-        step = 900
+        height = page.evaluate("Math.min(document.body.scrollHeight, 8000)")
+        step = 1200
         for y in range(0, int(height), step):
             page.evaluate(f"window.scrollTo(0, {y})")
-            page.wait_for_timeout(80)
+            page.wait_for_timeout(60)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
     except Exception:
@@ -1007,7 +1009,15 @@ def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
         browser_error = "The browser renderer could not start on this server."
     if allow_browser:
         try:
-            fetched = fetch_rendered(raw)
+            pool = ThreadPoolExecutor(max_workers=1)
+            future = pool.submit(fetch_rendered, raw)
+            try:
+                fetched = future.result(timeout=RENDER_BUDGET)
+            except TimeoutError:
+                future.cancel()
+                browser_error = "Rendering took too long, so the static HTML was analysed instead."
+            finally:
+                pool.shutdown(wait=False)
         except ImportError:
             browser_error = "The browser renderer is not installed on this server."
         except ReferenceError:
