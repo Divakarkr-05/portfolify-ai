@@ -1,4 +1,5 @@
 import { resolveDesign } from "../lib/themes.js";
+import TemplatePortfolio from "./TemplatePortfolio.jsx";
 import { initials, isUrl } from "../lib/profile.js";
 import { Icon } from "./Icons.jsx";
 
@@ -988,6 +989,13 @@ export function Portfolio({ p, className = "" }) {
     ...(d.radius ? { "--pf-r-sm": d.radius.sm, "--pf-r-md": d.radius.md, "--pf-r-lg": d.radius.lg } : {}),
   };
   const layout = d.layout || p.theme;
+  if (layout === "template") {
+    return (
+      <div className={`pf-scroll pf-theme-template ${className}`} style={style}>
+        <TemplatePortfolio p={p} />
+      </div>
+    );
+  }
   const Theme = RENDERERS[layout] || MinimalDark;
   return (
     <div className={`pf-scroll pf-theme-${layout} ${className}`} style={style}>

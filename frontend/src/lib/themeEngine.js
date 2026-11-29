@@ -206,6 +206,13 @@ export const ROOMS_PER_PALETTE = Object.fromEntries(
 export const VARIANT_THEMES = VARIANTS;
 export const THEME_COUNT = VARIANTS.length;
 
+/* Curated templates register their own theme objects so themeById, the editor
+   and publishing all resolve them without special cases. */
+export function registerTheme(theme) {
+  if (theme?.id) INDEX.set(theme.id, theme);
+  return theme;
+}
+
 export function variantById(id) {
   return INDEX.get(id) || null;
 }

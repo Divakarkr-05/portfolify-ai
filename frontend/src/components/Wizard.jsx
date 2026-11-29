@@ -22,6 +22,8 @@ import { parseResumeText } from "../lib/localAI.js";
 import { createPortfolio } from "../lib/store.js";
 import { addPalette, paletteFromSwatches, useRoomTotal } from "../lib/customPalettes.js";
 import StyleCapture from "./StyleCapture.jsx";
+import TemplateMarketplace from "./TemplateMarketplace.jsx";
+import { TEMPLATES, CATEGORIES } from "../lib/templateCatalog.js";
 
 const METHODS = [
   { id: "upload", icon: "file", title: "Upload a resume", desc: "A PDF resume is read and mapped into structured fields you can review.", foot: "PDF · up to 8 MB" },
@@ -79,7 +81,7 @@ export default function Wizard({ initialTheme }) {
       { id: "input", label: "Input" },
       ...(method === "reference" ? [{ id: "reference", label: "Reference" }] : []),
       { id: "review", label: "Review" },
-      { id: "theme", label: "Theme" },
+      { id: "theme", label: "Template" },
       { id: "generate", label: "Generate" },
     ],
     [method]
@@ -212,6 +214,7 @@ export default function Wizard({ initialTheme }) {
   }
 
   const roomTotal = useRoomTotal(THEMES.length + THEME_COUNT);
+  const [roomsOpen, setRoomsOpen] = useState(false);
 
   /* Every analysed reference site also drops its palette into the gallery, so
      new portfolio designs keep the library growing. */
@@ -660,68 +663,15 @@ export default function Wizard({ initialTheme }) {
           {stepId === "theme" && (
             <>
               <div className="wizard-title">
-                <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Theme</span>
-                <h1>Choose a <em>room.</em></h1>
-                <p>{roomTotal.toLocaleString()} rooms — five hand-built layout engines recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles. Search, filter, pick any one.</p>
+                <span className="eyebrow no-rule">Step {steps.findIndex((s) => s.id === "theme") + 1} · Template</span>
+                <h1>Pick a <em>template.</em></h1>
+                <p>{TEMPLATES.length} professionally designed templates across {CATEGORIES.length} categories — each with its own layout, palette, typography and section order. Preview any one on desktop or mobile, save favourites, then apply it to the details you have already entered.</p>
               </div>
 
-              <div className="card card-pad" id="theme-library" style={{ marginBottom: 24 }}>
-                <div className="theme-library-head">
-                  <div>
-                    <div className="panel-title">Browse all {roomTotal.toLocaleString()} rooms</div>
-                    <p className="field-hint">Search by palette, typography, corners or layout. Every card is a real, selectable room — {THEME_COUNT.toLocaleString()} generated rooms plus the five signature originals.</p>
-                  </div>
-                  <div className="row gap-8" style={{ alignItems: "center" }}>
-                    <span className="count">{roomTotal.toLocaleString()} rooms</span>
-                    <StyleCapture compact label="Import a style image" />
-                    <button className="btn btn-ghost btn-sm" onClick={surprise}>
-                      <Icon name="spark" size={13} />Surprise me
-                    </button>
-                  </div>
-                </div>
-                <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} sample={draft} />
+              <div className="card card-pad" id="template-marketplace-card" style={{ marginBottom: 24 }}>
+                <TemplateMarketplace value={draft.theme} onChange={(id) => patch({ theme: id })} sample={draft} />
               </div>
 
-              <div className="sig-block">
-                <div className="theme-library-head" style={{ marginBottom: 12 }}>
-                  <div>
-                    <div className="panel-title">The five signature layouts</div>
-                    <p className="field-hint">Hand-built originals. Each one is recomposed into {Math.round(THEME_COUNT / THEMES.length).toLocaleString()} rooms — {THEME_COUNT.toLocaleString()} generated rooms in all, every one of them browsable in the library above.</p>
-                  </div>
-                  <div className="row gap-8" style={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <span className="count">{PALETTES.length} palettes</span>
-                    <span className="count">{VARIANT_FONTS.length} type systems</span>
-                    <span className="count">{VARIANT_RADII.length} corner styles</span>
-                    <button className="btn btn-ghost btn-sm" onClick={() => document.getElementById("theme-library")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                      <Icon name="grid" size={13} />Browse all {(THEMES.length + THEME_COUNT).toLocaleString()}
-                    </button>
-                  </div>
-                </div>
-                <div className="theme-grid">
-                  {THEMES.map((t, i) => (
-                    <div
-                      key={t.id}
-                      className={`theme-pick ${draft.theme === t.id ? "selected" : ""}`}
-                      onClick={() => patch({ theme: t.id })}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === "Enter" && patch({ theme: t.id })}
-                      aria-pressed={draft.theme === t.id}
-                    >
-                      <span className="sel-mark"><Icon name="check" size={12} /></span>
-                      <div className="tp-thumb">
-                        <Scaled designWidth={1280} fill>
-                          <Portfolio p={{ ...draft, theme: t.id }} />
-                        </Scaled>
-                      </div>
-                      <div className="tp-meta">
-                        <h4>0{i + 1} · {t.name}</h4>
-                        <p>{t.tagline}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 260px", gap: 20, alignItems: "start" }}>
                 <div className="preview-stage">
                   <div className="preview-toolbar">
@@ -775,6 +725,52 @@ export default function Wizard({ initialTheme }) {
                     <p className="field-hint mt-12" style={{ color: "var(--amber)" }}><Icon name="globe" size={11} style={{ display: "inline" }} /> {draft.sourceNote} — original design, not a copy.</p>
                   )}
                 </div>
+              </div>
+              <div className="sig-block" id="theme-library" style={{ marginTop: 24 }}>
+                <div className="theme-library-head" style={{ marginBottom: 12 }}>
+                  <div>
+                    <div className="panel-title">Want something even more specific?</div>
+                    <p className="field-hint">Beyond the {TEMPLATES.length} templates there are {roomTotal.toLocaleString()} generated rooms — five layout engines recomposed across {PALETTES.length} palettes, {VARIANT_FONTS.length} type systems and {VARIANT_RADII.length} corner styles, plus your own saved and captured palettes.</p>
+                  </div>
+                  <div className="row gap-8" style={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <StyleCapture compact label="Import a style image" />
+                    <button className="btn btn-ghost btn-sm" onClick={surprise}>
+                      <Icon name="spark" size={13} />Surprise me
+                    </button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setRoomsOpen((v) => !v)} aria-expanded={roomsOpen}>
+                      <Icon name="grid" size={13} />{roomsOpen ? "Hide" : "Browse"} {roomTotal.toLocaleString()} rooms
+                    </button>
+                  </div>
+                </div>
+                {roomsOpen && (
+                  <>
+                    <ThemeBrowser value={draft.theme} onChange={(id) => patch({ theme: id })} sample={draft} />
+                    <div className="theme-grid" style={{ marginTop: 20 }}>
+                      {THEMES.map((t, i) => (
+                        <div
+                          key={t.id}
+                          className={`theme-pick ${draft.theme === t.id ? "selected" : ""}`}
+                          onClick={() => patch({ theme: t.id })}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => e.key === "Enter" && patch({ theme: t.id })}
+                          aria-pressed={draft.theme === t.id}
+                        >
+                          <span className="sel-mark"><Icon name="check" size={12} /></span>
+                          <div className="tp-thumb">
+                            <Scaled designWidth={1280} fill>
+                              <Portfolio p={{ ...draft, theme: t.id }} />
+                            </Scaled>
+                          </div>
+                          <div className="tp-meta">
+                            <h4>0{i + 1} · {t.name}</h4>
+                            <p>{t.tagline}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </>
           )}
@@ -830,7 +826,7 @@ export default function Wizard({ initialTheme }) {
               {stepId === "review" ? `${draft.profile.name || "No name yet"} · ${draft.projects.length} project${draft.projects.length === 1 ? "" : "s"} · ${draft.skills.length} skills` : ""}
             </span>
             <button className="btn btn-primary" onClick={next}>
-              {stepId === "review" ? "Choose a theme" : stepId === "theme" ? "Generate portfolio" : "Continue"}
+              {stepId === "review" ? "Choose a template" : stepId === "theme" ? "Generate portfolio" : "Continue"}
               <Icon name="arrowRight" size={15} />
             </button>
           </div>

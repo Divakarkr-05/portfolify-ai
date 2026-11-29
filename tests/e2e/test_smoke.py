@@ -126,6 +126,57 @@ def test_theme_cards_render_live_previews(page):
     assert page.locator(".tg-card .tg-badge").count() >= 5
 
 
+def open_template_step(page):
+    seed(page)
+    page.goto(BASE + "/#/app/create", wait_until="networkidle")
+    page.get_by_text("Enter it manually").first.click()
+    inputs = page.locator("input:not([type=file])")
+    inputs.nth(0).fill("Ada Lovelace")
+    inputs.nth(1).fill("Software Engineer")
+    page.get_by_role("button", name="Continue").last.click()
+    page.wait_for_timeout(700)
+    page.get_by_role("button", name="Choose a template").last.click()
+    page.wait_for_timeout(1500)
+    assert page.get_by_text("Pick a template.").count() > 0, "template step did not open"
+
+
+def test_template_marketplace_browses_and_filters(page):
+    open_template_step(page)
+    assert page.locator(".tm-card").count() >= 18, "marketplace should offer 18+ templates"
+    assert page.locator(".tm-featured .tm-card").count() >= 4, "featured rail missing"
+    assert page.locator(".tm-cat-chip").count() >= 10, "category filters missing"
+    assert page.locator(".tm-live").count() >= 18, "template thumbnails are not live renders"
+    page.locator(".tm-cat-chip", has_text="Photography Portfolio").click()
+    page.wait_for_timeout(400)
+    assert page.locator(".tm-card").count() == 2
+    page.locator(".tm-cat-chip", has_text="All").first.click()
+    page.locator('input[aria-label="Search templates"]').fill("terminal")
+    page.wait_for_timeout(400)
+    assert 1 <= page.locator(".tm-card").count() <= 3
+
+
+def test_template_preview_and_apply(page):
+    open_template_step(page)
+    page.locator(".tm-thumb").first.click()
+    page.wait_for_timeout(600)
+    assert page.locator(".tm-preview").count() == 1, "preview modal did not open"
+    page.locator(".tm-preview").get_by_role("button", name="Mobile").click()
+    page.wait_for_timeout(300)
+    assert page.locator(".tm-phone").count() == 1, "mobile preview frame missing"
+    assert page.locator(".tm-specs").count() == 1, "design characteristics missing"
+    page.locator(".tm-preview").get_by_role("button", name="Use this template").click()
+    page.wait_for_timeout(600)
+    assert page.get_by_text("every section keeps your content").count() > 0
+    assert page.locator(".tm-current").count() >= 1, "selected badge not shown"
+    page.locator(".tm-card").first.locator(".tm-fav").click()
+    page.wait_for_timeout(300)
+    favs = page.evaluate("localStorage.getItem('portfolify.favourites.v1')")
+    assert favs and favs != "[]", "favourite not persisted"
+    page.get_by_role("button", name="Favourites").first.click()
+    page.wait_for_timeout(300)
+    assert page.locator(".tm-card").count() == 1
+
+
 def test_editor_profile_panel_does_not_overlap(page):
     # The editor side panel is ~340px wide at every viewport, so the profile
     # photo, fields and certificate panel must stack instead of squeezing each
