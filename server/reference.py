@@ -617,6 +617,25 @@ def fetch_rendered(url: str) -> FetchResult:
             except Exception:
                 pass
             _wait_for_fonts(page)
+            # Fresh browser profiles commonly open theme-toggle sites in their
+            # light default. If the page explicitly exposes a theme control,
+            # capture its dark visual variant instead of silently importing a
+            # different background from the one the user is viewing. Do not
+            # click arbitrary buttons or assume dark mode on pages without a
+            # declared theme control.
+            try:
+                theme_toggle = page.locator(
+                    "[aria-label*='theme' i], [title*='theme' i], [data-theme-toggle]"
+                ).first
+                is_light = page.evaluate(
+                    "() => document.documentElement.classList.contains('light')"
+                )
+                if theme_toggle.count() and is_light:
+                    theme_toggle.click(timeout=1200)
+                    page.wait_for_timeout(300)
+                    _wait_for_fonts(page)
+            except Exception:
+                pass
             _scroll_page(page)
             try:
                 page.mouse.move(POINTER_PROBE[0] - 200, POINTER_PROBE[1] - 120)
