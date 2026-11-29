@@ -294,7 +294,7 @@ def _launch_probe() -> bool:
     return True
 
 
-def ensure_browser() -> bool:
+def ensure_browser(install: bool = False) -> bool:
     """Make sure Chromium is usable. Installs it once when the runtime ships Playwright without browsers."""
     with _BROWSER_LOCK:
         if _BROWSER["checked"]:
@@ -304,7 +304,7 @@ def ensure_browser() -> bool:
             _BROWSER["ok"] = _launch_probe()
         except Exception:
             _BROWSER["ok"] = False
-        if not _BROWSER["ok"]:
+        if not _BROWSER["ok"] and install:
             for args in (["install", "chromium"], ["install", "--with-deps", "chromium"]):
                 try:
                     subprocess.run([sys.executable, "-m", "playwright", *args], timeout=420, check=False, capture_output=True)
@@ -336,7 +336,7 @@ def fetch_rendered(url: str) -> FetchResult:
             page.route("**/*", _route_filter)
             page.goto(url, wait_until="domcontentloaded", timeout=BROWSER_TIMEOUT_MS)
             try:
-                page.wait_for_load_state("networkidle", timeout=8000)
+                page.wait_for_load_state("networkidle", timeout=4000)
             except Exception:
                 pass
             _scroll_page(page)
@@ -344,7 +344,7 @@ def fetch_rendered(url: str) -> FetchResult:
             data = page.evaluate(DOM_SCRIPT)
             preview = ""
             try:
-                png = page.screenshot(full_page=True, type="png")
+                png = page.screenshot(full_page=True, type="jpeg", quality=72)
                 preview = _decode_preview(png, 720)
             except Exception:
                 preview = ""
@@ -352,7 +352,7 @@ def fetch_rendered(url: str) -> FetchResult:
             mobile: dict[str, Any] = {}
             try:
                 page.set_viewport_size({"width": 390, "height": 844})
-                page.wait_for_timeout(900)
+                page.wait_for_timeout(500)
                 mobile = page.evaluate(MOBILE_SCRIPT)
             except Exception:
                 mobile = {}
@@ -395,10 +395,10 @@ def _route_filter(route) -> None:  # pragma: no cover - browser side effect
 def _scroll_page(page) -> None:  # pragma: no cover - browser side effect
     try:
         height = page.evaluate("Math.min(document.body.scrollHeight, 12000)")
-        step = 700
+        step = 900
         for y in range(0, int(height), step):
             page.evaluate(f"window.scrollTo(0, {y})")
-            page.wait_for_timeout(120)
+            page.wait_for_timeout(80)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
     except Exception:
@@ -996,7 +996,7 @@ def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
 
     fetched: FetchResult | None = None
     browser_error = ""
-    if allow_browser and not ensure_browser():
+    if allow_browser and not ensure_browser(install=False):
         allow_browser = False
         browser_error = "The browser renderer could not start on this server."
     if allow_browser:

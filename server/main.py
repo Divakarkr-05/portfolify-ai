@@ -89,7 +89,7 @@ def prepare_database() -> None:
 
     def _browser() -> None:
         try:
-            refengine.ensure_browser()
+            refengine.ensure_browser(install=True)
         except Exception:
             pass
 
