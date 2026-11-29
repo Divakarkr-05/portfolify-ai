@@ -100,6 +100,18 @@ test("semantic particle backgrounds do not require copied CSS text", () => {
   assert.equal(backgroundLayerCarried({ type: "layered", particles: false, animated: false, css: "" }, { background_type: "layered", background_css: "" }), false);
 });
 
+test("top-level measured typography fills empty token family fields", () => {
+  const bp = base();
+  bp.typography = { heading_family: "system sans", body_family: "system sans", character: "sans" };
+  bp.tokens = {
+    colors: { bg: "#f8f8f8", ink: "#1f2937" },
+    typography: { heading_family: "", body_family: "", character: "sans", evidence: { heading: { stack: "ui-sans-serif, system-ui, sans-serif" } } },
+  };
+  const t = tokensForBlueprint(bp);
+  assert.equal(t.typography.heading_family, "system sans");
+  assert.equal(t.typography.body_family, "system sans");
+});
+
 test("tokens carried by the analyser keep their measured typography and layout", () => {
   const bp = base();
   bp.tokens = {

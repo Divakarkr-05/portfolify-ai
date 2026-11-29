@@ -108,6 +108,7 @@ export function tokensForBlueprint(bp) {
   const recipe = bp?.recipe || {};
   const t = bp?.tokens || recipe.tokens || null;
   if (t?.colors && t?.typography) {
+    const measuredTypography = bp?.typography || {};
     return {
       ...t,
       colors: {
@@ -117,6 +118,14 @@ export function tokensForBlueprint(bp) {
         background_type: t.colors.background_type || t.backgrounds?.global?.type || "solid",
       },
       backgrounds: t.backgrounds || bp?.backgrounds || null,
+      typography: {
+        ...measuredTypography,
+        ...t.typography,
+        heading_family: t.typography.heading_family || measuredTypography.heading_family || recipe.fontFamily || "",
+        body_family: t.typography.body_family || measuredTypography.body_family || recipe.bodyFamily || measuredTypography.heading_family || "",
+        character: t.typography.character || measuredTypography.character || "sans",
+        evidence: t.typography.evidence || measuredTypography.evidence || null,
+      },
       layout: {
         ...(t.layout || {}),
         section_labels: t.layout?.section_labels || sectionLabels(bp),
