@@ -199,7 +199,7 @@ New E2E coverage:
 ### Production
 
 - `https://portfolify-ai.manus.space/api/health` → `200`, storage `mysql`, database ready.
-- Deployed `app.js` contains the reference renderer (`data-reference-layout`, `rp-composition`, validation strings).
+- Deployed bundle `app.js?v=cc81243edc` contains `data-background-type`, `rp-particle-field` and the layered-background validation strings.
 - Landing page → `200`.
 
 ---
@@ -236,6 +236,7 @@ New E2E coverage:
 
 - `5d5d1ed` — Render reference portfolios from measured blueprints, not generic templates.
 - `14b2691` — Assert the reference generation validation checklist in E2E.
+- `77c0806` — Detect and render layered reference backgrounds universally.
 
 Both remotes were updated: Manus origin and `github.com/Divakarkr-05/portfolify-ai`.
 
