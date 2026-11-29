@@ -234,17 +234,23 @@ def client_ip(request: Request) -> str:
     return peer
 
 
+_rate_debug: dict = {}
 def rate_limit(request: Request, key: str, limit: int = 20, window: int = 60) -> None:
     ip = client_ip(request)
     bucket_key = f"{key}:{ip}"
+    global _rate_debug
+    _rate_debug = {"key": bucket_key}
     # Serverless/multi-instance deployments do not share memory: use the
     # database so rotating X-Forwarded-For values cannot get a fresh bucket
     # on every request. Fall back to memory when storage is unavailable.
     if store.status().get("ready") and hasattr(store, "hit_rate_limit"):
         try:
             allowed = store.hit_rate_limit(bucket_key, limit, window)
-        except Exception:
+        except Exception as exc:
+            _rate_debug["error"] = repr(exc)[:300]
             allowed = None
+        else:
+            _rate_debug["db"] = allowed
         if allowed is False:
             raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
         if allowed is True:
@@ -416,9 +422,11 @@ def normalise_profile(raw: dict) -> dict:
 # Health
 # ----------------------------------------------------------------------------
 @app.get("/api/health")
-def health() -> dict:
+def health(request: Request) -> dict:
     db = store.status()
     return {
+        "client": {"peer": request.client.host if request.client else None, "xff": request.headers.get("x-forwarded-for"), "key": client_ip(request)},
+        "rate_debug": _rate_debug,
         "ok": True,
         "service": "portfolify-ai",
         "version": "1.0.1",
