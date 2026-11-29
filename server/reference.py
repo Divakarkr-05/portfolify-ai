@@ -346,7 +346,22 @@ DOM_SCRIPT = r"""
     return {src: (img.currentSrc || img.src || "").slice(0, 300), alt: (img.alt || "").slice(0, 120), top: Math.round(r.top + window.scrollY), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height)};
   });
   const body = pick(document.body);
-  const h1 = pick(document.querySelector("h1"));
+  // The display heading: the first h1 unless a larger above-the-fold h1/h2
+  // carries the hero (sites often use h1 for a small logo/name in the nav).
+  const displayHeading = (() => {
+    const first = document.querySelector("h1");
+    const size = (el) => parseFloat(getComputedStyle(el).fontSize) || 0;
+    const fold = Math.max(window.innerHeight || 0, 700);
+    const visible = [...document.querySelectorAll("h1,h2")].filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top + window.scrollY < fold && (el.innerText || "").trim().length > 1;
+    });
+    if (!visible.length) return first;
+    const best = visible.reduce((a, b) => size(b) > size(a) ? b : a);
+    if (first && visible.includes(first) && size(first) >= size(best) * 0.8) return first;
+    return best;
+  })();
+  const h1 = pick(displayHeading);
   const h2 = pick(document.querySelector("h2"));
   const p = pick(document.querySelector("p"));
   const link = pick(document.querySelector("a"));
@@ -413,7 +428,15 @@ DOM_SCRIPT = r"""
     const r = v.getBoundingClientRect();
     return {source: pathOf(v), src: clean(v.currentSrc || v.src, 500), poster: clean(v.poster, 500), autoplay: !!v.autoplay, loop: !!v.loop, muted: !!v.muted, width: Math.round(r.width), height: Math.round(r.height)};
   });
-  const particles = [...document.querySelectorAll("[class*=particle], [class*=star], [class*=confetti], [class*=snow], [class*=bubble], [class*=noise], [class*=grain], [class*=blob], [class*=orb], [class*=aurora]")].slice(0, 20).map(el => {
+  // Whole class tokens only ("items-start"/"col-start" are not stars) and only
+  // decorative, text-free elements (a "hero-bubble" with copy is a speech bubble).
+  const particleToken = /(^|[\s_-])(particles?|stars?|starfield|confetti|snow(flakes?)?|bubbles?|noise|grain|blobs?|orbs?|aurora)($|[\s_-])/i;
+  const particles = [...document.querySelectorAll("[class*=particle], [class*=star], [class*=confetti], [class*=snow], [class*=bubble], [class*=noise], [class*=grain], [class*=blob], [class*=orb], [class*=aurora]")].filter(el => {
+    const cls = typeof el.className === "string" ? el.className : (el.getAttribute("class") || "");
+    if (!particleToken.test(cls)) return false;
+    if ((el.innerText || "").trim().length > 2) return false;
+    return !el.querySelector("p,h1,h2,h3,a,button,img");
+  }).slice(0, 20).map(el => {
     const cs = getComputedStyle(el);
     return {source: pathOf(el), cls: clean(el.className, 140), background: clean(cs.backgroundColor, 80), image: clean(cs.backgroundImage, 800), filter: clean(cs.filter, 120), animation: clean(cs.animationName, 80), width: Math.round(el.getBoundingClientRect().width), height: Math.round(el.getBoundingClientRect().height)};
   });
@@ -435,7 +458,19 @@ DOM_SCRIPT = r"""
       if (motion.length >= 5) break;
     }
   }
-  const navLink = pick(document.querySelector("nav a"));
+  // A representative menu link: the modal font size among text links in the
+  // detected nav, ignoring the brand/logo link (h1/heading or image inside).
+  const navLink = pick((() => {
+    const pool = [...(navEl || document).querySelectorAll(navEl ? "a" : "nav a")].filter(a => {
+      const r = a.getBoundingClientRect();
+      return r.width > 0 && (a.innerText || "").trim().length > 1 && !a.closest("h1,h2") && !a.querySelector("h1,h2,img");
+    });
+    if (!pool.length) return document.querySelector("nav a");
+    const counts = {};
+    for (const a of pool) { const k = getComputedStyle(a).fontSize; counts[k] = (counts[k] || 0) + 1; }
+    const modal = Object.entries(counts).sort((x, y) => y[1] - x[1])[0][0];
+    return pool.find(a => getComputedStyle(a).fontSize === modal);
+  })());
   const h1El = document.querySelector("h1");
   let h1Bg = "";
   if (h1El) {
@@ -1517,6 +1552,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
                 "order": order,
                 "top": s.get("top", 0),
                 "height": s.get("height", 0),
+                "size": s.get("size", ""),
                 "images": s.get("images", 0),
                 "columns": len([part for part in str(s.get("columns") or "").split() if part.endswith(("px", "fr", "%"))]),
                 "align": s.get("align", ""),
@@ -1615,6 +1651,10 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     if not nav_links:
         nav_style = "none"
         warnings.append("No navigation links were detected — the design will use a minimal mark instead of a menu.")
+    elif len(nav_links) == 1 and nav_style == "top" and fetched.computed:
+        # a single link (usually the name/home link) is a mark, not a menu
+        nav_style = "none"
+        warnings.append("The reference has no menu (one link only) — the design uses a minimal mark instead of a menu.")
 
     # ---- layout ----
     styles = fetched.computed or static_styles(html_for_static or fetched.html, fetched.css)
@@ -1639,6 +1679,22 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     # A split hero is copy beside media (or two copy columns). A 3+ column
     # grid of short link blurbs inside the first block is a list, not a split.
     split = bool(hero and hero.get("height", 0) > 280 and (hero_columns == 2 or (hero_columns >= 2 and hero.get("images"))))
+    # Copy beside one large figure is also a split, even when the grid is a
+    # 12-track utility grid (column count != 2) or the media is positioned.
+    _hero_img = styles.get("heroImage") or {}
+    _vw = (fetched.screenshot_px[0] if fetched.screenshot_px else 0) or 1440
+    if not split and hero and _hero_img and hero_align != "center" and hero.get("height", 0) > 280 and nav_style != "side":
+        _w = int(_hero_img.get("width") or 0)
+        _l = int(_hero_img.get("left") or 0)
+        _t = int(_hero_img.get("top") or 0)
+        _ih = int(_hero_img.get("height") or 0)
+        _h_top = int(hero.get("top") or 0)
+        beside = _l >= _vw * 0.42 or (_l + _w) <= _vw * 0.58
+        # the figure may be positioned above the section box (a header band),
+        # so require overlap with the first screenful rather than the section box
+        within = _t < _vw * 0.78 and (_t + _ih) >= _h_top - 600
+        if _vw * 0.28 <= _w <= _vw * 0.75 and beside and within:
+            split = True
     card_sections = sum(1 for s in sections if (s.get("cards") or 0) >= 2)
     grid_evidence = bool(page_columns >= 3 or card_sections >= 2)
     groups = structure.get("groups") or []
@@ -1905,6 +1961,17 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         if contrast_ratio(ink, bg) < 3.2:
             ink = "#f4f0e8" if luminance(bg) < 0.4 else "#1f1f1d"
         surface = mix(bg, "#ffffff", 0.08) if luminance(bg) < 0.4 else mix(bg, "#000000", 0.05)
+    # A solid computed canvas confirmed by the dense screenshot border scan
+    # beats the six-point preview sample (which lands on dark nav bars/photos).
+    shot = global_bg.get("screenshot") or {}
+    if (global_bg.get("type") == "solid" and global_bg.get("color") and shot.get("dominant")
+            and (shot.get("dominant_share") or 0) >= 0.5
+            and contrast_ratio(shot["dominant"], global_bg["color"]) < 1.2
+            and contrast_ratio(bg, global_bg["color"]) >= 2.0):
+        bg = global_bg["color"]
+        measured_ink = to_hex(h1_style.get("color", "")) or to_hex(body_style.get("color", "")) or to_hex((styles.get("p") or {}).get("color", ""))
+        ink = measured_ink if measured_ink and contrast_ratio(measured_ink, bg) >= 3.2 else ("#f4f0e8" if luminance(bg) < 0.4 else "#1f1f1d")
+        surface = mix(bg, "#ffffff", 0.08) if luminance(bg) < 0.4 else mix(bg, "#000000", 0.05)
     if global_bg.get("type") in ("video", "particles", "animated") and not global_bg.get("animated"):
         global_bg["animated"] = global_bg["type"] == "animated"
 
@@ -2016,7 +2083,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         hero_composition = "band"
     elif split:
         hero_composition = "split"
-    elif not hero_image and body_size and heading_size and heading_size <= body_size * 1.5:
+    elif not hero_image and body_size and (
+        (heading_size and heading_size <= body_size * 1.5)
+        # browser-measured page with no headings at all: the intro is body-size text
+        or (not heading_size and fetched.computed and not (fetched.computed.get("headings") or []) and px((hero or {}).get("size", ""), 0) <= body_size * 1.5)
+    ):
         # the name is set at (or near) body size: a quiet text-only intro
         hero_composition = "minimal"
     elif align == "center":

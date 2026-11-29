@@ -269,6 +269,18 @@ def test_security_headers(client):
     assert headers["x-frame-options"] == "SAMEORIGIN"
 
 
+def test_permissions_policy_lists_only_recognised_features(client):
+    # Chromium logs "Unrecognized feature" for unknown tokens, so the header must
+    # stay limited to widely supported features. The Privacy Sandbox ad features
+    # are not used by this app and must never be advertised here.
+    policy = client.get("/p/aarav-mehta-ab12").headers.get("permissions-policy", "")
+    features = {part.split("=")[0].strip() for part in policy.split(",") if part.strip()}
+    assert features == {"camera", "microphone", "geolocation"}, policy
+    for unknown in ("attribution-reporting", "private-aggregation", "join-ad-interest-group",
+                    "run-ad-auction", "browsing-topics"):
+        assert unknown not in policy
+
+
 def test_spa_deep_links_serve_the_app(client):
     # Hard refresh on a client-side route must return the SPA shell, not a 404.
     page = client.get("/app/dashboard")

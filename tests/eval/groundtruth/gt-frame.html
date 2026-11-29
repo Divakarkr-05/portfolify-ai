@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Frame Fixture</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #ffffff; color: #141414; }
+  body { font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  /* fixed dark chrome hugging the viewport edges (a frame, not the canvas) */
+  .f1, .f2, .f3, .f4 { position: fixed; background: #101010; z-index: 5; }
+  .f1 { left: 0; right: 0; top: 0; height: 64px; }
+  .f2 { left: 0; right: 0; bottom: 0; height: 56px; }
+  .f3 { left: 0; top: 0; bottom: 0; width: 36px; }
+  .f4 { right: 0; top: 0; bottom: 0; width: 36px; }
+  .f1 span { color: #fff; line-height: 64px; margin-left: 56px; font-size: 15px; }
+  .g1 { max-width: 860px; margin: 0 auto; padding: 140px 60px 120px; }
+  .g1 h1 { font-size: 56px; line-height: 1.04; margin: 0 0 18px; letter-spacing: -0.02em; }
+  .g1 p { max-width: 560px; color: #3a3a3a; }
+  .g2 { border-top: 1px solid #ededed; padding: 48px 0; }
+  .g2 h2 { font-size: 24px; margin: 0 0 12px; }
+  .g3 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .g3 article { border: 1px solid #eee; border-radius: 12px; padding: 18px; }
+</style>
+</head>
+<body>
+<div class="f1"><span>Studio Nine</span></div><div class="f2"></div><div class="f3"></div><div class="f4"></div>
+<div class="g1">
+  <header><nav aria-label="Primary"><a href="#top">Home</a> <a href="#work">Work</a> <a href="#about">About</a></nav></header>
+  <section id="top">
+    <h1>Light, honest interfaces</h1>
+    <p>We build product surfaces for teams that care about craft. Small studio, long horizons.</p>
+  </section>
+  <section id="work" class="g2">
+    <h2>Projects</h2>
+    <div class="g3">
+      <article><h3>Kiln</h3><p>Editor for ceramic artists.</p></article>
+      <article><h3>Quill</h3><p>Research notebook for historians.</p></article>
+    </div>
+  </section>
+  <section id="about" class="g2"><h2>About</h2><p>Based in Copenhagen since 2014.</p></section>
+</div>
+</body>
+</html>

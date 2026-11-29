@@ -94,6 +94,19 @@ function stackFallback(ev, fallback) {
 
 /* Page-level background without pointer-driven layers: those are rendered by
    a separate layer whose position follows the cursor. */
+// Measured nav padding with no horizontal inset means the inset lives on an
+// inner container; keep the measured vertical rhythm and restore the gutter.
+function navPadding(raw) {
+  const fallback = "16px clamp(24px, 5vw, 72px)";
+  const parts = String(raw || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return fallback;
+  const [top, right = top, bottom = top, left = right] = parts;
+  const horiz = Math.min(parseFloat(right) || 0, parseFloat(left) || 0);
+  if (horiz >= 8) return parts.join(" ");
+  const vert = Math.max(parseFloat(top) || 0, parseFloat(bottom) || 0);
+  return `${vert >= 8 ? `${Math.min(vert, 48)}px` : "16px"} clamp(24px, 5vw, 72px)`;
+}
+
 function pointerLayers(globalBg) {
   return (globalBg?.layers || []).filter((l) => l && l.pointer && l.pointer_css);
 }
@@ -214,7 +227,7 @@ function designVars(p) {
     "--rp-nav-weight": nv.weight || "500",
     "--rp-nav-radius": nv.floating ? (nv.radius || "999px") : "0px",
     "--rp-nav-max": nv.max_width ? (String(nv.max_width).endsWith("px") ? nv.max_width : `${nv.max_width}px`) : "1040px",
-    "--rp-nav-pad": nv.padding || "16px clamp(24px, 5vw, 72px)",
+    "--rp-nav-pad": navPadding(nv.padding),
     "--rp-hero-min": hero.min_height ? `${hero.min_height}px` : "0px",
     "--rp-hero-bg": hero.background || "transparent",
     "--rp-hero-media": hero.media_side || "right",
@@ -335,7 +348,10 @@ function RefHero({ p, t }) {
     textAlign: hero.align || undefined,
   };
   const media = hero.media_side || "right";
-  const cls = `rp-hero rp-hero-${composition} rp-media-${media}`;
+  // A media-aside shell already draws the artwork column; a hero panel inside
+  // the reading column would duplicate it and squeeze the copy.
+  const inMediaAside = t.layout?.page?.type === "content-aside" && t.layout?.page?.aside_kind === "media";
+  const cls = `rp-hero rp-hero-${composition} rp-media-${media}${inMediaAside ? " rp-hero-compact" : ""}`;
   if (composition === "minimal") {
     /* The reference sets its name at body size with no media: a quiet
        text intro (name, role, paragraph, inline links), no kicker or CTAs. */
@@ -414,8 +430,11 @@ function RefHero({ p, t }) {
     );
   }
   if (composition === "editorial") {
-    return (
-      <section id="top" className={cls} style={style}>
+    /* Editorial copy is a narrow reading column; when the reference set media
+       beside it the panel joins the column, exactly as in a magazine spread. */
+    const edMedia = !inMediaAside && (hero.has_media || (media && media !== "none")) && (pr.avatar || hero.has_media || media !== "none");
+    const copy = (
+      <div className="rp-ed-copy">
         <div className="rp-ed-rule"><span>{pr.title || "Portfolio"}</span><span>{pr.location || "Remote"}</span><span>{new Date().getFullYear()}</span></div>
         <h1 className="rp-hero-title">{nameOf(p)}</h1>
         <div className="rp-ed-standfirst">
@@ -425,6 +444,12 @@ function RefHero({ p, t }) {
             {links(pr).slice(0, 3).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
           </div>
         </div>
+      </div>
+    );
+    return (
+      <section id="top" className={`${cls} ${edMedia ? "rp-ed-with-media" : ""}`} style={style}>
+        {copy}
+        {edMedia && <HeroPanel p={p} t={t} measured={hero.has_media} />}
       </section>
     );
   }
@@ -444,7 +469,7 @@ function RefHero({ p, t }) {
   /* split / sidebar / generic measured composition. The media panel is only
      drawn when the reference hero actually had media beside the copy (or the
      user supplied a photo); otherwise the copy stands alone. */
-  const measuredMedia = hero.has_media || (hero.media_side && hero.media_side !== "none");
+  const measuredMedia = !inMediaAside && (hero.has_media || (hero.media_side && hero.media_side !== "none"));
   if (!measuredMedia && !pr.avatar) {
     return (
       <section id="top" className={`${cls} rp-hero-copy-only`} style={style}>

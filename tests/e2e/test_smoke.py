@@ -1303,3 +1303,59 @@ def test_published_reference_layered_background_is_preserved(page):
         })""",
         {"slug": row["slug"], "key": row["editKey"]},
     )
+
+
+# ---------------------------------------------------------------------------
+# Hosting analytics failures must never interrupt the application.
+# The platform injects Umami (manus-analytics.com) and Plausible into every
+# HTML response. Extensions block them (ERR_BLOCKED_BY_CLIENT) and DNS
+# sinkholes resolve them to 0.0.0.0 (ERR_ADDRESS_INVALID). Locally the tags
+# are not injected, so the test adds the exact production tags itself.
+# ---------------------------------------------------------------------------
+PLATFORM_TAGS = (
+    '<script>window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments); };</script>'
+    '<script defer src="https://plausible.io/js/script.file-downloads.hash.outbound-links.pageview-props.revenue.tagged-events.js"></script>'
+    '<script defer src="https://manus-analytics.com/script.js" data-website-id="00000000-0000-0000-0000-000000000000"></script>'
+)
+
+
+@pytest.mark.parametrize("failure", ["blockedbyclient", "addressunreachable"])
+def test_blocked_platform_analytics_cannot_interrupt_the_app(browser, failure):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    pg = ctx.new_page()
+    page_errors, failed = [], []
+    pg.on("pageerror", lambda e: page_errors.append(str(e)))
+    pg.on("requestfailed", lambda r: failed.append(r.url))
+
+    def analytics(route):
+        route.abort(failure)
+
+    def html(route):
+        resp = route.fetch()
+        body = resp.text()
+        if "manus-analytics.com/script.js" not in body:
+            body = body.replace("</head>", PLATFORM_TAGS + "</head>", 1)
+        route.fulfill(response=resp, body=body)
+
+    pg.route("**://manus-analytics.com/**", analytics)
+    pg.route("**://plausible.io/**", analytics)
+    pg.route(lambda url: url.rstrip("/") == BASE or url.startswith(BASE + "/p/") or url.startswith(BASE + "/#"), html)
+    seed(pg)
+    try:
+        pg.goto(BASE + "/", wait_until="networkidle")
+        assert pg.locator("h1").first.is_visible()
+        pg.goto(BASE + "/#/app/overview", wait_until="networkidle")
+        pg.wait_for_timeout(800)
+        assert "Smoke" in pg.content()
+        pg.goto(BASE + "/#/app/settings", wait_until="networkidle")
+        pg.wait_for_timeout(800)
+        assert "Backend online" in pg.content() or "online" in pg.content().lower()
+        pg.goto(BASE + "/#/preview/p/pf_smoke", wait_until="networkidle")
+        pg.wait_for_timeout(600)
+        assert pg.get_by_text("Smoke Tester").first.is_visible()
+        health = pg.evaluate("() => fetch('/api/health').then(r => r.status)")
+        assert health == 200
+        assert any("manus-analytics.com" in u for u in failed) and any("plausible.io" in u for u in failed), failed
+        assert not page_errors, page_errors
+    finally:
+        ctx.close()

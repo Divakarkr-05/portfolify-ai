@@ -129,7 +129,7 @@ def analysed(gt_server):
     os.environ["PORTFOLIFY_TEST_ALLOW_LOCAL"] = "1"
     try:
         out = {}
-        for name in ("gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal"):
+        for name in ("gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal", "gt-display", "gt-mark", "gt-frame"):
             result = reference.analyze(f"{gt_server}/{name}.html", allow_browser=True)
             out[name] = result
         return out
@@ -252,6 +252,32 @@ def test_body_sized_name_and_link_columns_are_minimal_not_split(analysed):
     assert 500 <= bp["tokens"]["layout"]["measure"] <= 580
 
 
+def test_display_heading_wins_over_small_logo_h1_and_media_sits_beside_it(analysed):
+    # gt-display: the nav logo is an 18px h1; the hero is a 44px h2 with a figure.
+    bp = analysed["gt-display"]["blueprint"]
+    hero = bp["tokens"]["layout"]["hero_detail"]
+    assert bp["typography"]["heading_size"] == 44, bp["typography"]
+    assert hero["composition"] == "editorial" and hero["media_side"] == "right", hero
+    assert hero["has_media"] is True
+
+
+def test_single_link_nav_is_a_mark_and_body_sized_intro_is_minimal(analysed):
+    # gt-mark: one name link in the header, no headings, name at body size.
+    bp = analysed["gt-mark"]["blueprint"]
+    assert bp["navigation"]["style"] == "none"
+    assert bp["navigation"]["count"] == 1
+    assert bp["tokens"]["layout"]["hero_detail"]["composition"] == "minimal"
+
+
+def test_solid_canvas_wins_over_dark_fixed_chrome_sample(analysed):
+    # gt-frame: white body canvas framed by fixed dark bars at every screenshot edge.
+    bp = analysed["gt-frame"]["blueprint"]
+    assert bp["backgrounds"]["global"]["type"] == "solid"
+    assert bp["colors"]["background"] == "#ffffff", bp["colors"]
+    assert bp["colors"]["dark"] is False
+    assert reference.contrast_ratio(bp["colors"]["ink"], bp["colors"]["background"]) >= 3.2
+
+
 def test_blueprints_contain_no_unroutable_urls(analysed):
     for name, result in analysed.items():
         text = json.dumps(result["blueprint"])
@@ -330,6 +356,12 @@ def generated(analysed):
                         mediaAsideVisible: (() => { const a = root.querySelector('.rp-aside-media'); return !!a && getComputedStyle(a).display !== 'none'; })(),
                         sectionsInColumn: root.querySelectorAll('.rp-aside-content section[id]').length,
                         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+                        heroHasMedia: !!root.querySelector('#top .rp-hero-panel'),
+                        heroEdMedia: !!root.querySelector('#top.rp-ed-with-media'),
+                        heroH1: (() => { const h = root.querySelector('#top h1'); return h ? parseFloat(getComputedStyle(h).fontSize) : 0; })(),
+                        bodySize: parseFloat(getComputedStyle(root).fontSize),
+                        navNone: root.classList.contains('rp-nav-none') && !root.querySelector('header.rp-nav'),
+                        rootBg: getComputedStyle(root).backgroundColor,
                       };
                     }"""
                     )
@@ -379,6 +411,26 @@ def test_generated_media_aside_keeps_sections_in_reading_column(generated):
     assert not generated[("gt-aside", 390)]["mediaAsideVisible"]
 
 
+def test_generated_editorial_hero_puts_media_beside_copy(generated):
+    f = generated[("gt-display", 1440)]
+    assert "rp-hero-editorial" in f["heroComposition"]
+    assert f["heroEdMedia"] and f["heroHasMedia"]
+    # the display heading (44px) drives the generated name, not the 18px logo
+    assert 30 <= f["heroH1"] <= 46, f["heroH1"]
+
+
+def test_generated_mark_nav_and_body_sized_minimal_name(generated):
+    f = generated[("gt-mark", 1440)]
+    assert f["navNone"], f["heroComposition"]
+    assert "rp-hero-minimal" in f["heroComposition"]
+    assert f["heroH1"] <= f["bodySize"] * 1.55, (f["heroH1"], f["bodySize"])
+
+
+def test_generated_solid_frame_page_keeps_the_white_canvas(generated):
+    f = generated[("gt-frame", 1440)]
+    assert f["rootBg"] in ("rgb(255, 255, 255)", "rgba(255, 255, 255, 1)"), f["rootBg"]
+
+
 def test_generated_minimal_hero_has_no_ctas(generated):
     f = generated[("gt-minimal", 1440)]
     assert "rp-hero-minimal" in f["heroComposition"]
@@ -386,7 +438,7 @@ def test_generated_minimal_hero_has_no_ctas(generated):
     assert "Carlito" in f["h1Font"] or "sans" in f["h1Font"]
 
 
-@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal"])
+@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal", "gt-display", "gt-mark", "gt-frame"])
 def test_generated_mobile_has_no_overflow_and_split_stacks(generated, name):
     f = generated[(name, 390)]
     assert not f["overflow"], name
@@ -394,7 +446,7 @@ def test_generated_mobile_has_no_overflow_and_split_stacks(generated, name):
         assert f["introSticky"] == "static"
 
 
-@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal"])
+@pytest.mark.parametrize("name", ["gt-split", "gt-grid", "gt-serif", "gt-aside", "gt-minimal", "gt-display", "gt-mark", "gt-frame"])
 def test_generated_page_has_no_console_errors(generated, name):
     for width in (1440, 390):
         errs = [e for e in generated[(name, width)]["errors"] if "favicon" not in e]

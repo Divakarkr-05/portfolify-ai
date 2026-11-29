@@ -6,7 +6,7 @@
     "browser_measured": 42,
     "checks": 1512,
     "checks_passed": 1512,
-    "mean_palette_distance": 16.5
+    "mean_palette_distance": 17.4
   },
   "results": [
     {
@@ -5155,7 +5155,7 @@
                   "#080810"
                 ],
                 "dominant_share": 0.245,
-                "variation": 24.4,
+                "variation": 24.3,
                 "samples": 792
               }
             },
@@ -5200,10 +5200,10 @@
                   "#000008",
                   "#402060",
                   "#382058",
-                  "#100820",
-                  "#201038"
+                  "#402068",
+                  "#100820"
                 ],
-                "dominant_share": 0.33,
+                "dominant_share": 0.322,
                 "variation": 23.8,
                 "samples": 792
               }
@@ -5311,9 +5311,9 @@
                   "#080810",
                   "#080818",
                   "#080010",
-                  "#100820"
+                  "#100818"
                 ],
-                "dominant_share": 0.594,
+                "dominant_share": 0.596,
                 "variation": 2.2,
                 "samples": 788
               }
@@ -5720,7 +5720,7 @@
                   "#080810"
                 ],
                 "dominant_share": 0.245,
-                "variation": 24.4,
+                "variation": 24.3,
                 "samples": 792
               }
             },
@@ -5765,10 +5765,10 @@
                   "#000008",
                   "#402060",
                   "#382058",
-                  "#100820",
-                  "#201038"
+                  "#402068",
+                  "#100820"
                 ],
-                "dominant_share": 0.33,
+                "dominant_share": 0.322,
                 "variation": 23.8,
                 "samples": 792
               }
@@ -5876,9 +5876,9 @@
                   "#080810",
                   "#080818",
                   "#080010",
-                  "#100820"
+                  "#100818"
                 ],
-                "dominant_share": 0.594,
+                "dominant_share": 0.596,
                 "variation": 2.2,
                 "samples": 788
               }
@@ -6289,7 +6289,7 @@
                   "#080810"
                 ],
                 "dominant_share": 0.245,
-                "variation": 24.4,
+                "variation": 24.3,
                 "samples": 792
               }
             },
@@ -6334,10 +6334,10 @@
                   "#000008",
                   "#402060",
                   "#382058",
-                  "#100820",
-                  "#201038"
+                  "#402068",
+                  "#100820"
                 ],
-                "dominant_share": 0.33,
+                "dominant_share": 0.322,
                 "variation": 23.8,
                 "samples": 792
               }
@@ -6445,9 +6445,9 @@
                   "#080810",
                   "#080818",
                   "#080010",
-                  "#100820"
+                  "#100818"
                 ],
-                "dominant_share": 0.594,
+                "dominant_share": 0.596,
                 "variation": 2.2,
                 "samples": 788
               }
@@ -7183,7 +7183,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-regular",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -7776,7 +7776,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-regular",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -7869,7 +7869,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 17.4,
+      "palette_distance": 17.6,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -8373,7 +8373,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-regular",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -11956,7 +11956,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-regular rp-navcaps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -12474,7 +12474,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-regular rp-navcaps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -12996,7 +12996,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-regular rp-navcaps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -13181,7 +13181,7 @@
         "heading_size": 132,
         "h2_size": 12,
         "columns": 3,
-        "hero": "poster",
+        "hero": "split",
         "radius_px": 0,
         "gradient": false,
         "background_type": "solid",
@@ -13593,10 +13593,10 @@
         }
       },
       "generated": {
-        "renderer": "rp rp-nav-none rp-composition-poster rp-page-single rp-density-regular rp-caps",
+        "renderer": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-caps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-poster rp-media-left",
-        "heroComposition": "poster",
+        "heroClass": "rp-hero rp-hero-split rp-media-left",
+        "heroComposition": "split",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
         "heroBgImage": "none",
@@ -13622,10 +13622,10 @@
         "accent": "#d9a441",
         "font": "\"Space Grotesk\", sans-serif",
         "bodyFont": "\"Space Grotesk\", sans-serif",
-        "h1Size": 151.8,
+        "h1Size": 102.96,
         "h1Weight": "700",
         "h1Transform": "uppercase",
-        "h1Tracking": "-9.636px",
+        "h1Tracking": "-6.6px",
         "h2Size": 10.8,
         "h2Transform": "uppercase",
         "cardRadius": "0px",
@@ -13653,7 +13653,7 @@
         "navClass": "",
         "navRadius": "",
         "navPosition": "",
-        "className": "rp rp-nav-none rp-composition-poster rp-page-single rp-density-regular rp-caps",
+        "className": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-caps",
         "overflow": 0,
         "h2Color": "rgb(242, 239, 232)",
         "pColor": "rgb(114, 113, 110)",
@@ -13665,14 +13665,14 @@
           "overflow": 0,
           "cols": 1,
           "heroCols": 1,
-          "h1Size": 151.8,
+          "h1Size": 102.96,
           "navCollapsed": false
         },
         "mobile": {
           "overflow": 0,
           "cols": 1,
           "heroCols": 1,
-          "h1Size": 62.4,
+          "h1Size": 35.1,
           "navCollapsed": true
         }
       },
@@ -13684,7 +13684,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 15.9,
+      "palette_distance": 27.9,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -13772,7 +13772,7 @@
         "heading_size": 132,
         "h2_size": 12,
         "columns": 3,
-        "hero": "poster",
+        "hero": "split",
         "radius_px": 0,
         "gradient": false,
         "background_type": "solid",
@@ -14184,10 +14184,10 @@
         }
       },
       "generated": {
-        "renderer": "rp rp-nav-none rp-composition-poster rp-page-single rp-density-regular rp-caps",
+        "renderer": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-caps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-poster rp-media-left",
-        "heroComposition": "poster",
+        "heroClass": "rp-hero rp-hero-split rp-media-left",
+        "heroComposition": "split",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
         "heroBgImage": "none",
@@ -14214,10 +14214,10 @@
         "accent": "#d9a441",
         "font": "\"Space Grotesk\", sans-serif",
         "bodyFont": "\"Space Grotesk\", sans-serif",
-        "h1Size": 151.8,
+        "h1Size": 102.96,
         "h1Weight": "700",
         "h1Transform": "uppercase",
-        "h1Tracking": "-9.636px",
+        "h1Tracking": "-6.6px",
         "h2Size": 10.8,
         "h2Transform": "uppercase",
         "cardRadius": "0px",
@@ -14247,7 +14247,7 @@
         "navClass": "",
         "navRadius": "",
         "navPosition": "",
-        "className": "rp rp-nav-none rp-composition-poster rp-page-single rp-density-regular rp-caps",
+        "className": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-caps",
         "overflow": 0,
         "h2Color": "rgb(242, 239, 232)",
         "pColor": "rgb(114, 113, 110)",
@@ -14259,14 +14259,14 @@
           "overflow": 0,
           "cols": 1,
           "heroCols": 1,
-          "h1Size": 151.8,
+          "h1Size": 102.96,
           "navCollapsed": false
         },
         "mobile": {
           "overflow": 0,
           "cols": 1,
           "heroCols": 1,
-          "h1Size": 62.4,
+          "h1Size": 35.1,
           "navCollapsed": true
         }
       },
@@ -14279,7 +14279,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 16.9,
+      "palette_distance": 27.8,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -14367,7 +14367,7 @@
         "heading_size": 132,
         "h2_size": 12,
         "columns": 3,
-        "hero": "poster",
+        "hero": "split",
         "radius_px": 0,
         "gradient": false,
         "background_type": "solid",
@@ -14779,10 +14779,10 @@
         }
       },
       "generated": {
-        "renderer": "rp rp-nav-none rp-composition-poster rp-page-single rp-density-regular rp-caps",
+        "renderer": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-caps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-poster rp-media-left",
-        "heroComposition": "poster",
+        "heroClass": "rp-hero rp-hero-split rp-media-left",
+        "heroComposition": "split",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
         "heroBgImage": "none",
@@ -14810,10 +14810,10 @@
         "accent": "#d9a441",
         "font": "\"Space Grotesk\", sans-serif",
         "bodyFont": "\"Space Grotesk\", sans-serif",
-        "h1Size": 151.8,
+        "h1Size": 102.96,
         "h1Weight": "700",
         "h1Transform": "uppercase",
-        "h1Tracking": "-9.636px",
+        "h1Tracking": "-6.6px",
         "h2Size": 10.8,
         "h2Transform": "uppercase",
         "cardRadius": "0px",
@@ -14845,7 +14845,7 @@
         "navClass": "",
         "navRadius": "",
         "navPosition": "",
-        "className": "rp rp-nav-none rp-composition-poster rp-page-single rp-density-regular rp-caps",
+        "className": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-caps",
         "overflow": 0,
         "h2Color": "rgb(242, 239, 232)",
         "pColor": "rgb(114, 113, 110)",
@@ -14857,14 +14857,14 @@
           "overflow": 0,
           "cols": 1,
           "heroCols": 1,
-          "h1Size": 151.8,
+          "h1Size": 102.96,
           "navCollapsed": false
         },
         "mobile": {
           "overflow": 0,
           "cols": 1,
           "heroCols": 1,
-          "h1Size": 62.4,
+          "h1Size": 35.1,
           "navCollapsed": true
         }
       },
@@ -14878,7 +14878,7 @@
         "publications",
         "education"
       ],
-      "palette_distance": 14.2,
+      "palette_distance": 27.4,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -16891,7 +16891,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-compact rp-caps rp-navcaps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -16980,7 +16980,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 19.5,
+      "palette_distance": 19.6,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -17409,7 +17409,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-compact rp-caps rp-navcaps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -17931,7 +17931,7 @@
       "generated": {
         "renderer": "rp rp-nav-top rp-composition-editorial rp-page-single rp-density-compact rp-caps rp-navcaps",
         "isReferenceRenderer": true,
-        "heroClass": "rp-hero rp-hero-editorial rp-media-none",
+        "heroClass": "rp-hero rp-hero-editorial rp-media-none ",
         "heroComposition": "editorial",
         "heroAlign": "start",
         "heroBg": "rgba(0, 0, 0, 0)",
@@ -18545,7 +18545,7 @@
         "education",
         "certifications"
       ],
-      "palette_distance": 13.4,
+      "palette_distance": 13.2,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,
@@ -19066,7 +19066,7 @@
         "achievements",
         "education"
       ],
-      "palette_distance": 13.5,
+      "palette_distance": 13.2,
       "checks": {
         "browser_measured": true,
         "reference_renderer_used": true,

@@ -1,0 +1,397 @@
+{
+ "https://kentcdodds.com": {
+  "method": "browser",
+  "sections": [
+   "about",
+   "content",
+   "education",
+   "skills"
+  ],
+  "nav": "top",
+  "nav_items": [
+   "Kent C. Dodds",
+   "Blog",
+   "Talks",
+   "Courses",
+   "Better",
+   "Discord",
+   "Calls",
+   "About",
+   "Home",
+   "Blog"
+  ],
+  "layout_system": "split-hero",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "split",
+  "hero_media": "right",
+  "heading_font": "system sans",
+  "body_font": "system sans",
+  "font_evidence": {
+   "heading": {
+    "declared": "ui-sans-serif",
+    "rendered": "ui-sans-serif",
+    "source": "system-stack",
+    "generic": "sans",
+    "stack": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\""
+   },
+   "body": {
+    "declared": "ui-sans-serif",
+    "rendered": "ui-sans-serif",
+    "source": "system-stack",
+    "generic": "sans"
+   }
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+  "background_validation": "",
+  "bg": "#ffffff",
+  "accent": "#36a3ff",
+  "buttons": 0,
+  "cards": 2,
+  "card_style": "hover",
+  "warnings": [
+   "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 9.1,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-top rp-composition-split rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "split",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-top rp-composition-split rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "split",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://www.adhamdannaway.com": {
+  "method": "browser",
+  "sections": [
+   "intro",
+   "projects"
+  ],
+  "nav": "top",
+  "nav_items": [
+   "about",
+   "learn",
+   "portfolio",
+   "blog",
+   "contact",
+   "facebook"
+  ],
+  "layout_system": "grid",
+  "columns": 2,
+  "page_layout": {
+   "type": "content-aside",
+   "columns": 2,
+   "ratios": [
+    50,
+    50
+   ],
+   "aside_column": "right",
+   "aside_kind": "media",
+   "sticky": "",
+   "container": 840,
+   "gap": null,
+   "source": "geometry"
+  },
+  "hero": "editorial",
+  "hero_media": "left",
+  "heading_font": "proxima nova bold",
+  "body_font": "proxima nova light",
+  "font_evidence": {
+   "heading": {
+    "declared": "proxima nova bold",
+    "rendered": "proxima nova bold",
+    "source": "webfont-loaded",
+    "generic": "",
+    "stack": "\"proxima nova bold\", \"Helvetica Neue\", Helvetica, Arial, sans-serif"
+   },
+   "body": {
+    "declared": "proxima nova light",
+    "rendered": "proxima nova light",
+    "source": "webfont-loaded",
+    "generic": ""
+   },
+   "loaded_faces": [
+    "proxima nova bold",
+    "proxima nova semibold",
+    "proxima nova light"
+   ]
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+  "background_validation": "",
+  "bg": "#ffffff",
+  "accent": "#9c4a2f",
+  "buttons": 0,
+  "cards": 2,
+  "card_style": "boxed",
+  "warnings": [
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 6.1,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-top rp-composition-editorial rp-page-content-aside rp-density-regular rp-motion-transition",
+    "layout": "editorial",
+    "shell": "content-aside",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "\"proxima nova bold\", \"Helvetica Neue\", Helvetica, Arial, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-top rp-composition-editorial rp-page-content-aside rp-density-regular rp-motion-transition",
+    "layout": "editorial",
+    "shell": "content-aside",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "\"proxima nova bold\", \"Helvetica Neue\", Helvetica, Arial, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://emilkowal.ski": {
+  "method": "browser",
+  "sections": [
+   "projects",
+   "experience"
+  ],
+  "nav": "none",
+  "nav_items": [
+   "Emil Kowalski"
+  ],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "minimal",
+  "hero_media": "none",
+  "heading_font": "Sans",
+  "body_font": "Sans",
+  "font_evidence": {
+   "body": {
+    "declared": "Sans",
+    "rendered": "Sans",
+    "source": "webfont-loaded",
+    "generic": ""
+   },
+   "loaded_faces": [
+    "Sans"
+   ]
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(253, 253, 252), rgb(253, 253, 252))",
+  "background_validation": "",
+  "bg": "#fdfdfc",
+  "accent": "#9c4a2f",
+  "buttons": 0,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "The reference has no menu (one link only) \u2014 the design uses a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 4.9,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-minimal rp-page-single rp-density-regular",
+    "layout": "minimal",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(253, 253, 252), rgb(253, 253, 252))",
+    "font": "Sans, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-minimal rp-page-single rp-density-regular",
+    "layout": "minimal",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(253, 253, 252), rgb(253, 253, 252))",
+    "font": "Sans, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://www.taniarascia.com": {
+  "method": "browser",
+  "sections": [
+   "experience",
+   "about",
+   "content",
+   "projects"
+  ],
+  "nav": "side",
+  "nav_items": [
+   "Professional chef",
+   "Career change",
+   "Wrote everything down",
+   "Principal software engineer",
+   "177 posts",
+   "40+ publications",
+   "Also",
+   "tania.dev"
+  ],
+  "layout_system": "sidebar",
+  "columns": 2,
+  "page_layout": {
+   "type": "content-aside",
+   "columns": 2,
+   "ratios": [
+    19,
+    81
+   ],
+   "aside_column": "left",
+   "aside_kind": "text",
+   "sticky": "left",
+   "container": 1376,
+   "gap": null,
+   "source": "geometry"
+  },
+  "hero": "sidebar",
+  "hero_media": "right",
+  "heading_font": "Outfit Variable",
+  "body_font": "Outfit Variable",
+  "font_evidence": {
+   "heading": {
+    "declared": "Outfit Variable",
+    "rendered": "Outfit Variable",
+    "source": "webfont-loaded",
+    "generic": "",
+    "stack": "\"Outfit Variable\", -apple-system, BlinkMacSystemFont, \"DM Sans\", Avenir, Helvetica, Arial, sans-serif"
+   },
+   "body": {
+    "declared": "-apple-system",
+    "rendered": "-apple-system",
+    "source": "system-stack",
+    "generic": "sans"
+   },
+   "loaded_faces": [
+    "Outfit Variable",
+    "Google Sans Code Variable",
+    "Google Sans Flex Variable"
+   ]
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(248, 244, 230), rgb(248, 244, 230))",
+  "background_validation": "",
+  "bg": "#f8f5e6",
+  "accent": "#b12d6c",
+  "buttons": 3,
+  "cards": 10,
+  "card_style": "boxed",
+  "warnings": [
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 5.6,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-side rp-composition-sidebar rp-page-content-aside rp-density-compact rp-motion-transition",
+    "layout": "sidebar",
+    "shell": "content-aside",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(248, 244, 230), rgb(248, 244, 230))",
+    "font": "\"Outfit Variable\", -apple-system, BlinkMacSystemFont, \"DM Sans\", Avenir, Helvetica, Arial, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-side rp-composition-sidebar rp-page-content-aside rp-density-compact rp-motion-transition",
+    "layout": "sidebar",
+    "shell": "content-aside",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(248, 244, 230), rgb(248, 244, 230))",
+    "font": "\"Outfit Variable\", -apple-system, BlinkMacSystemFont, \"DM Sans\", Avenir, Helvetica, Arial, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://cassie.codes": {
+  "method": "browser",
+  "sections": [],
+  "nav": "none",
+  "nav_items": [
+   "Discord"
+  ],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "minimal",
+  "hero_media": "none",
+  "heading_font": "Courier New",
+  "body_font": "Courier New",
+  "font_evidence": {
+   "heading": {
+    "declared": "Courier New",
+    "rendered": "Courier New",
+    "source": "installed",
+    "generic": "",
+    "stack": "\"Courier New\", Courier, monospace"
+   },
+   "body": {
+    "declared": "Courier New",
+    "rendered": "Courier New",
+    "source": "installed",
+    "generic": ""
+   }
+  },
+  "background_type": "particles",
+  "background_css": "linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)), linear-gradient(rgba(8, 8, 8, 0.92), rgba(8, 8, 8, 0.92))",
+  "background_validation": "",
+  "bg": "#0a0a0a",
+  "accent": "#ffdfa7",
+  "buttons": 0,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "No portfolio sections could be identified. The site may hide its content behind JavaScript, login, or a canvas renderer.",
+   "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
+   "The reference has no menu (one link only) \u2014 the design uses a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details.",
+   "Analysis is incomplete: the page structure could not be read reliably."
+  ],
+  "seconds": 34.1,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-minimal rp-page-single rp-density-regular rp-motion-transition rp-bg-particles",
+    "layout": "minimal",
+    "shell": "single",
+    "bgType": "particles",
+    "bgImage": "linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)), linear-gradient(rgba(8, 8, 8, 0.92), rgba(8, 8, 8, 0.92))",
+    "font": "\"Courier New\", Courier, monospace",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-minimal rp-page-single rp-density-regular rp-motion-transition rp-bg-particles",
+    "layout": "minimal",
+    "shell": "single",
+    "bgType": "particles",
+    "bgImage": "linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)), linear-gradient(rgba(8, 8, 8, 0.92), rgba(8, 8, 8, 0.92))",
+    "font": "\"Courier New\", Courier, monospace",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ }
+}
