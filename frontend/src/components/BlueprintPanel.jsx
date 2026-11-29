@@ -32,7 +32,8 @@ export default function BlueprintPanel({ result, compact = false }) {
   const spacing = bp.spacing || {};
   const responsive = bp.responsive || {};
   const warnings = result.warnings || bp.warnings || [];
-  const method = bp.method === "browser" ? "Rendered in Chromium" : "Static HTML analysis";
+  const measured = bp.method === "browser";
+  const method = measured ? "Browser-measured" : "Degraded static analysis";
 
   return (
     <div className={`bp ${compact ? "compact" : ""}`}>
@@ -41,7 +42,7 @@ export default function BlueprintPanel({ result, compact = false }) {
           <div className="bp-title">
             <Icon name="globe" size={14} />
             Design blueprint
-            <span className={`bp-method ${bp.method}`}>{method}</span>
+            <span className={`bp-method ${bp.method}`} title={measured ? "Sections, typography and colours were measured from a rendered page." : "Chromium was unavailable; sections and colours were inferred from raw HTML/CSS and may be less accurate."}>{method}</span>
           </div>
           <p className="field-hint">
             {bp.title || bp.source_url} · confidence {Math.round((bp.confidence || 0) * 100)}%
@@ -84,7 +85,7 @@ export default function BlueprintPanel({ result, compact = false }) {
             <div className="bp-kv"><span>Typeface</span><b>{typo.heading_family || "system"}</b></div>
             <div className="bp-kv"><span>Spacing</span><b>{spacing.density}{spacing.section_padding ? ` · ${Math.round(spacing.section_padding)}px sections` : ""}</b></div>
             <div className="bp-kv"><span>Components</span><b>{comps.buttons?.count || 0} buttons · {comps.cards?.count || 0} cards{comps.timeline ? " · timeline" : ""}</b></div>
-            <div className="bp-kv"><span>Mobile</span><b>{responsive.nav_collapse ? "menu collapses" : "nav stays"} · {responsive.mobile_columns || 1} column</b></div>
+            <div className="bp-kv"><span>Mobile</span><b>{responsive.nav_collapse ? "menu collapses" : "nav stays"} · {responsive.mobile_columns || 1} column{responsive.overflow ? " · horizontal overflow" : ""}</b></div>
           </div>
 
           <div className="bp-block">

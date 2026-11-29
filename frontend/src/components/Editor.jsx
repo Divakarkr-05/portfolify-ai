@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { render } from "preact";
 import { Icon } from "./Icons.jsx";
 import { Portfolio } from "./Portfolio.jsx";
 import { Scaled, Modal, navigate, toast, copyText, ConfirmDialog, Toggle } from "./ui.jsx";
@@ -37,6 +38,30 @@ const CONTENT_GROUPS = [
   { id: "achievements", label: "Achievements", icon: "trophy" },
   { id: "search", label: "Search & sharing", icon: "search" },
 ];
+
+/* Renders the live portfolio inside a real 390px-wide browsing context, so
+   @media queries evaluate at the phone viewport instead of the desktop one. */
+function MobileFrame({ children }) {
+  const ref = useRef(null);
+  const [doc, setDoc] = useState(null);
+  useEffect(() => {
+    const frame = ref.current;
+    const d = frame.contentDocument;
+    d.open();
+    d.write('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /><style>html,body{margin:0;padding:0;background:#000;}#root{min-height:100vh;}</style></head><body><div id="root"></div></body></html>');
+    d.close();
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
+      const copy = node.cloneNode(true);
+      if (copy.tagName === "LINK") copy.href = node.href;
+      d.head.appendChild(copy);
+    });
+    setDoc(d);
+  }, []);
+  useEffect(() => {
+    if (doc) render(children, doc.getElementById("root"));
+  }, [doc, children]);
+  return <iframe ref={ref} className="mobile-preview-frame" title="Mobile portfolio preview" />;
+}
 
 function useDebouncedSave(portfolio, setSaveState) {
   const first = useRef(true);
@@ -533,9 +558,9 @@ export default function Editor({ id, onExit }) {
           </div>
           <div className={`canvas-frame ${device}`}>
             {device === "mobile" ? (
-              <div style={{ width: 390, minHeight: "100%" }}>
+              <MobileFrame>
                 <Portfolio p={p} />
-              </div>
+              </MobileFrame>
             ) : (
               <Scaled designWidth={device === "tablet" ? 834 : 1280}>
                 <Portfolio p={p} />

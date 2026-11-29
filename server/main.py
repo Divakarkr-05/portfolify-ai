@@ -194,9 +194,48 @@ def call_ai(messages: list[dict], *, schema: dict | None = None, name: str = "re
 # ----------------------------------------------------------------------------
 _buckets: dict[str, deque] = defaultdict(deque)
 
+TRUSTED_PROXIES = {
+    item.strip()
+    for item in os.environ.get("TRUSTED_PROXIES", "").split(",")
+    if item.strip()
+}
+
+
+def _trusted_peer(peer: str) -> bool:
+    if peer in TRUSTED_PROXIES:
+        return True
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    # Only loopback / private-network reverse proxies may speak for a client.
+    return ip.is_loopback or ip.is_private
+
+
+def client_ip(request: Request) -> str:
+    """Resolve the caller without letting arbitrary clients forge XFF.
+
+    X-Forwarded-For is honoured only when the direct peer is a configured or
+    private/loopback reverse proxy. The right-most untrusted hop is the real
+    client; anything to its left is user-controlled and ignored.
+    """
+    peer = request.client.host if request.client else "unknown"
+    if not _trusted_peer(peer):
+        return peer
+    forwarded = request.headers.get("x-forwarded-for", "")
+    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+    for hop in reversed(hops):
+        try:
+            ip = ipaddress.ip_address(hop)
+        except ValueError:
+            continue
+        if not (ip.is_loopback or ip.is_private) and hop not in TRUSTED_PROXIES:
+            return hop
+    return peer
+
 
 def rate_limit(request: Request, key: str, limit: int = 20, window: int = 60) -> None:
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
+    ip = client_ip(request)
     bucket = _buckets[f"{key}:{ip}"]
     now = time.time()
     while bucket and now - bucket[0] > window:

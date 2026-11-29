@@ -881,8 +881,9 @@ body:has(.wizard-foot) .toast-wrap { bottom: 96px; }
 .editor-canvas { background: #050506; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 0 24px 40px; min-height: 0; }
 .canvas-toolbar { position: sticky; top: 0; z-index: 10; padding: 12px 0; display: flex; justify-content: center; width: 100%; background: linear-gradient(180deg, #050506 60%, transparent); }
 .canvas-frame { position: relative; height: calc(100dvh - 56px - 120px); min-height: 420px; background: #000; box-shadow: 0 30px 80px -30px #000, 0 0 0 1px var(--line); border-radius: 8px; overflow: hidden; transition: width 0.4s var(--ease), height 0.4s var(--ease); width: 100%; max-width: 1180px; }
-.canvas-frame.mobile { width: 390px; max-width: 100%; border-radius: 22px; height: min(760px, calc(100dvh - 56px - 120px)); overflow-y: auto; border: 6px solid #1a1a1e; }
+.canvas-frame.mobile { width: 402px; max-width: 100%; border-radius: 22px; height: min(760px, calc(100dvh - 56px - 120px)); overflow: hidden; border: 6px solid #1a1a1e; }
 .canvas-frame.mobile .pf-scroll { height: 100%; }
+.mobile-preview-frame { display: block; width: 100%; height: 100%; border: 0; background: #000; }
 .acc-group { border: 1px solid var(--line); border-radius: 9px; margin-bottom: 8px; overflow: hidden; background: rgba(244, 240, 232, 0.015); }
 .acc-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: none; border: 0; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--paper-2); text-align: left; }
 .acc-head:hover { color: var(--paper); }
@@ -1531,4 +1532,12 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 .seo-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; line-height: 1.6; color: var(--paper-2); }
 @media (max-width: 980px) {
   .seo-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* preview route toolbar at phone widths */
+.preview-toolbar { flex-wrap: wrap; max-width: 100vw; }
+@media (max-width: 600px) {
+  .preview-toolbar .chip { display: none; }
+  .preview-toolbar .btn-quiet { font-size: 0; gap: 0; padding: 0 8px; }
+  .preview-toolbar .btn-quiet svg { width: 16px; height: 16px; }
 }

@@ -31,6 +31,7 @@
   container-name: pf;
   width: 100%;
   min-height: 100%;
+  overflow-x: clip;
   font-size: calc(16px * var(--pf-scale));
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -865,4 +866,39 @@
   .tp-gal-foot { grid-template-columns: 1fr; }
   .tp-idx-list a { grid-template-columns: 36px minmax(0, 1fr) 22px; }
   .tp-idx-c { display: none; }
+}
+
+/* ---------- mobile section menu (below 768px) ---------- */
+.pf-menu { display: none; position: relative; margin-left: auto; }
+.pf-menu > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border: 1px solid var(--pf-line-2, rgba(127,127,127,0.35)); border-radius: 999px;
+  font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pf-ink);
+  background: var(--pf-card, rgba(127,127,127,0.08)); user-select: none;
+}
+.pf-menu > summary::-webkit-details-marker { display: none; }
+.pf-menu > summary::after { content: "▾"; font-size: 10px; }
+.pf-menu[open] > summary::after { content: "▴"; }
+.pf-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 190px;
+  display: flex; flex-direction: column; padding: 8px; gap: 2px;
+  background: var(--pf-bg, #111); border: 1px solid var(--pf-line-2, rgba(127,127,127,0.35));
+  border-radius: 12px; box-shadow: 0 18px 44px -18px rgba(0,0,0,0.6);
+}
+.pf-menu-panel a { padding: 9px 10px; border-radius: 7px; font-size: 12.5px; color: var(--pf-ink); text-transform: capitalize; }
+.pf-menu-panel a:hover { background: var(--pf-card, rgba(127,127,127,0.12)); color: var(--pf-accent); }
+.tp-mobile-menu { display: none; }
+@media (max-width: 767px) {
+  .pf-menu { display: block; }
+  .pd-nav, .pl-nav, .pc-nav, .pg-nav { display: none !important; }
+  .pd-rail { position: relative; }
+  .pco-header-inner { position: relative; }
+  .tp-mobile-menu { display: block; position: absolute; top: 12px; right: 14px; z-index: 30; }
+}
+@container pf (max-width: 767px) {
+  .pf-menu { display: block; }
+  .pd-nav, .pl-nav, .pc-nav, .pg-nav { display: none !important; }
+  .pd-rail { position: relative; }
+  .pco-header-inner { position: relative; }
+  .tp-mobile-menu { display: block; position: absolute; top: 12px; right: 14px; z-index: 30; }
 }

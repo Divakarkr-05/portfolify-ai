@@ -26,6 +26,51 @@ function fontFor(character, fallback = "manrope") {
   return VARIANT_FONTS.find((f) => f.id === id) || VARIANT_FONTS.find((f) => f.id === fallback) || VARIANT_FONTS[0];
 }
 
+const SERIF_FAMILIES = /playfair|newsreader|fraunces|lora|merriweather|georgia|garamond|tiempos|recoleta|canela|libre baskerville|source serif|instrument serif|cormorant|pt serif/i;
+const MONO_FAMILIES = /mono|code|consolas|courier|menlo/i;
+const GOOGLE_FAMILIES = new Set([
+  "Roboto", "Inter", "DM Sans", "Manrope", "Space Grotesk", "Newsreader", "IBM Plex Mono",
+  "JetBrains Mono", "Instrument Serif", "Fraunces", "Playfair Display", "Lora", "Merriweather",
+  "Poppins", "Montserrat", "Work Sans", "Open Sans", "Raleway", "Ubuntu", "Source Sans 3",
+  "Cormorant Garamond", "Libre Baskerville", "PT Serif", "Archivo", "Syne", "Bebas Neue",
+]);
+
+export function ensureMeasuredFontLoaded(family) {
+  const name = String(family || "").trim();
+  if (!GOOGLE_FAMILIES.has(name) || typeof document === "undefined") return;
+  const id = `pf-font-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  if (document.getElementById(id)) return;
+  const link = document.createElement("link");
+  link.id = id;
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, "+")}:wght@400;500;600;700&display=swap`;
+  document.head.appendChild(link);
+}
+
+/* Keep the family actually measured on the reference page. Known families get
+   a matching generic fallback; unknown families still render through the
+   browser's fallback chain instead of silently reverting to a stock theme. */
+export function measuredFont(family, character = "sans") {
+  const name = String(family || "").trim().replace(/^["']|["']$/g, "");
+  if (!name || /^(system sans|system|sans|serif|mono|inherit|initial)$/i.test(name)) return null;
+  const generic = MONO_FAMILIES.test(name) || character === "mono"
+    ? "monospace"
+    : SERIF_FAMILIES.test(name) || character === "serif" || character === "display"
+      ? "serif"
+      : "sans-serif";
+  const fallback = generic === "serif" ? '"Newsreader", Georgia, serif'
+    : generic === "monospace" ? '"IBM Plex Mono", ui-monospace, monospace'
+      : '"Manrope", ui-sans-serif, sans-serif';
+  return {
+    id: "measured",
+    short: "Measured",
+    label: name,
+    css: `"${name}", ${fallback}`,
+    mood: "Measured from reference",
+    measured: true,
+  };
+}
+
 function radiusFor(value) {
   const id = value === "soft" || value === "pill" ? "round" : value === "sharp" ? "sharp" : "soft";
   return VARIANT_RADII.find((r) => r.id === id) || VARIANT_RADII[1];
@@ -53,7 +98,9 @@ export function composeReferenceTheme(blueprint, recipe, opts = {}) {
     if (t) structure = t;
   }
   const character = blueprint.typography?.character || "sans";
-  const font = structure ? structure.font : fontFor(character, recipe.font);
+  const font = measuredFont(recipe.fontFamily || blueprint.typography?.heading_family, character)
+    || (structure ? structure.font : fontFor(character, recipe.font));
+  if (font?.measured) ensureMeasuredFontLoaded(font.label);
   const radius = structure ? structure.radius : radiusFor(recipe.radius);
 
   const template = {

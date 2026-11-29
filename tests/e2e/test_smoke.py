@@ -407,3 +407,171 @@ def test_reference_mode_builds_blueprint_and_offers_design_options(page):
     page.get_by_role("button", name="Browse templates instead").click()
     page.wait_for_timeout(800)
     assert page.locator(".tm-card").count() >= 20, "marketplace (mode B) should still work"
+
+
+# ---------------------------------------------------------------------------
+# Post-QA sprint regressions (B1 section management, B2 responsive, B5 fonts)
+# ---------------------------------------------------------------------------
+SECTION_TYPES = ["about", "projects", "skills", "experience", "education", "certifications", "achievements", "contact"]
+
+
+def _regression_workspace():
+    data = json.loads(json.dumps(DEMO))
+    p = data["portfolios"][0]
+    p["profile"]["email"] = "smoke@example.com"
+    p["skills"] = [{"name": "Testing", "category": "QA"}, {"name": "Playwright", "category": "QA"}]
+    p["projects"] = [{"name": "Smoke project", "description": "A project used by the regression suite.", "tech": ["Python"]}]
+    p["certifications"] = [{"name": "ISTQB", "issuer": "ISTQB", "year": "2024"}]
+    p["sections"] = [
+        {"id": f"sec-{t}", "type": t, "label": t.title(), "visible": True} for t in SECTION_TYPES
+    ]
+    data["portfolios"].append({
+        "id": "pf_font",
+        "name": "Font Regression",
+        "theme": "tpl-ref-fonttest",
+        "status": "draft",
+        "slug": "",
+        "profile": {"name": "Font Tester", "title": "Designer", "email": "font@example.com", "intro": "Measured font regression portfolio.", "about": "About text.", "links": []},
+        "skills": [{"name": "Typography", "category": "Design"}],
+        "projects": [{"name": "Type specimen", "description": "A project."}],
+        "experience": [], "education": [], "certifications": [], "achievements": [],
+        "sections": [{"id": f"font-{t}", "type": t, "label": t.title(), "visible": True} for t in ("about", "projects", "contact")],
+        "design": {},
+        "blueprint": {
+            "source_url": "https://font.example.com/",
+            "themeId": "tpl-ref-fonttest",
+            "typography": {"heading_family": "Roboto", "body_family": "Roboto", "character": "sans"},
+            "colors": {"background": "#0b0b0c", "ink": "#f4f0e8", "accent": "#d9a441", "surface": "#151517", "dark": True},
+            "layout": {"system": "editorial", "columns": 1, "container": 1180, "alignment": "left"},
+            "navigation": {"style": "top", "count": 3},
+            "components": {"buttons": {"count": 2, "radius": "soft", "filled": True}, "cards": {"count": 2, "radius": "soft", "shadow": False, "border": True}, "timeline": False},
+            "spacing": {"density": "regular"},
+            "section_order": ["about", "projects", "contact"],
+            "recipe": {
+                "id": "reference", "name": "Reference design", "hero": "editorial", "nav": "top",
+                "projectStyle": "grid", "skillStyle": "chips", "heading": "plain", "density": "regular",
+                "sections": ["about", "projects", "contact"], "font": "sans", "fontFamily": "Roboto",
+                "radius": "soft",
+                "palette": {"id": "reference", "name": "Reference palette", "mode": "dark", "bg": "#0b0b0c", "ink": "#f4f0e8", "accent": "#d9a441", "strong": "#151517"},
+            },
+        },
+    })
+    return data
+
+
+def seed_regressions(page):
+    page.add_init_script(
+        "localStorage.setItem('portfolify.workspace.v1', %s)" % json.dumps(json.dumps(_regression_workspace()))
+    )
+
+
+def open_regression_editor(page, portfolio="pf_smoke"):
+    seed_regressions(page)
+    page.goto(BASE + f"/#/app/editor/{portfolio}", wait_until="networkidle")
+    page.wait_for_timeout(1200)
+    assert page.locator(".canvas-frame").count() == 1
+
+
+def section_ids(page):
+    return page.locator(".canvas-frame section[id]").evaluate_all("els => els.map(e => e.id)")
+
+
+def test_regression_hide_remove_reorder_and_readd_sections(page):
+    open_regression_editor(page)
+    page.get_by_role("tab", name="Sections").click()
+    page.wait_for_timeout(300)
+    canvas = page.locator(".canvas-frame")
+
+    # 1. Hide Projects -> absent from the rendered portfolio and navigation.
+    projects_row = page.locator(".section-list-item").filter(has_text="Projects")
+    projects_row.get_by_role("button", name="Hide section").click()
+    page.wait_for_timeout(400)
+    assert canvas.locator("#projects").count() == 0
+    assert canvas.locator('.pd-nav a[href="#projects"]').count() == 0
+    projects_row.get_by_role("button", name="Show section").click()
+    page.wait_for_timeout(400)
+    assert canvas.locator("#projects").count() == 1
+
+    # 2. Remove Certifications -> absent; 4. re-add -> present again.
+    certs_row = page.locator(".section-list-item").filter(has_text="Certifications")
+    certs_row.get_by_role("button", name="Remove Certifications section").click()
+    page.wait_for_timeout(400)
+    assert canvas.locator("#certifications").count() == 0
+    page.locator(".chip").filter(has_text="Certifications").last.click()
+    page.wait_for_timeout(400)
+    assert canvas.locator("#certifications").count() == 1
+
+    # 3. Reorder -> actual DOM order changes.
+    before = section_ids(page)
+    about_row = page.locator(".section-list-item").filter(has_text="About").first
+    about_row.get_by_role("button", name="Move down").click()
+    page.wait_for_timeout(400)
+    after = section_ids(page)
+    assert after != before, f"section order did not change: {before}"
+    assert after.index("about") == before.index("about") + 1
+
+
+def test_regression_mobile_preview_is_a_real_viewport(page):
+    open_regression_editor(page)
+    page.get_by_role("button", name="Mobile").click()
+    page.wait_for_timeout(700)
+    frame_el = page.locator("iframe.mobile-preview-frame")
+    assert frame_el.count() == 1
+    assert frame_el.evaluate("el => el.clientWidth") == 390
+    frame = page.frame_locator("iframe.mobile-preview-frame")
+    frame.locator(".pf-scroll").first.wait_for(state="visible")
+    overflow = frame.locator("html").evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"mobile preview overflows by {overflow}px"
+    assert frame.locator(".pf-menu").first.is_visible()
+    assert frame.locator(".pd-nav").first.is_hidden()
+
+
+def test_regression_preview_route_at_390px_has_no_overflow(page):
+    seed_regressions(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(BASE + "/#/preview/p/pf_smoke", wait_until="networkidle")
+    page.wait_for_timeout(900)
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"preview route overflows by {overflow}px"
+    assert page.locator(".pf-menu").first.is_visible()
+    assert page.locator(".pd-nav").first.is_hidden()
+
+
+def test_regression_reference_font_applies_to_generated_heading(page):
+    open_regression_editor(page, "pf_font")
+    font = page.locator(".canvas-frame h1").first.evaluate("el => getComputedStyle(el).fontFamily")
+    assert "Roboto" in font, f"measured font missing from heading: {font}"
+
+
+def test_regression_template_renderer_obeys_section_state(page):
+    open_regression_editor(page, "pf_font")
+    page.get_by_role("tab", name="Sections").click()
+    page.wait_for_timeout(300)
+    canvas = page.locator(".canvas-frame")
+    assert canvas.locator("#projects").count() == 1
+    before = section_ids(page)
+    page.locator(".section-list-item").filter(has_text="About").first.get_by_role("button", name="Move down").click()
+    page.wait_for_timeout(400)
+    after = section_ids(page)
+    assert after != before and after.index("about") == before.index("about") + 1
+    page.locator(".section-list-item").filter(has_text="Projects").get_by_role("button", name="Hide section").click()
+    page.wait_for_timeout(400)
+    assert canvas.locator("#projects").count() == 0
+
+
+def test_regression_exported_page_at_390px_has_no_overflow(page, tmp_path):
+    """The exported standalone page uses the same HTML/CSS as a published page."""
+    open_regression_editor(page)
+    with page.expect_download(timeout=20000) as dl:
+        page.get_by_role("button", name="Export HTML").click()
+    target = tmp_path / "portfolio.html"
+    dl.value.save_as(str(target))
+    pg = page.context.new_page()
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.goto(target.as_uri(), wait_until="networkidle")
+    pg.wait_for_timeout(700)
+    overflow = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 2, f"exported page overflows by {overflow}px"
+    assert pg.locator(".pf-menu").first.is_visible()
+    assert pg.locator(".pd-nav").first.is_hidden()
+    pg.close()

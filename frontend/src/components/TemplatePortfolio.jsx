@@ -39,15 +39,18 @@ const LinkOut = ({ href, children, className = "" }) => {
 };
 
 const visibleSections = (p) =>
-  (p.sections || []).filter((s) => s.visible && s.type !== "about" && has[s.type]?.(p));
+  (p.sections || []).filter((s) => s.visible !== false && s.type !== "about" && s.type !== "contact" && has[s.type]?.(p));
 
 function navItems(p) {
-  return [
-    { id: "top", label: "Home" },
-    { id: "about", label: "About" },
-    ...visibleSections(p).filter((s) => s.type !== "contact").map((s) => ({ id: s.type, label: s.label || s.type })),
-    { id: "contact", label: "Contact" },
-  ];
+  const managed = Array.isArray(p.sections) && p.sections.length > 0;
+  const row = (type) => (p.sections || []).find((s) => s.type === type);
+  const items = [{ id: "top", label: "Home" }];
+  if (!managed || (row("about") && row("about").visible !== false)) items.push({ id: "about", label: "About" });
+  visibleSections(p)
+    .filter((s) => s.type !== "contact")
+    .forEach((s) => items.push({ id: s.type, label: s.label || s.type }));
+  if (!managed || (row("contact") && row("contact").visible !== false)) items.push({ id: "contact", label: "Contact" });
+  return items;
 }
 
 /* ---------- navigation ---------- */
@@ -572,11 +575,25 @@ export default function TemplatePortfolio({ p }) {
   const t = templateById(theme?.templateId) || templateById(p.theme) || null;
   if (!t || !p.profile) return null;
   const Hero = HEROES[t.hero] || HeroSplit;
-  const order = (t.sections || ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "contact"])
-    .filter((k) => (k === "about" ? has.about(p) : has[k]?.(p)));
+  /* User section management is authoritative: order, hidden rows and removed
+     rows all come from p.sections. Template order is only a fallback for
+     legacy portfolios that have never opened the Sections tab. */
+  const managed = Array.isArray(p.sections) && p.sections.length > 0;
+  const order = managed
+    ? p.sections
+        .filter((s) => s && s.visible !== false && SECTION_RENDERERS[s.type] && has[s.type]?.(p))
+        .map((s) => s.type)
+    : (t.sections || ["about", "skills", "projects", "experience", "education", "certifications", "achievements", "contact"])
+        .filter((k) => (k === "about" ? has.about(p) : has[k]?.(p)));
   return (
     <div className={`tp tp-hero-${t.hero} tp-nav-${t.nav} tp-density-${t.density || "regular"}`}>
       <TplNav p={p} t={t} />
+      <details className="pf-menu tp-mobile-menu">
+        <summary aria-label="Open navigation">Menu</summary>
+        <div className="pf-menu-panel">
+          {navItems(p).map((item) => <a key={item.id} href={`#${item.id}`}>{item.label}</a>)}
+        </div>
+      </details>
       <main className="tp-main">
         <Hero p={p} t={t} />
         {order.map((key) => {

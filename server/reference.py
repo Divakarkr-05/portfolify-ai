@@ -67,6 +67,8 @@ def assert_public_url(url: str) -> str:
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise ReferenceError("Only http:// and https:// URLs can be analysed.")
+    if parsed.username or parsed.password:
+        raise ReferenceError("URLs containing embedded credentials cannot be analysed.")
     host = (parsed.hostname or "").lower().strip(".")
     if not host:
         raise ReferenceError("That URL has no hostname.")
@@ -155,11 +157,24 @@ def fetch_css(html: str, base_url: str) -> str:
             links.append(urljoin(base_url, href))
     out, total = [], 0
     headers = {"User-Agent": "PortfolifyBot/1.0 (+portfolio reference analysis)"}
-    with httpx.Client(timeout=httpx.Timeout(6.0), follow_redirects=True, headers=headers) as client:
+    with httpx.Client(timeout=httpx.Timeout(6.0), follow_redirects=False, headers=headers) as client:
         for href in links[:MAX_CSS_FILES]:
             try:
-                assert_public_url(href)
-                res = client.get(href)
+                current = href
+                res = None
+                for _ in range(4):
+                    assert_public_url(current)
+                    res = client.get(current)
+                    if res.status_code in (301, 302, 303, 307, 308):
+                        loc = res.headers.get("location")
+                        if not loc:
+                            res = None
+                            break
+                        current = urljoin(current, loc)
+                        continue
+                    break
+                if res is None:
+                    continue
                 if res.status_code == 200 and "css" in res.headers.get("content-type", "text/css"):
                     body = res.content[:MAX_CSS_BYTES]
                     total += len(body)
@@ -194,7 +209,10 @@ DOM_SCRIPT = r"""
       shadow: cs.boxShadow, border: cs.borderTopWidth + " " + cs.borderTopColor,
       display: cs.display, align: cs.textAlign, columns: cs.gridTemplateColumns,
       gap: cs.gap, padding: cs.padding, margin: cs.margin,
-      position: cs.position
+      position: cs.position,
+      rows: el.querySelectorAll("li, article, tr").length,
+      cards: el.querySelectorAll("article, [class*=card], [class*=project], [class*=work-item]").length,
+      dates: ((el.innerText || "").match(/\b(19|20)\d{2}\b/g) || []).length
     };
   };
   const candidates = [...document.querySelectorAll("main > section, main > div > section, body > section, section, main > div[id], main > div[class], header, footer")];
@@ -208,8 +226,20 @@ DOM_SCRIPT = r"""
     sections.push(info);
   }
   sections.sort((a, b) => a.top - b.top);
-  const navEl = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header");
-  const navLinks = [...(navEl ? navEl.querySelectorAll("a") : [])].slice(0, 16).map(a => ({text: (a.innerText || "").trim().slice(0, 40), href: a.getAttribute("href") || ""}));
+  const navCandidates = [...document.querySelectorAll("nav, header")];
+  let navEl = null, navScore = -1, navLinks = [];
+  for (const candidate of navCandidates) {
+    const links = [...candidate.querySelectorAll("a")].filter(a => {
+      const text = (a.innerText || "").trim();
+      const marker = `${a.className || ""} ${a.id || ""} ${a.getAttribute("aria-label") || ""}`.toLowerCase();
+      return text && !/logo|brand|wordmark|avatar|icon/.test(marker) && !/linkedin|github|twitter|instagram|dribbble|behance|mailto:/.test(a.getAttribute("href") || "");
+    }).slice(0, 16);
+    if (links.length > navScore) {
+      navScore = links.length;
+      navEl = candidate;
+      navLinks = links.map(a => ({text: (a.innerText || "").trim().slice(0, 40), href: a.getAttribute("href") || ""}));
+    }
+  }
   const navInfo = pick(navEl);
   const buttons = [...document.querySelectorAll("a.button, button, .btn, [class*=button], [class*=cta]")].slice(0, 8).map(pick);
   const cards = [...document.querySelectorAll("[class*=card], article, [class*=project], [class*=work-item]")].slice(0, 10).map(pick);
@@ -265,7 +295,24 @@ MOBILE_SCRIPT = r"""
     const c = getComputedStyle(el).gridTemplateColumns;
     return c && c !== "none" ? c.split(" ").filter(Boolean).length : 0;
   });
-  return {navDisplay: cs ? cs.display : "", burger, maxColumns: Math.max(0, ...columns), width: window.innerWidth};
+  const bodyFont = parseFloat(getComputedStyle(document.body).fontSize) || 16;
+  const headingFont = parseFloat(getComputedStyle(document.querySelector("h1") || document.body).fontSize) || bodyFont;
+  const hiddenSections = [...document.querySelectorAll("section")].filter(el => {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return s.display === "none" || s.visibility === "hidden" || r.height < 1;
+  }).length;
+  return {
+    navDisplay: cs ? cs.display : "",
+    burger,
+    maxColumns: Math.max(0, ...columns),
+    width: window.innerWidth,
+    overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    bodyFont,
+    headingFont,
+    stacked: Math.max(0, ...columns) <= 1,
+    hiddenSections,
+  };
 }
 """
 
@@ -345,8 +392,17 @@ def fetch_rendered(url: str) -> FetchResult:
             )
             page = ctx.new_page()
             page.set_default_timeout(BROWSER_TIMEOUT_MS)
-            page.route("**/*", _route_filter)
-            page.goto(url, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+            blocked: list[str] = []
+            page.route("**/*", _route_filter(blocked))
+            try:
+                response = page.goto(url, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+            except Exception as exc:
+                if blocked:
+                    raise ReferenceError("The reference site or one of its resources points to a private network and was blocked.") from exc
+                raise
+            if response is not None and response.status >= 400:
+                raise ReferenceError(f"The reference site responded with HTTP {response.status}.")
+            assert_public_url(page.url)
             try:
                 page.wait_for_load_state("networkidle", timeout=2000)
             except Exception:
@@ -394,14 +450,32 @@ def fetch_rendered(url: str) -> FetchResult:
             browser.close()
 
 
-def _route_filter(route) -> None:  # pragma: no cover - browser side effect
-    try:
-        rtype = route.request.resource_type
-        if rtype in ("media", "font"):
-            return route.abort()
-        return route.continue_()
-    except Exception:
-        return None
+def _route_filter(blocked: list[str] | None = None):  # pragma: no cover - browser side effect
+    """Build a Playwright route handler that re-validates every request.
+
+    This covers the initial document, redirect targets and all subresources
+    (scripts, images, XHR, iframes), so a public page cannot pivot into the
+    private network after the first URL check.
+    """
+
+    def handler(route) -> None:
+        try:
+            rtype = route.request.resource_type
+            if rtype in ("media", "font"):
+                return route.abort()
+            target = route.request.url
+            if target.startswith(("http://", "https://")):
+                try:
+                    assert_public_url(target)
+                except ReferenceError:
+                    if blocked is not None:
+                        blocked.append(target)
+                    return route.abort()
+            return route.continue_()
+        except Exception:
+            return None
+
+    return handler
 
 
 def _scroll_page(page) -> None:  # pragma: no cover - browser side effect
@@ -466,6 +540,9 @@ def static_sections(html: str) -> list[dict[str, Any]]:
             "text_len": len(text),
             "height": 0,
             "images": len(el.find_all("img")),
+            "rows": len(el.find_all(["li", "article", "tr"])) or len(el.find_all(recursive=False)),
+            "dates": len(re.findall(r"\b(?:19|20)\d{2}\b", text)),
+            "cards": len(el.select("article, [class*=card], [class*=project], [class*=work-item]")),
             "source": "static",
         })
     # fall back to heading-only detection when wrappers are anonymous divs
@@ -473,18 +550,33 @@ def static_sections(html: str) -> list[dict[str, Any]]:
         for order, h in enumerate(soup.find_all(["h1", "h2", "h3"])):
             kind = classify_section(h.get_text(" ", strip=True))
             if kind:
-                out.append({"type": kind, "heading": h.get_text(" ", strip=True)[:90], "order": order, "tag": h.name, "marker": "", "text_len": 0, "height": 0, "images": 0, "source": "heading"})
+                out.append({"type": kind, "heading": h.get_text(" ", strip=True)[:90], "order": order, "tag": h.name, "marker": "", "text_len": 0, "height": 0, "images": 0, "rows": 0, "dates": 0, "cards": 0, "source": "heading"})
     return out
 
 
 def static_nav(html: str) -> dict[str, Any]:
     soup = BeautifulSoup(html, "html.parser")
-    nav = soup.find("nav") or soup.find("header")
-    links = []
-    if nav:
-        for a in nav.find_all("a", href=True)[:16]:
-            links.append({"text": a.get_text(" ", strip=True)[:40], "href": a.get("href")})
-    return {"info": {"tag": nav.name if nav else "", "position": "static"}, "links": links, "tag": nav.name if nav else ""}
+    candidates = soup.find_all(["nav", "header"])
+    best_nav, best_links = None, []
+    for nav in candidates:
+        links = []
+        for a in nav.find_all("a", href=True):
+            text = a.get_text(" ", strip=True)[:40]
+            href = a.get("href") or ""
+            marker = " ".join(filter(None, [a.get("class") and " ".join(a.get("class")), a.get("id") or "", a.get("aria-label") or "", a.get("rel") and " ".join(a.get("rel"))])).lower()
+            if not text or re.search(r"\b(logo|brand|wordmark|avatar|icon)\b", marker):
+                continue
+            if re.search(r"linkedin|github|twitter|instagram|dribbble|behance|mailto:", href, re.I):
+                continue
+            links.append({"text": text, "href": href})
+        links = links[:16]
+        # Prefer the navigation with the most usable section links, not the
+        # first header (which often contains only a wordmark).
+        if len(links) > len(best_links):
+            best_nav, best_links = nav, links
+    if best_nav is None:
+        best_nav = soup.find("nav") or soup.find("header")
+    return {"info": {"tag": best_nav.name if best_nav else "", "position": "static"}, "links": best_links, "tag": best_nav.name if best_nav else ""}
 
 
 def static_styles(html: str, css: str) -> dict[str, Any]:
@@ -498,6 +590,10 @@ def static_styles(html: str, css: str) -> dict[str, Any]:
         return m.group(1).strip() if m else ""
 
     font_names = [f.strip().strip('"\'') for f in re.findall(r"font-family\s*:\s*([^;}}]+)", text)]
+    colours = Counter(h.lower() for h in HEX_RE.findall(text))
+    for r, g, b in RGB_RE.findall(text):
+        colours["#%02x%02x%02x" % (min(255, int(r)), min(255, int(g)), min(255, int(b)))] += 1
+    palette = [c for c, _ in colours.most_common(24)]
     bg = ""
     m = re.search(r"(?:^|[}}\s])(?:html|body|:root)[^{]{0,60}\{[^}]{0,500}?background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6}|rgb\([^)]+\))", text)
     if m:
@@ -513,7 +609,8 @@ def static_styles(html: str, css: str) -> dict[str, Any]:
     return {
         "body": {"font": font_names[0] if font_names else "", "background": bg, "color": ink},
         "h1": {"size": heading_size, "transform": first("text-transform")},
-        "radii": radius,
+        "radii": [radius] if radius else [],
+        "palette": palette,
         "css_chars": len(text),
         "font_names": font_names[:8],
     }
@@ -699,7 +796,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     hero = detected[0] if detected else None
     hero_images = sum(1 for s in (fetched.dom_sections or []) if s.get("images"))
     split = bool(page_columns >= 2 and hero and hero.get("height", 0) > 280)
-    system = "split-hero" if split else "centred" if align == "center" else "sidebar" if nav_style == "side" else "editorial"
+    card_sections = sum(1 for s in sections if (s.get("cards") or 0) >= 2)
+    grid_evidence = bool(page_columns >= 3 or card_sections >= 2)
+    system = "split-hero" if split else "centred" if align == "center" else "sidebar" if nav_style == "side" else "grid" if grid_evidence else "editorial"
     container = 1180
     cont = styles.get("container") or {}
     if cont.get("width"):
@@ -760,6 +859,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
 
     # ---- colours ----
     color_counts: Counter[str] = Counter()
+    for colour in (styles.get("palette") or []):
+        if to_hex(colour):
+            color_counts[to_hex(colour)] += 2
     for value in (styles.get("backgrounds") or []):
         h = to_hex(value)
         if h:
@@ -825,6 +927,10 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         "nav_collapse": bool(mobile.get("burger")) or (mobile.get("navDisplay") == "none"),
         "fluid_type": True,
         "stack_hero": True,
+        "overflow": bool(mobile.get("overflow")),
+        "mobile_body_size": mobile.get("bodyFont") or None,
+        "mobile_heading_size": mobile.get("headingFont") or None,
+        "hidden_sections": mobile.get("hiddenSections") or 0,
         "source": "browser" if mobile else "inferred",
     }
 
@@ -846,6 +952,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     if fetched.computed:
         confidence += 0.05
     confidence = round(min(0.95, confidence), 2)
+
+    project_section = by_type.get("projects") or {}
+    experience_section = by_type.get("experience") or {}
+    project_cards = max(len(cards), project_section.get("cards") or 0)
+    timeline = bool(experience_section and ((experience_section.get("rows") or 0) >= 2 or (experience_section.get("dates") or 0) >= 2))
 
     return {
         "version": 1,
@@ -896,14 +1007,21 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         },
         "components": {
             "buttons": {"count": len(buttons), "radius": radius, "filled": True},
-            "cards": {"count": len(cards), "radius": "soft" if card_radius >= 6 else "sharp", "shadow": has_shadow, "border": True},
-            "timeline": any(t == "experience" for t in by_type),
+            "cards": {"count": project_cards, "radius": "soft" if card_radius >= 6 else "sharp", "shadow": has_shadow, "border": True},
+            "timeline": timeline,
+            "project_cards": bool(project_section and project_cards >= 2),
             "badges": bool(re.search(r"badge|chip|tag|pill", fetched.html[:400000], re.I)),
             "profile_image": bool(re.search(r"<img[^>]+(avatar|profile|portrait|headshot)", fetched.html[:400000], re.I)),
             "social_links": bool(re.search(r"github|linkedin|dribbble|behance|twitter|instagram", fetched.html[:600000], re.I)),
         },
         "spacing": {"density": density, "section_padding": section_pad or None, "gap": gap or None},
         "responsive": responsive,
+        "analysis": {
+            "engine": fetched.method,
+            "measured": fetched.method == "browser",
+            "degraded": fetched.method != "browser",
+            "label": "Browser-measured" if fetched.method == "browser" else "Degraded static analysis",
+        },
         "image_placement": "hero-right" if split else "inline",
         "preview": fetched.preview,
         "measured": {
@@ -992,6 +1110,8 @@ def recipe_from_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
         "sections": [s for s in sections if s in DEFAULT_ORDER] or DEFAULT_ORDER,
         "palette": palette,
         "font": font,
+        "fontFamily": typo.get("heading_family") or "",
+        "bodyFamily": typo.get("body_family") or "",
         "radius": comps["cards"]["radius"],
         "popularity": 0,
         "added": "2026-11-29",
@@ -1002,7 +1122,13 @@ def recipe_from_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
 def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
     """Analyse a public URL and return {blueprint, recipe, warnings, method}."""
     raw = url.strip()
-    if not re.match(r"^https?://", raw, re.I):
+    if "://" in raw:
+        scheme = urlparse(raw).scheme.lower()
+        if scheme not in ("http", "https"):
+            raise ReferenceError("Only http:// and https:// URLs can be analysed.")
+    elif raw.lower().startswith(("file:", "ftp:", "data:", "javascript:", "about:")):
+        raise ReferenceError("Only http:// and https:// URLs can be analysed.")
+    else:
         raw = "https://" + raw
     assert_public_url(raw)
 
