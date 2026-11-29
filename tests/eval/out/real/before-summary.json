@@ -1,0 +1,275 @@
+{
+ "https://brittanychiang.com": {
+  "method": "browser",
+  "sections": [
+   "about",
+   "experience",
+   "projects",
+   "content"
+  ],
+  "nav": "top",
+  "nav_items": [
+   "Brittany Chiang",
+   "ABOUT",
+   "EXPERIENCE",
+   "PROJECTS",
+   "CodePen",
+   "Goodreads"
+  ],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "centered",
+  "hero_media": "none",
+  "heading_font": "Roboto",
+  "body_font": "Roboto",
+  "font_evidence": null,
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(15, 23, 42), rgb(15, 23, 42))",
+  "background_validation": "",
+  "bg": "#0f172a",
+  "accent": "#eab308",
+  "buttons": 1,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 15.0,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-top rp-composition-centered rp-density-regular rp-motion-transition",
+    "layout": "centered",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(15, 23, 42), rgb(15, 23, 42))",
+    "font": "Roboto, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-top rp-composition-centered rp-density-regular rp-motion-transition",
+    "layout": "centered",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(15, 23, 42), rgb(15, 23, 42))",
+    "font": "Roboto, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://paco.me": {
+  "method": "browser",
+  "sections": [
+   "projects"
+  ],
+  "nav": "none",
+  "nav_items": [],
+  "layout_system": "split-hero",
+  "columns": 3,
+  "page_layout": {},
+  "hero": "split",
+  "hero_media": "none",
+  "heading_font": "Inter",
+  "body_font": "Sohne",
+  "font_evidence": null,
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+  "background_validation": "",
+  "bg": "#ffffff",
+  "accent": "#9c4a2f",
+  "buttons": 0,
+  "cards": 1,
+  "card_style": null,
+  "warnings": [
+   "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 10.6,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-split rp-density-regular rp-motion-transition",
+    "layout": "split",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 2,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-split rp-density-regular rp-motion-transition",
+    "layout": "split",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 2,
+    "overflow": 0
+   }
+  }
+ },
+ "https://www.joshwcomeau.com": {
+  "method": "browser",
+  "sections": [
+   "intro",
+   "experience",
+   "content"
+  ],
+  "nav": "top",
+  "nav_items": [
+   "Josh\nW\nComeau",
+   "About",
+   "RSS Feed"
+  ],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "band",
+  "hero_media": "left",
+  "heading_font": "Wotfard",
+  "body_font": "Wotfard",
+  "font_evidence": null,
+  "background_type": "animated",
+  "background_css": "linear-gradient(rgb(160, 212, 238), rgb(160, 212, 238))",
+  "background_validation": "",
+  "bg": "#a0d4ee",
+  "accent": "#294e60",
+  "buttons": 8,
+  "cards": 10,
+  "card_style": null,
+  "warnings": [
+   "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 10.8,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-top rp-composition-band rp-density-spacious rp-motion-transition rp-bg-animated",
+    "layout": "band",
+    "shell": null,
+    "bgType": "animated",
+    "bgImage": "linear-gradient(rgb(160, 212, 238), rgb(160, 212, 238))",
+    "font": "Wotfard, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-top rp-composition-band rp-density-spacious rp-motion-transition rp-bg-animated",
+    "layout": "band",
+    "shell": null,
+    "bgType": "animated",
+    "bgImage": "linear-gradient(rgb(160, 212, 238), rgb(160, 212, 238))",
+    "font": "Wotfard, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://rauno.me": {
+  "method": "browser",
+  "sections": [
+   "intro",
+   "projects"
+  ],
+  "nav": "none",
+  "nav_items": [],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "centered",
+  "hero_media": "none",
+  "heading_font": "Roboto",
+  "body_font": "Roboto",
+  "font_evidence": null,
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237))",
+  "background_validation": "",
+  "bg": "#ededed",
+  "accent": "#9c4a2f",
+  "buttons": 1,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 15.5,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-centered rp-density-regular rp-motion-transition",
+    "layout": "centered",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237))",
+    "font": "Roboto, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-centered rp-density-regular rp-motion-transition",
+    "layout": "centered",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237))",
+    "font": "Roboto, ui-sans-serif, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://leerob.com": {
+  "method": "browser",
+  "sections": [
+   "about",
+   "intro"
+  ],
+  "nav": "none",
+  "nav_items": [],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "editorial",
+  "hero_media": "none",
+  "heading_font": "Iowan Old Style Local",
+  "body_font": "Iowan Old Style Local",
+  "font_evidence": null,
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+  "background_validation": "",
+  "bg": "#ffffff",
+  "accent": "#9c4a2f",
+  "buttons": 2,
+  "cards": 1,
+  "card_style": null,
+  "warnings": [
+   "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
+   "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 10.7,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-editorial rp-density-regular rp-motion-transition",
+    "layout": "editorial",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "\"Iowan Old Style Local\", Georgia, serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-editorial rp-density-regular rp-motion-transition",
+    "layout": "editorial",
+    "shell": null,
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "\"Iowan Old Style Local\", Georgia, serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ }
+}

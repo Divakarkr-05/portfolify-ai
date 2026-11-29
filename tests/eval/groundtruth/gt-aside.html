@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Aside fixture</title>
+<style>
+  /* Ground truth: a 600px wrapper whose grid child overflows to ~1330px,
+     a sticky artwork-only aside on the right, a prose measure of 600px and a
+     3-column grid of short blurbs that must not shrink the measure. */
+  body { margin: 0; font: 16px/1.6 Georgia, serif; color: #111; background: #fff; }
+  .frame { width: 600px; margin: 48px auto 0 48px; position: relative; }
+  .layout { display: grid; grid-template-columns: 600px 466px; gap: 266px; width: 1332px; }
+  .copy p { width: 600px; margin: 0 0 16px; }
+  .cols { display: grid; grid-template-columns: repeat(3, 180px); gap: 30px; margin: 32px 0; }
+  .cols p { width: 180px; margin: 0; font-size: 14px; }
+  .visual { position: sticky; top: 48px; height: 800px; border-radius: 12px; overflow: hidden; }
+  .visual svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  h2 { font-size: 18px; margin: 40px 0 12px; }
+</style></head>
+<body><main><article class="frame"><div class="layout">
+  <div class="copy">
+    <h1>@fixture</h1>
+    <p>I am an engineer and writer. I work on developer tooling and teach people how to build fast software for the web, and I have done so for many years now.</p>
+    <p>My work is to make technology easier to understand and more interesting to learn about. I also advise a handful of companies and write about the craft.</p>
+    <div class="cols"><p>Short blurb one.</p><p>Short blurb two.</p><p>Short blurb three.</p><p>Short blurb four.</p><p>Short blurb five.</p><p>Short blurb six.</p></div>
+    <h2>Notes</h2>
+    <p>Writing about building products, leading teams and learning in public. These notes are updated over time as the thinking changes and new lessons arrive.</p>
+    <h2>Writing</h2>
+    <p>Long-form essays on software, performance and design engineering. Each essay is a deep dive into a single topic with examples, diagrams and references.</p>
+    <div style="height:600px"></div>
+  </div>
+  <aside class="visual"><svg viewBox="0 0 466 800" aria-hidden="true"><rect width="466" height="800" fill="#bde0fe"/><circle cx="240" cy="300" r="160" fill="#ffafcc"/><rect y="560" width="466" height="240" fill="#90be6d"/></svg></aside>
+</div></article></main></body></html>

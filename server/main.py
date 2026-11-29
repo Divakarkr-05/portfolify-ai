@@ -970,6 +970,15 @@ def analyze_reference(request: Request, payload: ReferencePayload) -> dict:
         "method": bp["method"],
         "confidence": bp["confidence"],
         "detected": [s["type"] for s in bp["sections"]],
+        # Previously missing: the Dashboard read `facts.dark` and always showed "Light".
+        "dark": bool(colors.get("dark")),
+        "layout": bp["layout"]["system"],
+        "page_layout": (bp["layout"].get("page") or {}).get("type", "single"),
+        "heading_font": typo.get("heading_family") or "",
+        "font_evidence": (typo.get("evidence") or ""),
+        "background_kind": ((bp.get("background") or {}).get("global") or {}).get("kind", ""),
+        "cards": (bp.get("components") or {}).get("cards", {}).get("count", 0),
+        "buttons": (bp.get("components") or {}).get("buttons", {}).get("count", 0),
     }
     return {
         "analysis": analysis,

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ground truth: div-soup grid</title>
+<!-- Ground truth: top horizontal nav; Tailwind-style system font stack with
+     emoji faces (must resolve to a system sans stack, never "Apple Color Emoji");
+     3-column grid of 6 bordered, rounded cards built from plain divs; two
+     style-only buttons (padding + fill / outline, no button/btn classes);
+     a blurred decorative glow; heading-only sections (no ids, no <section>). -->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; background: #fafaf9; color: #1c1917; }
+.x0 { position: absolute; top: -120px; right: -80px; width: 520px; height: 520px; border-radius: 50%; background: #c084fc; filter: blur(90px); opacity: .45; pointer-events: none; }
+.x1 { position: relative; max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+.x2 { display: flex; justify-content: space-between; align-items: center; height: 72px; }
+.x2 div { display: flex; gap: 28px; }
+.x2 a { color: #44403c; text-decoration: none; font-size: 14px; }
+.x3 { padding: 120px 0 96px; text-align: center; }
+.x3 h1 { font-size: 64px; letter-spacing: -2px; }
+.x3 p { margin: 20px auto 0; max-width: 560px; font-size: 18px; color: #57534e; }
+.x4 { display: inline-flex; gap: 12px; margin-top: 32px; }
+.x5 { padding: 12px 22px; border-radius: 10px; background: #7c3aed; color: #fff; text-decoration: none; font-weight: 600; }
+.x6 { padding: 12px 22px; border-radius: 10px; border: 1px solid #d6d3d1; color: #1c1917; text-decoration: none; font-weight: 600; }
+.x7 { padding: 72px 0; }
+.x7 > h2 { font-size: 32px; margin-bottom: 28px; }
+.x8 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.x9 { border: 1px solid #e7e5e4; border-radius: 16px; padding: 24px; background: #fff; }
+.x9 h3 { font-size: 18px; }
+.x9 p { margin-top: 8px; color: #57534e; font-size: 14px; }
+</style></head>
+<body>
+<div class="x0"></div>
+<div class="x1">
+  <div class="x2"><strong>Studio Example</strong><div><a href="#w">Work</a><a href="#a">About</a><a href="#c">Contact</a><a href="/blog">Blog</a></div></div>
+  <div class="x3"><h1>Design that ships.</h1><p>An independent product designer and engineer building calm, useful software for small teams.</p>
+    <div class="x4"><a class="x5" href="#c">Start a project</a><a class="x6" href="#w">See the work</a></div></div>
+  <div class="x7" id="w"><h2>Selected work</h2>
+    <div class="x8">
+      <div class="x9"><h3>Orbit</h3><p>Scheduling for clinics, rebuilt from scratch.</p></div>
+      <div class="x9"><h3>Ledger</h3><p>Bookkeeping that explains itself.</p></div>
+      <div class="x9"><h3>Atlas</h3><p>Maps for field teams working offline.</p></div>
+      <div class="x9"><h3>Pulse</h3><p>Lightweight product analytics.</p></div>
+      <div class="x9"><h3>Harbor</h3><p>Container registry for small teams.</p></div>
+      <div class="x9"><h3>Quill</h3><p>A writing app for long-form docs.</p></div>
+    </div>
+  </div>
+  <div class="x7" id="a"><h2>About</h2><p style="max-width:640px;color:#57534e">I have spent a decade designing and building software for startups and public-sector teams. I care about accessible, durable interfaces.</p></div>
+  <div class="x7" id="c"><h2>Contact</h2><p style="max-width:640px;color:#57534e">Email hello@example.com — I usually reply within two days.</p></div>
+</div>
+</body></html>

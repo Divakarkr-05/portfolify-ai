@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ground truth: sticky split</title>
+<!-- Ground truth (asserted by tests/test_reference_groundtruth.py):
+     page shell split ~45/55, sticky left intro column with vertical anchor nav;
+     hashed webfont (Next.js-style __name_hash) -> "Carlito";
+     sr-only section headings; hover-surface cards (no border, absolute overlay);
+     experience rows with a date meta column; project rows with left thumbnails;
+     pointer-driven radial spotlight over a solid #0f172a background.
+     Class names are utility-only: no "card", "project", "section", "nav" hints. -->
+<style>
+@font-face { font-family: "__carlito_9f2c1a"; src: url(fonts/Carlito-Regular.ttf) format("truetype"); font-weight: 400; }
+@font-face { font-family: "__carlito_9f2c1a"; src: url(fonts/Carlito-Bold.ttf) format("truetype"); font-weight: 700; }
+@font-face { font-family: "__carlito_Fallback_9f2c1a"; src: local("Arial"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0f172a; color: #94a3b8; font-family: "__carlito_9f2c1a", "__carlito_Fallback_9f2c1a", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"; line-height: 1.6; }
+.u1 { position: fixed; inset: 0; pointer-events: none; z-index: 30; transition: background .3s; }
+.u2 { max-width: 1200px; margin: 0 auto; padding: 0 48px; display: flex; gap: 16px; justify-content: space-between; }
+.u3 { position: sticky; top: 0; height: 100vh; width: 46%; padding: 96px 0; display: flex; flex-direction: column; justify-content: space-between; }
+.u4 { width: 52%; padding: 96px 0; }
+.u5 { font-size: 48px; font-weight: 700; color: #e2e8f0; letter-spacing: -1px; line-height: 1; }
+.u6 { margin-top: 64px; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.u6 a { color: #94a3b8; text-decoration: none; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.u7 { margin-bottom: 128px; }
+.u8 { list-style: none; display: flex; flex-direction: column; gap: 48px; }
+.u9 { position: relative; display: grid; grid-template-columns: 2fr 6fr; gap: 16px; }
+.u10 { position: absolute; inset: -16px -24px; border-radius: 6px; transition: background .15s; z-index: 0; }
+.u9:hover .u10 { background: rgba(30,41,59,.5); }
+.u11 { position: relative; z-index: 1; font-size: 12px; text-transform: uppercase; font-weight: 600; }
+.u12 { position: relative; z-index: 1; }
+.u12 h3 { color: #e2e8f0; font-size: 16px; font-weight: 500; }
+.u13 { display: flex; gap: 6px; margin-top: 8px; list-style: none; }
+.u13 li { border-radius: 999px; background: rgba(45,212,191,.1); color: #5eead4; padding: 4px 12px; font-size: 12px; }
+.u14 { position: relative; z-index: 1; width: 120px; height: 72px; border-radius: 4px; border: 2px solid #1e293b; display: block; }
+p { max-width: 520px; }
+</style></head>
+<body>
+<div class="u1" id="spot" style="background: radial-gradient(600px at 0px 0px, rgba(29, 78, 216, 0.15), transparent 80%)"></div>
+<div class="u2">
+  <header class="u3">
+    <div>
+      <h1 class="u5">Ada Example</h1>
+      <h2 style="color:#e2e8f0;font-size:20px;margin-top:12px;font-weight:500">Interface Engineer</h2>
+      <p style="margin-top:16px">I build accessible, pixel-perfect experiences for the web.</p>
+      <nav aria-label="In-page jump links"><ul class="u6">
+        <li><a href="#about">About</a></li><li><a href="#experience">Experience</a></li><li><a href="#projects">Projects</a></li>
+      </ul></nav>
+    </div>
+    <ul style="display:flex;gap:20px;list-style:none"><li><a href="https://github.com/example" style="color:#94a3b8">GitHub</a></li><li><a href="https://linkedin.com/in/example" style="color:#94a3b8">LinkedIn</a></li></ul>
+  </header>
+  <main class="u4">
+    <div class="u7" id="about"><h2 class="sr">About</h2>
+      <p>I'm a developer passionate about crafting accessible, pixel-perfect user interfaces that blend thoughtful design with robust engineering.</p>
+      <p style="margin-top:16px">Currently I specialise in accessibility, building and maintaining the components that power our platform.</p>
+      <p style="margin-top:16px">In my spare time I'm usually climbing, reading or hanging out with my family.</p>
+    </div>
+    <div class="u7" id="experience"><h2 class="sr">Experience</h2>
+      <ol class="u8">
+        <li><div class="u9"><div class="u10"></div><header class="u11">2024 — Present</header><div class="u12"><h3>Senior Engineer · Northwind</h3><p>Build and maintain critical components used across the product.</p><ul class="u13"><li>TypeScript</li><li>React</li></ul></div></div></li>
+        <li><div class="u9"><div class="u10"></div><header class="u11">2020 — 2024</header><div class="u12"><h3>Lead Engineer · Contoso</h3><p>Shipped a design system and led the platform rebuild.</p><ul class="u13"><li>CSS</li><li>Node</li></ul></div></div></li>
+        <li><div class="u9"><div class="u10"></div><header class="u11">2018 — 2020</header><div class="u12"><h3>Engineer · Fabrikam</h3><p>Developed and shipped highly interactive web applications.</p><ul class="u13"><li>JavaScript</li></ul></div></div></li>
+        <li><div class="u9"><div class="u10"></div><header class="u11">2016 — 2018</header><div class="u12"><h3>Intern · Tailspin</h3><p>Worked on internal tooling and test infrastructure.</p><ul class="u13"><li>Python</li></ul></div></div></li>
+      </ol>
+    </div>
+    <div class="u7" id="projects"><h2 class="sr">Projects</h2>
+      <ul class="u8">
+        <li><div class="u9"><div class="u10"></div><img class="u14" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72'%3E%3Crect width='120' height='72' fill='%23334155'/%3E%3C/svg%3E"><div class="u12"><h3>Build a Spotify App</h3><p>Video course that teaches building a web app with the Spotify API.</p><ul class="u13"><li>React</li></ul></div></div></li>
+        <li><div class="u9"><div class="u10"></div><img class="u14" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72'%3E%3Crect width='120' height='72' fill='%23475569'/%3E%3C/svg%3E"><div class="u12"><h3>Spotify Profile</h3><p>Web app for visualising personalised listening data.</p><ul class="u13"><li>Express</li></ul></div></div></li>
+        <li><div class="u9"><div class="u10"></div><img class="u14" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72'%3E%3Crect width='120' height='72' fill='%2364748b'/%3E%3C/svg%3E"><div class="u12"><h3>Halcyon Theme</h3><p>Minimal dark blue theme for code editors.</p><ul class="u13"><li>VS Code</li></ul></div></div></li>
+      </ul>
+    </div>
+  </main>
+</div>
+<script>
+document.addEventListener("mousemove", (e) => {
+  document.getElementById("spot").style.background = `radial-gradient(600px at ${e.clientX}px ${e.clientY}px, rgba(29, 78, 216, 0.15), transparent 80%)`;
+});
+</script>
+</body></html>

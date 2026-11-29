@@ -29,22 +29,58 @@ function fontFor(character, fallback = "manrope") {
 
 const SERIF_FAMILIES = /playfair|newsreader|fraunces|lora|merriweather|georgia|garamond|tiempos|recoleta|canela|libre baskerville|source serif|instrument serif|cormorant|pt serif/i;
 const MONO_FAMILIES = /mono|code|consolas|courier|menlo/i;
+/* Families that exist on Google Fonts. Only these are requested: asking the
+   css2 API for an unknown (licensed or self-hosted) family returns HTTP 400,
+   which shows up as a console error on the generated portfolio. */
 const GOOGLE_FAMILIES = new Set([
   "Roboto", "Inter", "DM Sans", "Manrope", "Space Grotesk", "Newsreader", "IBM Plex Mono",
   "JetBrains Mono", "Instrument Serif", "Fraunces", "Playfair Display", "Lora", "Merriweather",
   "Poppins", "Montserrat", "Work Sans", "Open Sans", "Raleway", "Ubuntu", "Source Sans 3",
   "Cormorant Garamond", "Libre Baskerville", "PT Serif", "Archivo", "Syne", "Bebas Neue",
+  "Geist", "Geist Mono", "Outfit", "Plus Jakarta Sans", "Sora", "Lexend", "Figtree", "Onest",
+  "Urbanist", "Nunito", "Nunito Sans", "Lato", "Rubik", "Karla", "Mulish", "IBM Plex Sans",
+  "IBM Plex Serif", "Source Serif 4", "EB Garamond", "Crimson Pro", "Libre Franklin", "Barlow",
+  "Epilogue", "Bricolage Grotesque", "Hanken Grotesk", "Schibsted Grotesk", "Instrument Sans",
+  "Red Hat Display", "Albert Sans", "Public Sans", "Space Mono", "Fira Code", "Fira Sans",
+  "Roboto Mono", "Roboto Slab", "Noto Sans", "Noto Serif", "Unbounded", "Archivo Black", "Anton",
+  "Oswald", "Josefin Sans", "Quicksand", "Spectral", "Literata", "Bitter", "Cormorant",
+  "DM Serif Display", "DM Mono", "Inter Tight", "Atkinson Hyperlegible", "Be Vietnam Pro",
+  "Chivo", "Familjen Grotesk", "Gelasio", "Libre Caslon Text", "Merriweather Sans", "Overpass",
+  "Prompt", "Rethink Sans", "Wix Madefor Display", "Young Serif", "Zilla Slab",
 ]);
+const GOOGLE_BY_LOWER = new Map([...GOOGLE_FAMILIES].map((n) => [n.toLowerCase(), n]));
+
+/* Families whose Google Fonts files do not cover 400-700: a css2 request for
+   a missing weight is rejected with HTTP 400, so ask only for what exists. */
+const FAMILY_WEIGHTS = {
+  "Bebas Neue": "", "Anton": "", "Archivo Black": "", "Instrument Serif": "", "DM Serif Display": "",
+  "Young Serif": "", "Space Mono": "400;700", "Libre Baskerville": "400;700", "PT Serif": "400;700",
+  "Libre Caslon Text": "400;700", "Atkinson Hyperlegible": "400;700", "Ubuntu": "400;500;700",
+  "Lato": "400;700", "Merriweather": "400;700", "DM Mono": "400;500",
+};
+
+export function googleFontHref(family) {
+  const name = googleFamilyName(family);
+  if (!name) return "";
+  const weights = Object.prototype.hasOwnProperty.call(FAMILY_WEIGHTS, name) ? FAMILY_WEIGHTS[name] : "400;500;600;700";
+  const fam = encodeURIComponent(name).replace(/%20/g, "+");
+  return `https://fonts.googleapis.com/css2?family=${fam}${weights ? `:wght@${weights}` : ""}&display=swap`;
+}
+
+export function googleFamilyName(family) {
+  const name = String(family || "").trim().replace(/^["']|["']$/g, "");
+  return GOOGLE_BY_LOWER.get(name.toLowerCase()) || "";
+}
 
 export function ensureMeasuredFontLoaded(family) {
-  const name = String(family || "").trim();
-  if (!GOOGLE_FAMILIES.has(name) || typeof document === "undefined") return;
+  const name = googleFamilyName(family);
+  if (!name || typeof document === "undefined") return;
   const id = `pf-font-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   if (document.getElementById(id)) return;
   const link = document.createElement("link");
   link.id = id;
   link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, "+")}:wght@400;500;600;700&display=swap`;
+  link.href = googleFontHref(name);
   document.head.appendChild(link);
 }
 

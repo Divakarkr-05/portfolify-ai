@@ -16,6 +16,7 @@ import base64
 import ipaddress
 import json
 import re
+from pathlib import Path
 import os
 import socket
 import subprocess
@@ -34,7 +35,7 @@ MAX_CSS_FILES = 6
 MAX_CSS_BYTES = 400_000
 FETCH_TIMEOUT = 12.0
 BROWSER_TIMEOUT_MS = 6_000
-GOTO_TIMEOUT_MS = 8_000
+GOTO_TIMEOUT_MS = 20_000
 BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal"}
 
 SECTION_KEYWORDS: dict[str, list[str]] = {
@@ -450,6 +451,15 @@ DOM_SCRIPT = r"""
   return {sections, nav: {info: navInfo, links: navLinks, tag: navEl ? navEl.tagName.toLowerCase() : ""}, h1Bg, buttons, cards, imgs, styles: {body, h1, h2, p, link, container}, headings, backgrounds, global_candidates: globalCandidates, page_samples: pageSamples, decorative, animated, canvases, videos, particles, radii, colorSamples, fontSet, loadedFonts, gradients, motion, navLink, heroImage, bodySize, bodyLine: getComputedStyle(document.body).lineHeight, page: {width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight}};
 }
 """
+# Geometry/computed-style structure probe (page shell, sections, repeated items,
+# style-based buttons, rendered fonts, decorative layers). Kept in its own file so
+# it can be linted and tested; see server/structure_probe.js.
+_STRUCTURE_SRC = (Path(__file__).resolve().parent / "structure_probe.js").read_text(encoding="utf-8")
+STRUCTURE_SCRIPT = _STRUCTURE_SRC[_STRUCTURE_SRC.index("() =>"):]
+# Where the analysis browser parks the pointer before measuring. Pointer-driven
+# backgrounds (spotlights, cursor glows) are only painted after a mousemove.
+POINTER_PROBE = (864, 360)
+
 MOBILE_SCRIPT = r"""
 () => {
   const nav = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header");
@@ -571,9 +581,20 @@ def fetch_rendered(url: str) -> FetchResult:
                 page.wait_for_load_state("networkidle", timeout=2000)
             except Exception:
                 pass
+            _wait_for_fonts(page)
             _scroll_page(page)
+            try:
+                page.mouse.move(POINTER_PROBE[0] - 200, POINTER_PROBE[1] - 120)
+                page.mouse.move(*POINTER_PROBE, steps=4)
+                page.wait_for_timeout(250)
+            except Exception:
+                pass
             html = page.content()
             data = page.evaluate(DOM_SCRIPT)
+            try:
+                structure = page.evaluate(STRUCTURE_SCRIPT) or {}
+            except Exception:
+                structure = {}
             preview = ""
             screenshot = b""
             try:
@@ -618,6 +639,8 @@ def fetch_rendered(url: str) -> FetchResult:
                     "bodySize": data.get("bodySize") or 0,
                     "bodyLine": data.get("bodyLine") or "",
                     "h1Bg": data.get("h1Bg") or "",
+                    "structure": structure,
+                    "pointer_probe": list(POINTER_PROBE),
                 },
                 dom_sections=data.get("sections") or [],
                 nav={"info": data.get("nav", {}).get("info"), "links": data.get("nav", {}).get("links", []), "tag": data.get("nav", {}).get("tag", "")},
@@ -641,7 +664,11 @@ def _route_filter(blocked: list[str] | None = None):  # pragma: no cover - brows
     def handler(route) -> None:
         try:
             rtype = route.request.resource_type
-            if rtype in ("media", "font"):
+            # Video/audio streams are large and not needed to measure layout.
+            # Fonts ARE needed: without them the analysis browser renders the
+            # fallback face and every typography/metric measurement is wrong.
+            # Font URLs still go through the same public-URL validation below.
+            if rtype == "media":
                 return route.abort()
             target = route.request.url
             if target.startswith(("http://", "https://")):
@@ -656,6 +683,13 @@ def _route_filter(blocked: list[str] | None = None):  # pragma: no cover - brows
             return None
 
     return handler
+
+
+def _wait_for_fonts(page) -> None:  # pragma: no cover - browser side effect
+    try:
+        page.evaluate("Promise.race([document.fonts.ready.then(() => document.fonts.status), new Promise(r => setTimeout(() => r('timeout'), 2500))])")
+    except Exception:
+        pass
 
 
 def _scroll_page(page) -> None:  # pragma: no cover - browser side effect
@@ -1016,6 +1050,62 @@ def _visual_crop(section: dict[str, Any], screenshot_px: tuple[int, int]) -> tup
     return (0, max(0, top - 4), screenshot_px[0], top + height + 4)
 
 
+_ALPHA_RE = re.compile(r"rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+))?\s*\)", re.I)
+
+
+def _css_alpha(value: str) -> float:
+    m = _ALPHA_RE.search(str(value or ""))
+    if not m:
+        return 0.0
+    return 1.0 if m.group(1) is None else float(m.group(1))
+
+
+def decorative_overlays(computed: dict[str, Any]) -> list[dict[str, Any]]:
+    """Page-level decoration painted by positioned layers rather than by the
+    body/root background: fixed or full-page gradient overlays (including
+    pointer-following spotlights) and large blurred colour blobs."""
+    structure = computed.get("structure") or {}
+    probe = computed.get("pointer_probe") or []
+    vw = int((structure.get("viewport") or {}).get("width") or 1440)
+    page_h = int(structure.get("page_height") or 900) or 900
+    out: list[dict[str, Any]] = []
+    for d in structure.get("decorative") or []:
+        image = str(d.get("image") or "")
+        gradient = "gradient(" in image.lower()
+        blur = bool(d.get("blur")) and _css_alpha(d.get("color")) > 0.02
+        if not (gradient or blur):
+            continue
+        if not (d.get("full_screen") or d.get("position") == "fixed" or blur):
+            continue
+        role_effect = "overlay-gradient"
+        if blur and not gradient:
+            cx = round(((d.get("left") or 0) + (d.get("width") or 0) / 2) / max(1, vw) * 100)
+            cy = round(((d.get("top") or 0) + (d.get("height") or 0) / 2) / max(1, page_h) * 100)
+            image = f"radial-gradient(circle at {cx}% {cy}%, {d.get('color')}, rgba(0, 0, 0, 0) 55%)"
+            role_effect = "blur-glow"
+        layer = background_layer_tokens({
+            "source": d.get("source"), "tag": d.get("tag"), "color": "", "image": image,
+            "opacity": d.get("opacity") or "1", "filter": d.get("filter") or "", "mix_blend": d.get("blend") or "",
+            "z_index": d.get("z_index") or "", "position": d.get("position") or "",
+            "viewport_fixed": d.get("position") == "fixed", "full_screen": bool(d.get("full_screen")),
+        })
+        layer["role"] = "overlay"
+        layer["role_effect"] = role_effect
+        if probe and len(probe) == 2:
+            token = f"{int(probe[0])}px {int(probe[1])}px"
+            if token in image:
+                # The gradient centre equals where the analysis browser parked
+                # the pointer: the reference repaints this layer on mousemove.
+                layer["pointer"] = True
+                layer["role_effect"] = "pointer-spotlight"
+                layer["pointer_x"], layer["pointer_y"] = int(probe[0]), int(probe[1])
+                layer["pointer_css"] = image.replace(token, f"var(--rp-mx, {int(probe[0])}px) var(--rp-my, {int(probe[1])}px)")[:1400]
+        out.append(layer)
+        if len(out) >= 4:
+            break
+    return out
+
+
 def background_system(
     fetched: FetchResult,
     sections: list[dict[str, Any]],
@@ -1041,6 +1131,10 @@ def background_system(
         seen.add(key)
         dedup.append(layer)
     layers = dedup[:10]
+    overlays = decorative_overlays(computed)
+    if overlays:
+        # Overlays paint above the page surface, so they lead the CSS layer list.
+        layers = overlays + [layer for layer in layers if layer.get("kind") != "transparent"]
     gradients = [g for layer in layers for g in layer.get("gradients") or []]
     images = [u for layer in layers for u in layer.get("image_urls") or []]
     colours = [layer["color"] for layer in layers if layer.get("color")]
@@ -1072,7 +1166,9 @@ def background_system(
         kind = "solid"
     else:
         kind = "transparent"
-    effects = sorted({effect for layer in layers for effect in layer.get("effects") or []})
+    effects = sorted({effect for layer in layers for effect in layer.get("effects") or []} | {o["role_effect"] for o in overlays if o.get("role_effect")})
+    if overlays and kind in ("solid", "transparent", "gradient"):
+        kind = "layered" if base_colour or len(layers) > 1 else "gradient"
     css_visual = "flat" if kind == "solid" else "complex" if kind in ("gradient", "layered", "image", "video", "particles", "animated") else "transparent"
     shot_visual = screenshot_stats.get("type") or ""
     consistent = True
@@ -1152,6 +1248,8 @@ def background_system(
             "particles": bool(canvases or particles),
             "effects": effects,
             "dominant_colors": (screenshot_stats.get("colors") or [])[:6],
+            "overlays": [{k: o.get(k) for k in ("source", "image", "pointer", "role_effect", "fixed", "opacity")} for o in overlays][:6],
+            "pointer": next(({"css": o.get("pointer_css"), "x": o.get("pointer_x"), "y": o.get("pointer_y")} for o in overlays if o.get("pointer")), None),
             "screenshot": screenshot_stats,
         },
         "sections": section_backgrounds,
@@ -1290,6 +1388,82 @@ def preview_background(preview: str) -> str:
         return ""
 
 
+# ---------------------------------------------------------------------------
+# Font family resolution
+# ---------------------------------------------------------------------------
+GENERIC_FAMILIES = {"sans-serif", "serif", "monospace", "cursive", "fantasy", "math", "emoji", "fangsong", "inherit", "initial", "unset"}
+# Aliases that mean "use the operating system's UI font". A stack that leads
+# with one of these renders the OS font on the designer's machine, so later
+# entries (Roboto, Helvetica, Arial...) are only per-OS fallbacks.
+SYSTEM_FONT_ALIASES = {"system-ui", "-apple-system", "blinkmacsystemfont", "ui-sans-serif", "ui-serif", "ui-monospace", "ui-rounded", "segoe ui"}
+EMOJI_FONT_RE = re.compile(r"emoji|symbol|twemoji|emojione", re.I)
+# Build tools (next/font, Vite font plugins) emit hashed family names such as
+# "__Inter_20b187" or "__Space_Grotesk_Fallback_4c3d1a". The real family is
+# the part between the leading underscores and the hash.
+HASHED_FONT_RE = re.compile(r"^__([A-Za-z][A-Za-z0-9_]*?)(_Fallback)?_[0-9a-f]{5,8}$", re.I)
+CSS_VAR_FONT_RE = re.compile(r"^var\(--(?:font-)?([a-z0-9-]+)", re.I)
+
+
+def decode_font_name(name: str) -> str:
+    """Return the human family name for hashed/variable font names, else ''."""
+    name = str(name or "").strip().strip("\"'")
+    m = HASHED_FONT_RE.match(name)
+    if m:
+        words = [w for w in m.group(1).split("_") if w]
+        return " ".join(w if w.isupper() else w[:1].upper() + w[1:] for w in words)
+    m = CSS_VAR_FONT_RE.match(name)
+    if m and m.group(1).lower() not in ("sans", "serif", "mono", "body", "heading", "display", "base", "primary", "secondary", "fonts-body"):
+        words = [w for w in m.group(1).split("-") if w and w not in ("font", "fonts")]
+        if len(words) > 1 and words[-1].lower() in ("sans", "serif", "mono"):
+            words = words[:-1]
+        return " ".join(w[:1].upper() + w[1:] for w in words)
+    return ""
+
+
+def readable_font_family(value: str) -> str:
+    """First real family in a CSS font-family stack.
+
+    Returns '' for system stacks (system-ui / -apple-system / ui-sans-serif...)
+    so callers report "system sans" rather than a per-OS fallback such as
+    Roboto, and never returns emoji/symbol faces or metric-fallback faces.
+    """
+    for part in str(value or "").split(","):
+        name = part.strip().strip("\"'").strip()
+        if not name:
+            continue
+        low = name.lower()
+        if low in GENERIC_FAMILIES or low in SYSTEM_FONT_ALIASES:
+            return ""
+        if EMOJI_FONT_RE.search(name) or "fallback" in low:
+            continue
+        decoded = decode_font_name(name)
+        if decoded:
+            return decoded
+        if name.startswith(("__", "var(")):
+            continue
+        if len(name) < 2:
+            continue
+        if re.search(r"[A-Za-z]W\d\d", name) and " " not in name:
+            continue
+        if re.fullmatch(r"[a-z0-9_-]{12,}", name):
+            continue
+        return name
+    return ""
+
+
+def system_generic(value: str) -> str:
+    """'serif' / 'mono' / 'sans' when a stack resolves to a system or generic face."""
+    for part in str(value or "").split(","):
+        low = part.strip().strip("\"'").lower()
+        if low in ("ui-serif", "serif"):
+            return "serif"
+        if low in ("ui-monospace", "monospace"):
+            return "mono"
+        if low in SYSTEM_FONT_ALIASES or low in GENERIC_FAMILIES:
+            return "sans"
+    return ""
+
+
 def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> dict[str, Any]:
     warnings: list[str] = list(fetched.warnings)
     soup = BeautifulSoup(fetched.html, "html.parser")
@@ -1297,8 +1471,21 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
 
     # ---- sections ----
     sections: list[dict[str, Any]] = []
-    if fetched.dom_sections:
-        for order, s in enumerate(fetched.dom_sections):
+    structure = (fetched.computed or {}).get("structure") or {}
+    page_height = int(structure.get("page_height") or (fetched.screenshot_px or (0, 0))[1] or 0)
+    dom_candidates = list(fetched.dom_sections or [])
+    # Utility-class and CSS-in-JS sites rarely use <section> wrappers. The
+    # structure probe adds the targets of in-page navigation anchors and the
+    # block that owns each section heading; they are only kept when they can be
+    # classified (never as anonymous "content" filler).
+    for block in structure.get("blocks") or []:
+        if page_height and (block.get("height") or 0) > page_height * 0.6:
+            continue
+        dom_candidates.append({**block, "_extra": True})
+    if dom_candidates:
+        dom_candidates.sort(key=lambda b: (b.get("top") or 0, 0 if not b.get("_extra") else 1))
+    if dom_candidates:
+        for order, s in enumerate(dom_candidates):
             heading = re.sub(r"\s+", " ", (s.get("heading") or "")).strip()[:90]
             kind = classify_section(f"{s.get('id', '')} {s.get('cls', '')} {s.get('role', '')}", heading)
             # Landmarks are never content sections, even when their link text
@@ -1311,8 +1498,12 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             # the reference's hero composition.
             if not kind and order <= 1 and (s.get("height") or 0) >= 120 and s.get("heading") and s.get("tag") == "section":
                 kind = "intro"
-            if not kind and s.get("text"):
+            if not kind and s.get("text") and not s.get("_extra"):
                 kind = classify_section(re.sub(r"\s+", " ", s["text"])[:300])
+            if not kind and s.get("_extra") and s.get("origin") == "nav-target" and s.get("text"):
+                kind = classify_section(re.sub(r"\s+", " ", s["text"])[:300])
+            if not kind and s.get("_extra"):
+                continue
             if not kind:
                 if (s.get("height") or 0) >= 120 and order <= 1 and not any(x["type"] == "intro" for x in sections):
                     kind = "intro"
@@ -1351,7 +1542,8 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
                 "font": s.get("font", ""),
                 "size": s.get("size", ""),
                 "weight": s.get("weight", ""),
-                "source": "dom",
+                "width": s.get("width", 0),
+                "source": "structure" if s.get("_extra") else "dom",
             })
     if not sections:
         sections = static_sections(html_for_static or fetched.html)
@@ -1390,6 +1582,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         nav_links = nav.get("links") or []
         if nav_links:
             warnings.append("Navigation was read from the static HTML (no rendered navigation found).")
+    if not nav_links and (structure.get("nav_fallback") or {}).get("links"):
+        fb = structure["nav_fallback"]
+        nav_links = [{"text": l.get("text", ""), "href": l.get("href", "")} for l in fb["links"] if l.get("text")]
+        nav = {"links": nav_links, "tag": "div", "info": {"position": "sticky" if fb.get("sticky") else "static", "width": fb.get("width"), "flex_direction": "column" if fb.get("vertical") else "row"}}
+        warnings.append("Navigation was inferred from link geometry (the page has no <nav> landmark).")
     nav_info = nav.get("info") or {}
     nav_position = (nav_info.get("position") or "").lower()
     nav_style = "top"
@@ -1401,6 +1598,20 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
         nav_style = "side"
     if nav.get("tag") == "aside":
         nav_style = "side"
+    shell = structure.get("shell") or {}
+    nav_geo = structure.get("nav") or {}
+    nav_placement = "bar"
+    if shell.get("type") == "columns" and int(shell.get("nav_column", -1)) >= 0:
+        col = int(shell["nav_column"])
+        ratios = shell.get("ratios") or []
+        sticky_cols = shell.get("sticky") or []
+        # Navigation stacked inside a pinned page column is a side navigation,
+        # whatever its pixel width (a 48% intro column is still a side column).
+        if nav_geo.get("vertical") or (col < len(sticky_cols) and sticky_cols[col]):
+            nav_style = "side"
+            nav_placement = "column"
+            if col < len(ratios) and ratios[col] <= 30:
+                nav_placement = "rail"
     if not nav_links:
         nav_style = "none"
         warnings.append("No navigation links were detected — the design will use a minimal mark instead of a menu.")
@@ -1428,49 +1639,94 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     split = bool(hero_columns >= 2 and hero and hero.get("height", 0) > 280)
     card_sections = sum(1 for s in sections if (s.get("cards") or 0) >= 2)
     grid_evidence = bool(page_columns >= 3 or card_sections >= 2)
+    groups = structure.get("groups") or []
+    grid_groups = [g for g in groups if (g.get("columns") or 1) >= 2]
+    if grid_groups:
+        grid_evidence = True
+    page_layout: dict[str, Any] = {}
+    if shell.get("type") == "columns" and (shell.get("columns") or 0) >= 2:
+        ratios = [int(r) for r in (shell.get("ratios") or [])]
+        sticky_cols = list(shell.get("sticky") or [])
+        intro_col = int(shell.get("h1_column", -1))
+        nav_col = int(shell.get("nav_column", -1))
+        lead = intro_col if intro_col >= 0 else nav_col
+        content_col = int(shell.get("content_column", 0))
+        sticky_idx = next((i for i, v in enumerate(sticky_cols) if v), -1)
+        if lead >= 0 and lead != content_col:
+            page_layout = {
+                "type": "split",
+                "columns": int(shell.get("columns") or 2),
+                "ratios": ratios,
+                "intro_column": "left" if lead == 0 else "right",
+                "sticky": "left" if sticky_idx == 0 else "right" if sticky_idx > 0 else "",
+                "nav_in_intro": nav_col == lead,
+                "container": int(shell.get("container") or 0) or None,
+                "gap": int(shell.get("gap") or 0) or None,
+                "source": "geometry",
+            }
+        else:
+            page_layout = {
+                "type": "content-aside",
+                "columns": int(shell.get("columns") or 2),
+                "ratios": ratios,
+                "aside_column": "right" if content_col == 0 else "left",
+                "aside_kind": "media" if any(bool(m) for i, m in enumerate(shell.get("media") or []) if i != content_col) else "text",
+                "sticky": "left" if sticky_idx == 0 else "right" if sticky_idx > 0 else "",
+                "container": int(shell.get("container") or 0) or None,
+                "gap": int(shell.get("gap") or 0) or None,
+                "source": "geometry",
+            }
+        page_columns = max(page_columns, int(shell.get("columns") or 2))
     system = "split-hero" if split else "centred" if align == "center" else "sidebar" if nav_style == "side" else "grid" if grid_evidence else "editorial"
+    if page_layout.get("type") == "split":
+        narrow = min(page_layout["ratios"] or [50])
+        system = "sidebar" if narrow <= 30 else "split-page"
+    elif page_layout.get("type") == "content-aside" and system == "editorial":
+        system = "grid"
     container = 1180
     cont = styles.get("container") or {}
-    if cont.get("width"):
+    if page_layout.get("container") and 600 <= page_layout["container"] <= 2000:
+        container = max(int(page_layout["container"]), 960)
+    elif cont.get("width"):
         measured = int(px(cont["width"], 1180))
         if 600 <= measured <= 2000:
             container = max(measured, 960)
 
     # ---- typography ----
-    def readable_family(value: str) -> str:
-        skip = {"blinkmacsystemfont", "-apple-system", "system-ui", "segoe ui", "ui-sans-serif", "ui-serif"}
-        for part in str(value or "").split(","):
-            name = part.strip().strip('"\'')
-            if len(name) < 2:
-                continue
-            if not name or name.lower() in ("sans-serif", "serif", "monospace", "system-ui", "inherit", "initial"):
-                continue
-            if name.lower() in skip:
-                continue
-            if re.search(r"[A-Za-z]W\d\d", name) and " " not in name:
-                continue
-            if name.startswith("__") or re.fullmatch(r"[a-z0-9_-]{12,}", name):
-                continue
-            return name
-        return ""
+    readable_family = readable_font_family
 
-    heading_font = readable_family(h1_style.get("font", ""))
-    if not heading_font:
+    probe_fonts = structure.get("fonts") or {}
+    font_evidence: dict[str, Any] = {}
+    heading_probe = probe_fonts.get("h1") or probe_fonts.get("h2") or {}
+    body_probe = probe_fonts.get("body") or {}
+    heading_font = readable_family(heading_probe.get("stack") or h1_style.get("font", ""))
+    heading_generic = system_generic(heading_probe.get("stack") or h1_style.get("font", "")) if not heading_font else ""
+    if heading_probe:
+        font_evidence["heading"] = {k: heading_probe.get(k) for k in ("declared", "rendered", "source", "generic")}
+        font_evidence["heading"]["stack"] = str(heading_probe.get("stack") or "")[:200]
+    if body_probe:
+        font_evidence["body"] = {k: body_probe.get(k) for k in ("declared", "rendered", "source", "generic")}
+    if probe_fonts.get("faces"):
+        font_evidence["loaded_faces"] = probe_fonts.get("faces")[:10]
+    if not heading_font and heading_generic:
+        pass
+    elif not heading_font:
         for f in styles.get("loadedFonts") or []:
             if readable_family(f):
                 heading_font = readable_family(f)
                 break
-    body_font = readable_family(body_style.get("font", ""))
+    body_font = readable_family(body_probe.get("stack") or body_style.get("font", ""))
+    body_generic = system_generic(body_probe.get("stack") or body_style.get("font", "")) if not body_font else ""
     if body_font in ("Times New Roman", "Times", "Arial", "Helvetica"):
         body_font = ""
-    if not body_font:
+    if not body_font and not body_generic:
         for f in styles.get("fontSet") or []:
             name = readable_family(f)
             if name and name not in ("Times New Roman", "Times", "Arial", "Helvetica"):
                 body_font = name
                 break
     font_names = styles.get("font_names") or []
-    if not heading_font and font_names:
+    if not heading_font and font_names and not heading_generic:
         heading_font = readable_family(font_names[0])
     heading_size = px(h1_style.get("size", ""), 0)
     if not heading_size:
@@ -1480,7 +1736,11 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     spacing = h1_style.get("spacing", "normal")
     line = h1_style.get("line", "")
     char_class = "sans"
-    if re.search(r"mono|courier|consolas|menlo|code", heading_font, re.I):
+    if heading_generic == "mono":
+        char_class = "mono"
+    elif heading_generic == "serif":
+        char_class = "serif"
+    elif re.search(r"mono|courier|consolas|menlo|code", heading_font, re.I):
         char_class = "mono"
     elif re.search(r"georgia|times|playfair|fraunces|newsreader|lora|garamond|tiempos|recoleta|canela|serif", re.sub(r"sans-serif", "", heading_font), re.I) or (re.search(r"serif", re.sub(r"sans-serif", "", str(h1_style.get("font", ""))), re.I) and "sans" not in str(h1_style.get("font", "")).lower()):
         char_class = "serif"
@@ -1540,6 +1800,23 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     has_shadow = bool(styles.get("shadow"))
     buttons = styles.get("buttons") or []
     cards = styles.get("cards") or []
+    if structure:
+        # Style-measured buttons (padding + fill/outline) replace the class
+        # selector list, which counted icon toggles and missed utility CSS.
+        buttons = structure.get("buttons") or []
+    card_groups = [g for g in groups if g.get("kind") == "card"]
+    if card_groups:
+        g0 = card_groups[0]
+        cards = [{
+            "radius": g0.get("hover_radius") if (not g0.get("boxed") and g0.get("hover_radius")) else g0.get("radius", ""),
+            "background": g0.get("background", ""),
+            "backgroundImage": g0.get("background_image", ""),
+            "border": g0.get("border") or "0px",
+            "shadow": g0.get("shadow", ""),
+            "padding": g0.get("padding", ""),
+        }] * sum(int(g.get("count") or 0) for g in card_groups)
+    elif structure:
+        cards = []
     card_radius = max((px(c.get("radius", ""), 0) for c in cards), default=radius_px)
 
     # ---- spacing ----
@@ -1583,7 +1860,36 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     project_section = by_type.get("projects") or {}
     experience_section = by_type.get("experience") or {}
     project_cards = max(len(cards), project_section.get("cards") or 0)
+
+    def _section_type_at(top: int) -> str:
+        best, best_h = "", 10 ** 9
+        for sec in sections:
+            st, sh = int(sec.get("top") or 0), int(sec.get("height") or 0)
+            if st - 4 <= top < st + sh and sh < best_h and sec["type"] not in ("nav", "footer"):
+                best, best_h = sec["type"], sh
+        return best
+    section_items: dict[str, dict[str, Any]] = {}
+    for g in groups:
+        kind_at = _section_type_at(int(g.get("top") or 0))
+        if not kind_at or kind_at in section_items:
+            continue
+        section_items[kind_at] = {
+            "kind": g.get("kind"),
+            "count": int(g.get("count") or 0),
+            "columns": int(g.get("columns") or 1),
+            "boxed": bool(g.get("boxed")),
+            "hover_surface": bool(g.get("hover_surface")),
+            "media": bool(g.get("media")),
+            "media_side": g.get("media_side") or "none",
+            "meta_column": bool(g.get("meta_column")),
+            "divider": bool(g.get("divider")),
+            "tags": bool(g.get("tags")),
+            "radius": g.get("hover_radius") or g.get("radius") or "",
+        }
     timeline = bool(experience_section and ((experience_section.get("rows") or 0) >= 2 or (experience_section.get("dates") or 0) >= 2))
+    exp_items = section_items.get("experience") or {}
+    if not timeline and exp_items.get("count", 0) >= 2 and (exp_items.get("meta_column") or (experience_section.get("dates") or 0) >= 2):
+        timeline = True
 
     # ---- background hierarchy (computed CSS + screenshot evidence) ----
     if fetched.computed:
@@ -1602,8 +1908,10 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
 
     # ---- design tokens (measured where possible, inferred otherwise) ----
     gradient = gradient_tokens(styles.get("gradients") or [])
-    if backgrounds.get("global", {}).get("gradients"):
-        gradient = backgrounds["global"]["gradients"][0]
+    overlay_images = " ".join(str(o.get("image") or "") for o in (global_bg.get("overlays") or []))
+    base_gradients = [g for g in (global_bg.get("gradients") or []) if not (overlay_images and str(g.get("css") or "") in overlay_images)]
+    if base_gradients:
+        gradient = dict(base_gradients[0])
         gradient["enabled"] = True
     if not gradient["enabled"] and css_text:
         gradient = gradient_tokens(css_text)
@@ -1640,6 +1948,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     # design so the generator can reproduce the rhythm rather than one template.
     def _design_for_section(s: dict[str, Any]) -> dict[str, Any]:
         cols = _column_count(s.get("columns"))
+        items = section_items.get(s["type"]) or None
+        if items and items.get("columns", 1) >= 2:
+            cols = max(cols, items["columns"])
         bg_img = str(s.get("background_image") or "")
         grad = gradient_tokens(bg_img) if "gradient" in bg_img.lower() else {"enabled": False}
         pad = str(s.get("padding") or "").split()
@@ -1673,6 +1984,7 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "size": s.get("size") or "",
             "weight": s.get("weight") or "",
             "height": s.get("height") or 0,
+            "items": items,
         }
 
     section_design: dict[str, dict[str, Any]] = {}
@@ -1696,7 +2008,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
     hero_media_side = "right"
     if hero_image and hero_image.get("top", 0) < 1100 and hero_left and fetched.screenshot_px:
         hero_media_side = "right" if hero_left > (fetched.screenshot_px[0] or 1440) * 0.42 else "left"
-    if band_enabled:
+    if page_layout.get("type") == "split":
+        hero_composition = "split-page"
+    elif band_enabled:
         hero_composition = "band"
     elif hero_columns >= 2 and (hero or {}).get("height", 0) > 280:
         hero_composition = "split"
@@ -1761,7 +2075,9 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "tracking": spacing,
             "h2_tracking": h2_style.get("spacing") or None,
             "uppercase": transform == "uppercase",
-            "h2_uppercase": (h2_style.get("transform") or "").lower() == "uppercase",
+            "h2_uppercase": (h2_style.get("transform") or "").lower() == "uppercase" or bool((structure.get("headings") or {}).get("uppercase")),
+            "system_stack": bool(heading_generic) and not heading_font,
+            "evidence": font_evidence or None,
         },
         "shape": {
             "radius_px": round(radius_px),
@@ -1779,6 +2095,16 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "section_pattern": "grid" if grid_evidence else "stack",
             "timeline": timeline,
             "header_band": band if band_enabled else "",
+            "page": page_layout,
+            "measure": int(structure.get("measure") or 0) or None,
+            "headings": {
+                "numbered": bool((structure.get("headings") or {}).get("numbered")),
+                "ruled": bool((structure.get("headings") or {}).get("ruled")),
+                "visible": (structure.get("headings") or {}).get("visible"),
+                "total": (structure.get("headings") or {}).get("total"),
+                "measured": bool(structure.get("headings")),
+            },
+            "items": section_items,
         },
         "spacing": {
             "density": density,
@@ -1791,6 +2117,8 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "uppercase": nav_case == "uppercase",
             "tracking": nav_spacing if nav_spacing not in ("normal", "") else None,
             "items": len(nav_links),
+            "placement": nav_placement,
+            "vertical": bool(nav_geo.get("vertical")),
             "background": to_hex(nav_info.get("background", "")),
             "background_css": nav_info.get("background", "") if str(nav_info.get("background", "")).startswith(("rgb", "#")) else "",
             "backdrop": nav_info.get("backdrop") or "",
@@ -1821,6 +2149,8 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "card_shadow": bool(card0.get("shadow")) and "none" not in str(card0.get("shadow")),
             "card_border": str(card0.get("border", "")).split(" ")[0] not in ("", "0px"),
             "card_padding": card0.get("padding") or "",
+            "card_hover_surface": bool(card_groups and card_groups[0].get("hover_surface") and not card_groups[0].get("boxed")),
+            "card_style": ("hover" if card_groups[0].get("hover_surface") and not card_groups[0].get("boxed") else "boxed") if card_groups else ("rows" if groups else None),
             "project_cards": bool(project_section and project_cards >= 2),
             "timeline": timeline,
             "badges": bool(re.search(r"badge|chip|tag|pill", fetched.html[:400000], re.I)),
@@ -1890,19 +2220,20 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             for i, s in enumerate(detected)
         ],
         "section_order": order,
-        "navigation": {"style": nav_style, "items": [l.get("text") for l in nav_links if l.get("text")][:10], "count": len(nav_links), "sticky": nav_position in ("fixed", "sticky")},
+        "navigation": {"style": nav_style, "placement": nav_placement, "items": [l.get("text") for l in nav_links if l.get("text")][:10], "count": len(nav_links), "sticky": nav_position in ("fixed", "sticky") or bool(page_layout.get("sticky") and nav_placement != "bar")},
         "layout": {
             "system": system,
             "columns": max(page_columns, 1),
             "container": container,
             "alignment": align,
             "hero_media": "right" if split else "none",
-            "asymmetric": bool(page_columns >= 3),
-            "split_screen": split,
+            "asymmetric": bool(page_columns >= 3) or bool(page_layout.get("ratios") and abs((page_layout["ratios"] + [50])[0] - 50) >= 12),
+            "split_screen": split or page_layout.get("type") == "split",
+            "page": page_layout,
         },
         "typography": {
-            "heading_family": heading_font or "system sans",
-            "body_family": body_font or heading_font or "system sans",
+            "heading_family": heading_font or (f"system {heading_generic}" if heading_generic else "system sans"),
+            "body_family": body_font or heading_font or (f"system {body_generic}" if body_generic else "system sans"),
             "character": char_class,
             "heading_size": round(heading_size) or None,
             "weight": weight or None,
@@ -1919,8 +2250,15 @@ def blueprint_from(fetched: FetchResult, html_for_static: str | None = None) -> 
             "gradient": gradient["enabled"],
         },
         "components": {
-            "buttons": {"count": len(buttons), "radius": radius, "filled": True},
-            "cards": {"count": project_cards, "radius": "soft" if card_radius >= 6 else "sharp", "shadow": has_shadow, "border": True},
+            "buttons": {"count": len(buttons), "radius": radius, "filled": bool(not buttons or any(b.get("filled", True) for b in buttons))},
+            "cards": {
+                "count": project_cards,
+                "radius": "soft" if card_radius >= 6 else "sharp",
+                "shadow": shadows_measured,
+                "border": bool(str(card0.get("border", "")).split(" ")[0] not in ("", "0px")),
+                "style": ("hover" if card_groups[0].get("hover_surface") and not card_groups[0].get("boxed") else "boxed") if card_groups else None,
+            },
+            "repeated_items": [{"section": t, **v} for t, v in section_items.items()],
             "timeline": timeline,
             "project_cards": bool(project_section and project_cards >= 2),
             "badges": bool(re.search(r"badge|chip|tag|pill", fetched.html[:400000], re.I)),

@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "./Icons.jsx";
 import { ExtraList } from "./SectionExtras.jsx";
 import { tokensForBlueprint } from "../lib/referenceTokens.js";
+import { ensureMeasuredFontLoaded } from "../lib/referenceDesign.js";
 
 /* ============================================================
    REFERENCE PORTFOLIO
@@ -59,9 +61,89 @@ function navItems(p) {
   return items;
 }
 
+const SYSTEM_STACKS = {
+  sans: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  serif: 'ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+};
+
+/* The analyser reports "system sans|serif|mono" when the reference renders a
+   platform font stack. Emit that stack instead of a fake family name. */
 function readable(value, fallback) {
   const text = String(value || "").trim().replace(/^["']|["']$/g, "");
+  const system = text.match(/^system(?:\s+(sans|serif|mono))?$/i);
+  if (system) return SYSTEM_STACKS[(system[1] || "sans").toLowerCase()];
   return text ? `"${text}", ${fallback}` : fallback;
+}
+
+/* Reuse the reference's own fallback chain (minus hashed loader names,
+   "Fallback" metric shims and emoji faces) so an unavailable licensed or
+   local-only font degrades the way the reference itself degrades. */
+function stackFallback(ev, fallback) {
+  const raw = String(ev?.stack || "");
+  if (!raw) return fallback;
+  let parts = raw.split(",").map((x) => x.trim()).filter(Boolean);
+  if (raw.length >= 300) parts = parts.slice(0, -1);
+  const declared = String(ev.declared || "").toLowerCase();
+  parts = parts.filter((x) => {
+    const name = x.replace(/^["']|["']$/g, "");
+    return name && !/^__|fallback|emoji|symbol/i.test(name) && name.toLowerCase() !== declared;
+  });
+  return parts.length ? parts.join(", ") : fallback;
+}
+
+/* Page-level background without pointer-driven layers: those are rendered by
+   a separate layer whose position follows the cursor. */
+function pointerLayers(globalBg) {
+  return (globalBg?.layers || []).filter((l) => l && l.pointer && l.pointer_css);
+}
+function baseBackgroundCss(globalBg) {
+  const pointers = pointerLayers(globalBg);
+  if (!pointers.length) return globalBg?.css || "";
+  const rest = (globalBg.layers || []).filter((l) => !(l.pointer && l.pointer_css) && l.image && l.image !== "none").map((l) => l.image);
+  return rest.join(", ");
+}
+
+/* Heading treatment measured on the reference. Legacy blueprints (no
+   measurement) keep the numbered/ruled default. */
+function headMode(t) {
+  const h = t.layout?.headings;
+  if (!h || !h.measured) return { numbered: true, ruled: true, hidden: false };
+  const total = Number(h.total) || 0;
+  const visible = Number(h.visible) || 0;
+  return { numbered: !!h.numbered, ruled: !!h.ruled, hidden: total >= 2 && visible < Math.ceil(total / 2) };
+}
+
+/* Repeated-item design (cards / rows) measured for a section. Falls back to
+   the dominant repeated group on the page when that section had none. */
+function itemsFor(p, t, type) {
+  const d = sectionDesign(p.blueprint, type) || {};
+  const all = t.layout?.items || {};
+  if (d.items) return d.items;
+  if (all[type]) return all[type];
+  const groups = Object.values(all).filter(Boolean).sort((a, b) => (b.count || 0) - (a.count || 0));
+  return groups[0] || null;
+}
+function itemClasses(it) {
+  if (!it) return "";
+  return [
+    "rp-items",
+    `rp-items-${it.kind === "row" ? "row" : "card"}`,
+    it.hover_surface ? "rp-items-hover" : "",
+    it.boxed ? "rp-items-boxed" : "",
+    it.meta_column ? "rp-items-meta" : "",
+    it.divider ? "rp-items-divided" : "",
+    it.media && it.media_side && it.media_side !== "none" ? `rp-items-media-${it.media_side}` : "",
+    (it.columns || 1) >= 2 ? "rp-items-grid" : "rp-items-stack",
+  ].filter(Boolean).join(" ");
+}
+function itemStyle(it, count = 99) {
+  if (!it) return undefined;
+  const r = parseFloat(it.radius);
+  return {
+    "--rp-item-cols": String(Math.max(1, Math.min(4, it.columns || 1, count || 1))),
+    ...(Number.isFinite(r) ? { "--rp-item-radius": `${Math.min(r, 32)}px` } : {}),
+  };
 }
 
 function sectionDesign(bp, type) {
@@ -85,7 +167,7 @@ function designVars(p) {
   const bgLayers = globalBg.layers || [];
   const topLayer = bgLayers.find((l) => l.image) || bgLayers[0] || {};
   const gradient = c.gradient?.enabled ? (c.gradient.css || `linear-gradient(${Number(c.gradient.angle) || 135}deg, ${c.gradient.from}, ${c.gradient.to})`) : "";
-  const backgroundCss = globalBg.css || c.background_css || gradient;
+  const backgroundCss = baseBackgroundCss(globalBg) || (pointerLayers(globalBg).length ? "" : c.background_css || gradient);
   const bodyFallback = "ui-sans-serif, system-ui, sans-serif";
   const headingFallback = ty.character === "serif" ? "Georgia, serif" : ty.character === "mono" ? "ui-monospace, monospace" : bodyFallback;
   const cardRadius = comp.card_radius_px ?? comp.card_radius ?? sh.radius_px;
@@ -95,8 +177,8 @@ function designVars(p) {
     "--rp-accent": c.accent || "#9c4a2f",
     "--rp-surface": c.surface || "#ffffff",
     "--rp-muted": c.muted || "color-mix(in srgb, var(--rp-ink) 58%, transparent)",
-    "--rp-heading": readable(ty.heading_family, headingFallback),
-    "--rp-body": readable(ty.body_family || ty.heading_family, bodyFallback),
+    "--rp-heading": readable(ty.heading_family, stackFallback(ty.evidence?.heading, headingFallback)),
+    "--rp-body": readable(ty.body_family || ty.heading_family, stackFallback(ty.evidence?.body || ty.evidence?.heading, bodyFallback)),
     "--rp-h1": ty.heading_size ? `${ty.heading_size}px` : "72px",
     "--rp-h2": ty.h2_size ? `${ty.h2_size}px` : "40px",
     "--rp-body-size": ty.body_size ? `${ty.body_size}px` : "16px",
@@ -218,16 +300,16 @@ function HeroCopy({ p, t, compact = false }) {
   );
 }
 
-function HeroPanel({ p, t }) {
+function HeroPanel({ p, measured }) {
   const pr = p.profile;
   return (
     <div className="rp-hero-panel">
       {pr.avatar ? <img src={pr.avatar} alt="" /> : <span className="rp-monogram">{initialsOf(p)}</span>}
-      <div className="rp-hero-stats">
+      {measured && <div className="rp-hero-stats">
         <div><strong>{String(p.projects.length).padStart(2, "0")}</strong><span>Projects</span></div>
         <div><strong>{String(p.experience.length).padStart(2, "0")}</strong><span>Roles</span></div>
         <div><strong>{String(p.skills.length).padStart(2, "0")}</strong><span>Skills</span></div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -339,11 +421,21 @@ function RefHero({ p, t }) {
       </section>
     );
   }
-  /* split / sidebar / generic measured composition */
+  /* split / sidebar / generic measured composition. The media panel is only
+     drawn when the reference hero actually had media beside the copy (or the
+     user supplied a photo); otherwise the copy stands alone. */
+  const measuredMedia = hero.has_media || (hero.media_side && hero.media_side !== "none");
+  if (!measuredMedia && !pr.avatar) {
+    return (
+      <section id="top" className={`${cls} rp-hero-copy-only`} style={style}>
+        <HeroCopy p={p} t={t} />
+      </section>
+    );
+  }
   return (
     <section id="top" className={cls} style={style}>
       <HeroCopy p={p} t={t} />
-      <HeroPanel p={p} t={t} />
+      <HeroPanel p={p} t={t} measured={measuredMedia} />
     </section>
   );
 }
@@ -351,12 +443,14 @@ function RefHero({ p, t }) {
 /* ---------- section headings ---------- */
 function Head({ t, index, label, extra }) {
   const caps = t.typography?.uppercase || t.typography?.h2_uppercase;
+  const mode = headMode(t);
+  const cls = ["rp-head", caps ? "rp-head-caps" : "", mode.hidden ? "rp-head-hidden" : "", mode.ruled ? "" : "rp-head-plain"].filter(Boolean).join(" ");
   return (
-    <div className={`rp-head ${caps ? "rp-head-caps" : ""}`}>
-      <span className="rp-index">{String(index).padStart(2, "0")}</span>
+    <div className={cls}>
+      {mode.numbered && <span className="rp-index">{String(index).padStart(2, "0")}</span>}
       <h2>{label}</h2>
-      <i />
-      {extra}
+      {mode.ruled && <i />}
+      {!mode.hidden && extra}
     </div>
   );
 }
@@ -401,8 +495,46 @@ function Skills({ p, t, index }) {
   );
 }
 
+function ProjectItems({ p, t, it }) {
+  const media = !!it.media;
+  const numbered = headMode(t).numbered;
+  return (
+    <div className={`rp-project-grid ${(it.columns || 1) >= 2 ? "rp-project-grid-cards" : "rp-project-grid-list"} ${itemClasses(it)}`} style={itemStyle(it, p.projects.length)}>
+      {p.projects.map((pj, i) => (
+        <LinkOut key={i} href={pj.link} className="rp-project rp-item">
+          {(it.meta_column || (media && it.media_side === "left")) && (
+            <span className="rp-item-meta" aria-hidden={media ? "true" : undefined}>
+              {media
+                ? <span className="rp-project-media">{pj.image ? <img src={pj.image} alt="" /> : <em>{pj.name?.[0] || "P"}</em>}</span>
+                : (pj.year || (numbered ? String(i + 1).padStart(2, "0") : ""))}
+            </span>
+          )}
+          {media && it.media_side === "top" && (
+            <span className="rp-project-media" aria-hidden="true">{pj.image ? <img src={pj.image} alt="" /> : <em>{pj.name?.[0] || "P"}</em>}</span>
+          )}
+          <div className="rp-item-body">
+            <h3>{pj.name || "Untitled project"}<Icon name="arrowUpRight" size={14} /></h3>
+            {pj.tagline && <span className="rp-item-sub">{pj.tagline}</span>}
+            {pj.description && <p>{pj.description}</p>}
+            {!!(pj.tech || []).length && <div className="rp-tags">{pj.tech.map((x) => <span key={x}>{x}</span>)}</div>}
+          </div>
+        </LinkOut>
+      ))}
+    </div>
+  );
+}
+
 function Projects({ p, t, index }) {
   const d = sectionDesign(p.blueprint, "projects") || {};
+  const it = itemsFor(p, t, "projects");
+  if (it) {
+    return (
+      <section id="projects" className="rp-section rp-projects" style={sectionStyle(p, "projects")} data-items={it.kind}>
+        <Head t={t} index={index} label="Selected work" extra={<span className="rp-count">{String(p.projects.length).padStart(2, "0")} projects</span>} />
+        <ProjectItems p={p} t={t} it={it} />
+      </section>
+    );
+  }
   const grid = (d.columns || 0) >= 2 || d.cards >= 2 || (t.components?.project_cards && (t.layout?.columns || 1) >= 2);
   const media = (d.images || 0) > 0 || t.media?.image_heavy || t.media?.treatment === "full-bleed";
   return (
@@ -432,14 +564,16 @@ function Projects({ p, t, index }) {
 
 function Experience({ p, t, index }) {
   const d = sectionDesign(p.blueprint, "experience") || {};
-  const timeline = t.components?.timeline || t.layout?.timeline || d.rows >= 2 || d.dates >= 2;
+  const it = d.items || t.layout?.items?.experience || null;
+  const timeline = !it?.hover_surface && (t.components?.timeline || t.layout?.timeline || d.rows >= 2 || d.dates >= 2);
   const cols = d.columns >= 2;
+  const inline = it && !it.meta_column;
   return (
-    <section id="experience" className={`rp-section rp-experience ${cols ? "rp-split-section" : ""}`} style={sectionStyle(p, "experience")}>
+    <section id="experience" className={`rp-section rp-experience ${cols ? "rp-split-section" : ""}`} style={sectionStyle(p, "experience")} data-items={it?.kind || "timeline"}>
       <Head t={t} index={index} label="Experience" />
-      <div className={`rp-exp-list ${timeline ? "rp-timeline" : ""}`}>
+      <div className={`rp-exp-list ${timeline ? "rp-timeline" : ""} ${itemClasses(it)} ${inline ? "rp-exp-inline" : ""}`} style={itemStyle(it)}>
         {p.experience.map((e, i) => (
-          <div className="rp-exp-row" key={i}>
+          <div className={`rp-exp-row ${it ? "rp-item" : ""}`} key={i}>
             <span className="rp-exp-dates">{dateRange(e.start, e.end) || "—"}</span>
             <div>
               <h3>{e.role || "Role"}{e.company && <span> · {e.company}</span>}</h3>
@@ -528,13 +662,118 @@ const RENDERERS = {
   contact: Contact,
 };
 
+/* Sticky intro column for measured split-page references: identity, a
+   vertical in-page nav with an active indicator, and social links. */
+function SplitIntro({ p, t, page }) {
+  const pr = p.profile;
+  const nav = t.nav || {};
+  const items = navItems(p).filter((i) => i.id !== "top" && i.id !== "contact");
+  const showNav = nav.style !== "none" && page.nav_in_intro !== false && items.length > 0;
+  return (
+    <header id="top" className={`rp-split-intro ${page.sticky && page.sticky === (page.intro_column || "left") ? "rp-split-sticky" : ""}`}>
+      <div>
+        {pr.avatar && <img className="rp-split-avatar" src={pr.avatar} alt="" />}
+        <h1 className="rp-hero-title">{nameOf(p)}</h1>
+        {pr.title && <p className="rp-split-title">{pr.title}</p>}
+        {pr.intro && <p className="rp-lede">{pr.intro}</p>}
+        {showNav && (
+          <nav className="rp-split-nav" aria-label="Sections">
+            {items.map((i) => <a key={i.id} href={`#${i.id}`} data-target={i.id}><i aria-hidden="true" /><span>{i.label}</span></a>)}
+          </nav>
+        )}
+      </div>
+      <div className="rp-split-social">
+        {pr.email && <a href={`mailto:${pr.email}`}>{pr.email}</a>}
+        {links(pr).slice(0, 5).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
+      </div>
+    </header>
+  );
+}
+
+/* Content + aside shell (e.g. a sticky sidebar beside the reading column).
+   Skills and contact details move into the aside; the rest stays in flow. */
+function AsideColumn({ p, page, show }) {
+  const pr = p.profile;
+  if (!show.has("skills") && !show.has("contact")) return null;
+  return (
+    <aside className={`rp-aside ${page.sticky && page.sticky === (page.aside_column || "right") ? "rp-aside-sticky" : ""}`} aria-label="Profile summary">
+      {show.has("skills") && (
+        <div className="rp-aside-block" id="skills">
+          <h3>Skills</h3>
+          <div className="rp-skill-chips">{p.skills.slice(0, 24).map((s, i) => <span key={i}>{s.name}</span>)}</div>
+        </div>
+      )}
+      {show.has("contact") && (
+        <div className="rp-aside-block" id="contact">
+          <h3>Contact</h3>
+          {pr.email && <a href={`mailto:${pr.email}`}>{pr.email}</a>}
+          {pr.location && <span>{pr.location}</span>}
+          {links(pr).slice(0, 5).map((l) => <LinkOut key={l.label} href={linkHref(l)}>{l.label}</LinkOut>)}
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function pageShell(t) {
+  const page = t.layout?.page || {};
+  if (page.type === "split" && Array.isArray(page.ratios) && page.ratios.length === 2) return page;
+  if (page.type === "content-aside" && Array.isArray(page.ratios) && page.ratios.length === 2) return page;
+  return null;
+}
+
+function ratioColumns(page) {
+  const [a, b] = page.ratios.map((n) => Math.max(15, Math.min(85, Number(n) || 50)));
+  return `minmax(0, ${a}fr) minmax(0, ${b}fr)`;
+}
+
 export default function ReferencePortfolio({ p }) {
-  if (!p?.profile) return null;
-  const bp = p.blueprint || {};
+  const rootRef = useRef(null);
+  const bp = p?.blueprint || {};
   const t = tokensForBlueprint(bp);
+  const typo = t.typography || {};
+  const globalBg = t.backgrounds?.global || {};
+  const pointer = pointerLayers(globalBg)[0] || null;
+  const page = pageShell(t);
+
+  /* Load the measured families (Google-hosted ones only; others fall back). */
+  useEffect(() => {
+    ensureMeasuredFontLoaded(typo.heading_family);
+    if (typo.body_family && typo.body_family !== typo.heading_family) ensureMeasuredFontLoaded(typo.body_family);
+  }, [typo.heading_family, typo.body_family]);
+
+  /* Pointer-driven spotlight measured on the reference. */
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || !pointer) return undefined;
+    const move = (e) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--rp-mx", `${Math.round(e.clientX - r.left)}px`);
+      el.style.setProperty("--rp-my", `${Math.round(e.clientY - r.top)}px`);
+    };
+    el.addEventListener("pointermove", move);
+    return () => el.removeEventListener("pointermove", move);
+  }, [pointer?.pointer_css]);
+
+  /* Active indicator for the split intro nav. */
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || page?.type !== "split" || typeof IntersectionObserver === "undefined") return undefined;
+    const links = [...el.querySelectorAll(".rp-split-nav a[data-target]")];
+    if (!links.length) return undefined;
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        links.forEach((a) => a.classList.toggle("is-active", a.dataset.target === en.target.id));
+      });
+    }, { rootMargin: "-35% 0px -55% 0px" });
+    links.forEach((a) => { const s = el.querySelector(`#${CSS.escape(a.dataset.target)}`); if (s) obs.observe(s); });
+    return () => obs.disconnect();
+  });
+
+  if (!p?.profile) return null;
   const nav = t.nav || {};
   const layout = t.layout || {};
-  const typo = t.typography || {};
   const spacing = t.spacing || {};
   const managed = Array.isArray(p.sections) && p.sections.length > 0;
   const order = managed
@@ -544,11 +783,13 @@ export default function ReferencePortfolio({ p }) {
     : (bp.section_order || ["about", "projects", "experience", "skills", "education", "certifications", "achievements", "contact"])
         .filter((key) => RENDERERS[key] && has[key]?.(p));
 
-  const globalBg = t.backgrounds?.global || {};
+  const pageType = page?.type || "single";
+  const composition = pageType === "split" ? "split-page" : layout.hero_detail?.composition || layout.hero || "editorial";
   const classes = [
     "rp",
-    `rp-nav-${nav.style || "top"}`,
-    `rp-composition-${layout.hero_detail?.composition || layout.hero || "editorial"}`,
+    `rp-nav-${pageType === "split" ? "intro" : nav.style || "top"}`,
+    `rp-composition-${composition}`,
+    `rp-page-${pageType}`,
     `rp-density-${spacing.density || "regular"}`,
     typo.uppercase ? "rp-caps" : "",
     nav.uppercase ? "rp-navcaps" : "",
@@ -556,28 +797,124 @@ export default function ReferencePortfolio({ p }) {
     globalBg.type === "animated" ? "rp-bg-animated" : "",
     globalBg.particles || globalBg.type === "particles" ? "rp-bg-particles" : "",
   ].filter(Boolean).join(" ");
-
-  return (
-    <div className={classes} style={designVars(p)} data-design="reference" data-reference-layout={layout.hero_detail?.composition || layout.hero || "editorial"} data-background-type={globalBg.type || "solid"}>
+  const vars = designVars(p);
+  if (page?.container) vars["--rp-container"] = `${page.container}px`;
+  /* Narrow reading column: the reference's paragraphs are much narrower than
+     its wrapper (e.g. a single ~600px column), so honour the measure. */
+  const measure = Number(layout.measure) || 0;
+  if (!page && measure >= 320 && layout.container && measure < layout.container * 0.62) {
+    vars["--rp-container"] = `${Math.round(measure + 144)}px`;
+    vars["--rp-measure"] = `${measure}px`;
+  }
+  if (page) {
+    vars["--rp-shell-cols"] = ratioColumns(page);
+    vars["--rp-shell-gap"] = `${Math.max(24, Math.min(120, Number(page.gap) || 48))}px`;
+  }
+  const renderSections = (keys) => keys.map((key, i) => {
+    const C = RENDERERS[key];
+    return C ? <C key={key} p={p} t={t} index={i + 1} /> : null;
+  });
+  const footer = (
+    <footer className="rp-footer">
+      <span>© {new Date().getFullYear()} {nameOf(p)}</span>
+      <span>Design direction from {bp.source_url ? new URL(bp.source_url).hostname.replace(/^www\./, "") : "your reference"} · Portfolify AI</span>
+    </footer>
+  );
+  const backdrop = (
+    <>
+      {pointer && <span className="rp-pointer-layer" aria-hidden="true" style={{ backgroundImage: pointer.pointer_css }} />}
       {(globalBg.particles || globalBg.type === "particles") && <span className="rp-particle-field" aria-hidden="true" />}
       {globalBg.video && /^https?:\/\//i.test(globalBg.video) && (
         <video className="rp-bg-video" src={globalBg.video} autoPlay muted loop playsInline aria-hidden="true" />
       )}
+    </>
+  );
+  const rootProps = {
+    ref: rootRef,
+    className: classes,
+    style: vars,
+    "data-design": "reference",
+    "data-reference-layout": composition,
+    "data-page-layout": pageType,
+    "data-background-type": globalBg.type || "solid",
+    "data-pointer": pointer ? "spotlight" : undefined,
+  };
+
+  if (pageType === "split") {
+    const introSide = page.intro_column === "right" ? "right" : "left";
+    return (
+      <div {...rootProps}>
+        {backdrop}
+        <div className={`rp-split rp-split-intro-${introSide}`}>
+          <SplitIntro p={p} t={t} page={page} />
+          <main className="rp-split-content">
+            {renderSections(order)}
+            {footer}
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  const mobileMenu = (
+    <details className="pf-menu rp-mobile-menu">
+      <summary aria-label="Open navigation">Menu</summary>
+      <div className="pf-menu-panel">{navItems(p).map((item) => <a key={item.id} href={`#${item.id}`}>{item.label}</a>)}</div>
+    </details>
+  );
+
+  if (pageType === "content-aside" && page.aside_kind === "media") {
+    /* The reference's aside is artwork/imagery beside a single reading column
+       (intro included), so keep every section in that column and give the
+       aside the profile photo, or an accent panel when there is none. */
+    const asideSide = page.aside_column === "left" ? "left" : "right";
+    const sticky = page.sticky && page.sticky === asideSide;
+    return (
+      <div {...rootProps}>
+        {backdrop}
+        <RefNav p={p} t={t} />
+        {mobileMenu}
+        <main className="rp-main">
+          <div className={`rp-aside-shell rp-aside-${asideSide} rp-aside-media-shell`}>
+            <div className="rp-aside-content"><RefHero p={p} t={t} />{renderSections(order)}</div>
+            <aside className={`rp-aside rp-aside-media ${sticky ? "rp-aside-sticky" : ""}`} aria-hidden="true">
+              {p.profile.avatar ? <img src={p.profile.avatar} alt="" /> : <div className="rp-aside-art"><span>{initialsOf(p)}</span></div>}
+            </aside>
+          </div>
+          {footer}
+        </main>
+      </div>
+    );
+  }
+  if (pageType === "content-aside") {
+    const asideSide = page.aside_column === "left" ? "left" : "right";
+    const inAside = new Set(["skills", "contact"]);
+    return (
+      <div {...rootProps}>
+        {backdrop}
+        <RefNav p={p} t={t} />
+        {mobileMenu}
+        <main className="rp-main">
+          <RefHero p={p} t={t} />
+          <div className={`rp-aside-shell rp-aside-${asideSide}`}>
+            <div className="rp-aside-content">{renderSections(order.filter((k) => !inAside.has(k)))}</div>
+            <AsideColumn p={p} page={page} show={new Set(order.filter((k) => inAside.has(k)))} />
+          </div>
+          {footer}
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div {...rootProps}>
+      {backdrop}
       <RefNav p={p} t={t} />
-      <details className="pf-menu rp-mobile-menu">
-        <summary aria-label="Open navigation">Menu</summary>
-        <div className="pf-menu-panel">{navItems(p).map((item) => <a key={item.id} href={`#${item.id}`}>{item.label}</a>)}</div>
-      </details>
+      {mobileMenu}
       <main className="rp-main">
         <RefHero p={p} t={t} />
-        {order.map((key, i) => {
-          const C = RENDERERS[key];
-          return C ? <C key={key} p={p} t={t} index={i + 1} /> : null;
-        })}
-        <footer className="rp-footer">
-          <span>© {new Date().getFullYear()} {nameOf(p)}</span>
-          <span>Design direction from {bp.source_url ? new URL(bp.source_url).hostname.replace(/^www\./, "") : "your reference"} · Portfolify AI</span>
-        </footer>
+        {renderSections(order)}
+        {footer}
       </main>
     </div>
   );

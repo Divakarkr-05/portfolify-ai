@@ -512,10 +512,13 @@ function References() {
             <div className="kv-row"><span>Page title</span><span>{f?.title ? f.title.slice(0, 28) : "—"}</span></div>
             <div className="kv-row"><span>Sections detected</span><span>{f?.sections ?? "—"}</span></div>
             <div className="kv-row"><span>Navigation links</span><span>{f?.nav_links ?? "—"}</span></div>
-            <div className="kv-row"><span>Surface</span><span>{f ? (f.dark ? "Dark" : "Light") : "—"}</span></div>
+            <div className="kv-row"><span>Colour mode</span><span>{f ? (f.dark ? "Dark" : "Light") : "—"}</span></div>
+            <div className="kv-row"><span>Page layout</span><span>{f?.page_layout ? ({ split: "Split page", "content-aside": "Content + aside", single: "Single column" }[f.page_layout] || f.page_layout) : "—"}</span></div>
+            <div className="kv-row"><span>Typeface</span><span>{f ? (f.heading_font || "System font") : "—"}</span></div>
+            <div className="kv-row"><span>Components</span><span>{f ? `${f.cards ?? 0} cards · ${f.buttons ?? 0} buttons` : "—"}</span></div>
             <div className="kv-row"><span>Images on page</span><span>{f?.images ?? "—"}</span></div>
           </div>
-          <p className="field-hint mt-12">Requests time out after 8 seconds and are capped at 1.5 MB. Copy, branding and assets are never reused.</p>
+          <p className="field-hint mt-12">Pages are rendered in a sandboxed browser (about 10–25 seconds); static fetches time out after 12 seconds and are capped at 1.5 MB. Copy, branding and assets are never reused.</p>
         </div>
 
         <div className="card card-pad" style={{ minHeight: 380 }}>

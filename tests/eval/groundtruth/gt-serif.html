@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ground truth: numbered serif editorial</title>
+<!-- Ground truth: single reading column; self-hosted serif webfont "Fixture Serif";
+     numbered (separate "01" element) and ruled (border-bottom) section headings;
+     list-row writing entries with a right-aligned date and dividers. -->
+<style>
+@font-face { font-family: "Fixture Serif"; src: url(fonts/DejaVuSerif.ttf) format("truetype"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Fixture Serif", Georgia, serif; background: #fffdf8; color: #222; }
+.m { max-width: 680px; margin: 0 auto; padding: 96px 24px; }
+.m h1 { font-size: 44px; font-weight: 400; }
+.m > p { margin-top: 18px; line-height: 1.7; }
+.blk { margin-top: 72px; }
+.hd { display: flex; gap: 12px; align-items: baseline; }
+.hd span { font-size: 13px; color: #a16207; }
+.hd h2 { flex: 1; font-size: 24px; font-weight: 400; border-bottom: 1px solid #222; padding-bottom: 8px; }
+.row { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #e5e5e5; }
+.row a { color: #222; }
+.row em { color: #777; font-style: normal; font-size: 14px; }
+</style></head>
+<body><div class="m">
+  <h1>Jordan Sample</h1>
+  <p>Writer and engineer. I write about software, cities and the craft of explaining hard ideas simply.</p>
+  <p>Previously I worked on developer tools and documentation platforms used by millions of people.</p>
+  <div class="blk"><div class="hd"><span>01</span><h2>Writing</h2></div>
+    <div class="row"><a href="/a">How we teach models</a><em>July 2026</em></div>
+    <div class="row"><a href="/b">Building low-level software</a><em>May 2026</em></div>
+    <div class="row"><a href="/c">Complexity budgets</a><em>March 2026</em></div>
+    <div class="row"><a href="/d">On writing well</a><em>January 2026</em></div>
+  </div>
+  <div class="blk"><div class="hd"><span>02</span><h2>Experience</h2></div>
+    <div class="row"><span>Head of Product · Example Corp</span><em>2022 — Present</em></div>
+    <div class="row"><span>Developer Relations · Sample Inc</span><em>2018 — 2022</em></div>
+    <div class="row"><span>Engineer · Demo Ltd</span><em>2015 — 2018</em></div>
+  </div>
+  <div class="blk"><div class="hd"><span>03</span><h2>Contact</h2></div><p style="margin-top:16px">Reach me at jordan@example.com.</p></div>
+</div></body></html>

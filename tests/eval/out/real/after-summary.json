@@ -1,0 +1,399 @@
+{
+ "https://brittanychiang.com": {
+  "method": "browser",
+  "sections": [
+   "about",
+   "experience",
+   "projects",
+   "content"
+  ],
+  "nav": "side",
+  "nav_items": [
+   "Brittany Chiang",
+   "ABOUT",
+   "EXPERIENCE",
+   "PROJECTS",
+   "CodePen",
+   "Goodreads"
+  ],
+  "layout_system": "split-page",
+  "columns": 2,
+  "page_layout": {
+   "type": "split",
+   "columns": 2,
+   "ratios": [
+    48,
+    52
+   ],
+   "intro_column": "left",
+   "sticky": "left",
+   "nav_in_intro": true,
+   "container": 1184,
+   "gap": 16,
+   "source": "geometry"
+  },
+  "hero": "split-page",
+  "hero_media": "none",
+  "heading_font": "Inter",
+  "body_font": "Inter",
+  "font_evidence": {
+   "heading": {
+    "declared": "__inter_20b187",
+    "rendered": "__inter_20b187",
+    "source": "webfont-loaded",
+    "generic": "",
+    "stack": "__inter_20b187, __inter_Fallback_20b187, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe "
+   },
+   "body": {
+    "declared": "__inter_20b187",
+    "rendered": "__inter_20b187",
+    "source": "webfont-loaded",
+    "generic": ""
+   },
+   "loaded_faces": [
+    "__inter_20b187"
+   ]
+  },
+  "background_type": "layered",
+  "background_css": "radial-gradient(600px at 864px 360px, rgba(29, 78, 216, 0.15), rgba(0, 0, 0, 0) 80%), linear-gradient(rgb(15, 23, 42), rgb(15, 23, 42))",
+  "background_validation": "",
+  "bg": "#0f172a",
+  "accent": "#eab308",
+  "buttons": 0,
+  "cards": 14,
+  "card_style": "hover",
+  "warnings": [
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 19.1,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-intro rp-composition-split-page rp-page-split rp-density-regular rp-motion-transition",
+    "layout": "split-page",
+    "shell": "split",
+    "bgType": "layered",
+    "bgImage": "none",
+    "font": "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, Segoe",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-intro rp-composition-split-page rp-page-split rp-density-regular rp-motion-transition",
+    "layout": "split-page",
+    "shell": "split",
+    "bgType": "layered",
+    "bgImage": "none",
+    "font": "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, Segoe",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://paco.me": {
+  "method": "browser",
+  "sections": [
+   "projects",
+   "contact"
+  ],
+  "nav": "none",
+  "nav_items": [],
+  "layout_system": "split-hero",
+  "columns": 3,
+  "page_layout": {},
+  "hero": "split",
+  "hero_media": "none",
+  "heading_font": "Inter",
+  "body_font": "Sohne",
+  "font_evidence": {
+   "heading": {
+    "declared": "Inter",
+    "rendered": "Inter",
+    "source": "webfont-loaded",
+    "generic": "",
+    "stack": "Inter, system-ui, sans-serif"
+   },
+   "body": {
+    "declared": "Sohne",
+    "rendered": "Sohne",
+    "source": "webfont-loaded",
+    "generic": ""
+   },
+   "loaded_faces": [
+    "Inter",
+    "Newsreader",
+    "Sohne"
+   ]
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+  "background_validation": "",
+  "bg": "#ffffff",
+  "accent": "#9c4a2f",
+  "buttons": 0,
+  "cards": 1,
+  "card_style": null,
+  "warnings": [
+   "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu."
+  ],
+  "seconds": 8.8,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "split",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "Inter, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-split rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "split",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "Inter, system-ui, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://www.joshwcomeau.com": {
+  "method": "browser",
+  "sections": [
+   "intro",
+   "experience",
+   "content"
+  ],
+  "nav": "top",
+  "nav_items": [
+   "Josh\nW\nComeau",
+   "About",
+   "RSS Feed"
+  ],
+  "layout_system": "grid",
+  "columns": 2,
+  "page_layout": {
+   "type": "content-aside",
+   "columns": 2,
+   "ratios": [
+    67,
+    33
+   ],
+   "aside_column": "right",
+   "aside_kind": "text",
+   "sticky": "right",
+   "container": 1036,
+   "gap": 96,
+   "source": "geometry"
+  },
+  "hero": "band",
+  "hero_media": "left",
+  "heading_font": "Wotfard",
+  "body_font": "Wotfard",
+  "font_evidence": {
+   "heading": {
+    "declared": "Wotfard",
+    "rendered": "Wotfard",
+    "source": "webfont-loaded",
+    "generic": "",
+    "stack": "Wotfard, Wotfard-fallback, sans-serif"
+   },
+   "body": {
+    "declared": "Wotfard",
+    "rendered": "Wotfard",
+    "source": "webfont-loaded",
+    "generic": ""
+   },
+   "loaded_faces": [
+    "Wotfard",
+    "Cartograph CF"
+   ]
+  },
+  "background_type": "particles",
+  "background_css": "linear-gradient(rgb(160, 212, 238), rgb(160, 212, 238))",
+  "background_validation": "",
+  "bg": "#a0d3f0",
+  "accent": "#294e60",
+  "buttons": 0,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 8.6,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-top rp-composition-band rp-page-content-aside rp-density-spacious rp-motion-transition rp-bg-particles",
+    "layout": "band",
+    "shell": "content-aside",
+    "bgType": "particles",
+    "bgImage": "linear-gradient(rgb(160, 212, 238), rgb(160, 212, 238))",
+    "font": "Wotfard, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-top rp-composition-band rp-page-content-aside rp-density-spacious rp-motion-transition rp-bg-particles",
+    "layout": "band",
+    "shell": "content-aside",
+    "bgType": "particles",
+    "bgImage": "linear-gradient(rgb(160, 212, 238), rgb(160, 212, 238))",
+    "font": "Wotfard, sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://rauno.me": {
+  "method": "browser",
+  "sections": [
+   "intro",
+   "projects"
+  ],
+  "nav": "none",
+  "nav_items": [],
+  "layout_system": "editorial",
+  "columns": 1,
+  "page_layout": {},
+  "hero": "centered",
+  "hero_media": "none",
+  "heading_font": "system sans",
+  "body_font": "system sans",
+  "font_evidence": {
+   "heading": {
+    "declared": "X",
+    "rendered": "X",
+    "source": "webfont-loaded",
+    "generic": "",
+    "stack": "X, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif"
+   },
+   "body": {
+    "declared": "X",
+    "rendered": "X",
+    "source": "webfont-loaded",
+    "generic": ""
+   },
+   "loaded_faces": [
+    "X"
+   ]
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237))",
+  "background_validation": "",
+  "bg": "#ededed",
+  "accent": "#9c4a2f",
+  "buttons": 0,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 13.2,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-centered rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "centered",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237))",
+    "font": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-centered rp-page-single rp-density-regular rp-motion-transition",
+    "layout": "centered",
+    "shell": "single",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(237, 237, 237), rgb(237, 237, 237))",
+    "font": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ },
+ "https://leerob.com": {
+  "method": "browser",
+  "sections": [
+   "about",
+   "intro"
+  ],
+  "nav": "none",
+  "nav_items": [],
+  "layout_system": "grid",
+  "columns": 2,
+  "page_layout": {
+   "type": "content-aside",
+   "columns": 2,
+   "ratios": [
+    56,
+    44
+   ],
+   "aside_column": "right",
+   "aside_kind": "media",
+   "sticky": "right",
+   "container": 1332,
+   "gap": 267,
+   "source": "geometry"
+  },
+  "hero": "editorial",
+  "hero_media": "none",
+  "heading_font": "Iowan Old Style Local",
+  "body_font": "Iowan Old Style Local",
+  "font_evidence": {
+   "heading": {
+    "declared": "Iowan Old Style Local",
+    "rendered": "serif",
+    "source": "declared-not-available",
+    "generic": "",
+    "stack": "\"Iowan Old Style Local\", \"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif"
+   },
+   "body": {
+    "declared": "Iowan Old Style Local",
+    "rendered": "serif",
+    "source": "declared-not-available",
+    "generic": ""
+   }
+  },
+  "background_type": "solid",
+  "background_css": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+  "background_validation": "",
+  "bg": "#ffffff",
+  "accent": "#9c4a2f",
+  "buttons": 0,
+  "cards": 0,
+  "card_style": null,
+  "warnings": [
+   "No projects/work section was detected \u2014 the generated design will use the projects section only if you add projects.",
+   "No navigation links were detected \u2014 the design will use a minimal mark instead of a menu.",
+   "No contact section was detected; a contact section is included only if you provide contact details."
+  ],
+  "seconds": 11.1,
+  "generated": {
+   "experienced-software": {
+    "classes": "rp rp-nav-none rp-composition-editorial rp-page-content-aside rp-density-regular rp-motion-transition",
+    "layout": "editorial",
+    "shell": "content-aside",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "\"Iowan Old Style Local\", \"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+    "projectCols": 1,
+    "overflow": 0
+   },
+   "designer": {
+    "classes": "rp rp-nav-none rp-composition-editorial rp-page-content-aside rp-density-regular rp-motion-transition",
+    "layout": "editorial",
+    "shell": "content-aside",
+    "bgType": "solid",
+    "bgImage": "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+    "font": "\"Iowan Old Style Local\", \"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+    "projectCols": 1,
+    "overflow": 0
+   }
+  }
+ }
+}

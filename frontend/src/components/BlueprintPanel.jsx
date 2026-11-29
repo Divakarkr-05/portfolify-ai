@@ -20,6 +20,32 @@ function Swatch({ color, label }) {
   );
 }
 
+function pageLayoutLabel(layout) {
+  const page = layout?.page || {};
+  if (page.type === "split" && page.ratios) return `split page · ${page.ratios.join("/")}${page.sticky ? ` · sticky ${page.sticky}` : ""}`;
+  if (page.type === "content-aside" && page.ratios) return `content + aside · ${page.ratios.join("/")}${page.sticky ? ` · sticky ${page.sticky}` : ""}`;
+  const cols = layout?.columns || 1;
+  return `${(layout?.system || "").replace(/-/g, " ")} · ${cols} column${cols === 1 ? "" : "s"}`;
+}
+function fontSource(tokens) {
+  const ev = tokens?.typography?.evidence?.heading;
+  if (!ev) return "";
+  return { "webfont-loaded": "webfont", installed: "installed font", "system-stack": "system stack", "declared-not-available": "declared, not served" }[ev.source] || ev.source || "";
+}
+function cardSurface(tokens, comps) {
+  const c = comps?.cards || {};
+  if (c.style === "hover") return "transparent · hover surface";
+  if (c.style === "rows") return "list rows";
+  const sh = tokens?.shape || {};
+  return `${sh.shadow ? "shadowed" : "flat"}${sh.border ? " · bordered" : ""}${sh.radius_px ? ` · ${sh.radius_px}px radius` : ""}`;
+}
+function backgroundLabel(tokens) {
+  const g = tokens?.backgrounds?.global || {};
+  const pointer = (g.layers || []).some((l) => l && l.pointer);
+  if (g.type && g.type !== "solid") return `${g.type}${pointer ? " · pointer spotlight" : ""}`;
+  return tokens?.colors?.gradient?.enabled ? `gradient ${tokens.colors.gradient.angle}°` : "solid";
+}
+
 export default function BlueprintPanel({ result, compact = false }) {
   if (!result?.blueprint) return null;
   const bp = result.blueprint;
@@ -85,16 +111,16 @@ export default function BlueprintPanel({ result, compact = false }) {
 
           <div className="bp-grid">
             <div className="bp-kv"><span>Navigation</span><b>{nav.style === "none" ? "none detected" : `${nav.style} · ${nav.count} links`}</b></div>
-            <div className="bp-kv"><span>Layout</span><b>{(layout.system || "").replace("-", " ")} · {layout.columns || 1} column{(layout.columns || 1) === 1 ? "" : "s"}</b></div>
+            <div className="bp-kv"><span>Layout</span><b>{pageLayoutLabel(layout)}</b></div>
             <div className="bp-kv"><span>Container</span><b>{layout.container || "—"} px</b></div>
             <div className="bp-kv"><span>Heading type</span><b>{typo.character || "sans"} · {typo.heading_size ? `${typo.heading_size}px` : "size unknown"}</b></div>
-            <div className="bp-kv"><span>Typeface</span><b>{typo.heading_family || "system"}</b></div>
+            <div className="bp-kv"><span>Typeface</span><b>{typo.heading_family || "system"}{fontSource(tokens) ? ` · ${fontSource(tokens)}` : ""}</b></div>
             <div className="bp-kv"><span>Spacing</span><b>{spacing.density}{spacing.section_padding ? ` · ${Math.round(spacing.section_padding)}px sections` : ""}</b></div>
-            <div className="bp-kv"><span>Components</span><b>{comps.buttons?.count || 0} buttons · {comps.cards?.count || 0} cards{comps.timeline ? " · timeline" : ""}</b></div>
+            <div className="bp-kv"><span>Components</span><b>{comps.buttons?.count || 0} buttons · {comps.cards?.count || 0} {comps.cards?.style === "hover" ? "hover cards" : comps.cards?.style === "rows" ? "list rows" : "cards"}{comps.timeline ? " · timeline" : ""}</b></div>
             <div className="bp-kv"><span>Mobile</span><b>{responsive.nav_collapse ? "menu collapses" : "nav stays"} · {responsive.mobile_columns || 1} column{responsive.overflow ? " · horizontal overflow" : ""}</b></div>
             <div className="bp-kv"><span>Type scale</span><b>{tokens.typography?.heading_size ? `${tokens.typography.heading_size}px / ${tokens.typography.body_size || 16}px` : "not measured"}</b></div>
-            <div className="bp-kv"><span>Surface</span><b>{tokens.shape?.shadow ? "shadowed" : "flat"}{tokens.shape?.border ? " · bordered" : ""}{tokens.shape?.radius_px ? ` · ${tokens.shape.radius_px}px radius` : ""}</b></div>
-            <div className="bp-kv"><span>Background</span><b>{tokens.colors?.gradient?.enabled ? `gradient ${tokens.colors.gradient.angle}°` : "solid"}</b></div>
+            <div className="bp-kv"><span>Card surface</span><b>{cardSurface(tokens, comps)}</b></div>
+            <div className="bp-kv"><span>Background</span><b>{backgroundLabel(tokens)}</b></div>
             <div className="bp-kv"><span>Motion</span><b>{tokens.motion?.enabled ? tokens.motion.kind : "none detected"}</b></div>
             <div className="bp-kv"><span>Media</span><b>{tokens.media?.images ?? 0} images{tokens.media?.hero_image ? " · hero image" : ""}</b></div>
           </div>
