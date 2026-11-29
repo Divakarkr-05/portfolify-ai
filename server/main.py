@@ -1024,6 +1024,7 @@ def publish(request: Request, payload: PublishPayload) -> dict:
         raise HTTPException(status_code=409, detail="That public link is already in use. Publish again to get a new address.") from exc
     except Exception as exc:  # database unavailable
         raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now. Please try again in a moment.") from exc
+    _og_cache.pop(payload.slug, None)
     return {
         "slug": payload.slug,
         "url": f"{public_base(request)}/p/{payload.slug}",
@@ -1053,6 +1054,7 @@ def unpublish(request: Request, payload: SlugPayload) -> dict:
         raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
     if not ok:
         raise HTTPException(status_code=404, detail="That portfolio has not been published.")
+    _og_cache.pop(payload.slug, None)
     return {"slug": payload.slug, "published": False}
 
 
@@ -1312,6 +1314,7 @@ def delete_published(request: Request, payload: DeletePayload) -> dict:
         raise HTTPException(status_code=503, detail="The portfolio database is unavailable right now.") from exc
     if not ok:
         raise HTTPException(status_code=404, detail="That portfolio has not been published.")
+    _og_cache.pop(payload.slug, None)
     return {"slug": payload.slug, "deleted": True}
 
 

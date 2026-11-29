@@ -173,6 +173,14 @@ def test_unpublished_and_unknown_pages(client):
     assert client.get("/api/published/never-published-1").status_code == 404
 
 
+def test_og_image_cache_is_cleared_when_unpublished(client):
+    key = publish(client, slug="og-cache-1").json()["editKey"]
+    assert client.get("/api/og/og-cache-1.png").status_code == 200
+    assert client.post("/api/unpublish", json={"slug": "og-cache-1", "editKey": key}).status_code == 200
+    assert client.get("/api/og/og-cache-1.png").status_code == 410
+    assert client.get("/api/badge/og-cache-1.svg").status_code == 404
+
+
 def test_ssrf_guard_blocks_private_targets(client):
     for url in ("http://169.254.169.254/latest/meta-data/", "file:///etc/passwd", "http://127.0.0.1:3306/"):
         res = client.post("/api/analyze/reference", json={"url": url})
