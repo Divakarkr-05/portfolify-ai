@@ -99,6 +99,7 @@ def test_robots_txt_allows_public_and_blocks_app(client):
     text = client.get("/robots.txt").text
     assert text.startswith("User-agent: *")
     assert "Allow: /" in text
+    assert "Allow: /api/og" in text
     for private in ("/api/", "/app/", "/preview/"):
         assert f"Disallow: {private}" in text
     assert "Sitemap: http://testserver/sitemap.xml" in text

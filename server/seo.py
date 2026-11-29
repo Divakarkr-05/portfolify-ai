@@ -319,6 +319,7 @@ def robots_txt(base: str) -> str:
     return (
         "User-agent: *\n"
         "Allow: /\n"
+        "Allow: /api/og\n"
         "Disallow: /api/\n"
         "Disallow: /app/\n"
         "Disallow: /preview/\n"
