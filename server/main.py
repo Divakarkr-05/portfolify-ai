@@ -61,7 +61,7 @@ VIEWS = DATA / "views"
 MODEL = os.getenv("PF_MODEL", "gpt-6-luna")
 # Canonical origin for sitemap, canonical and og:url tags. Set PUBLIC_BASE_URL
 # in production; the fallback is this project's configured public domain.
-DEFAULT_PUBLIC_ORIGIN = "https://portfolify-ytqmy3en.manus.space"
+DEFAULT_PUBLIC_ORIGIN = "https://portfolify-ai.manus.space"
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 GOOGLE_SITE_VERIFICATION = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
 
@@ -1065,6 +1065,7 @@ def robots_txt(request: Request) -> Response:
     return Response(seo.robots_txt(seo_base(request)), media_type="text/plain")
 
 
+@app.get("/sitemap", response_class=Response, include_in_schema=False)
 @app.get("/sitemap.xml", response_class=Response, include_in_schema=False)
 def sitemap_xml(request: Request) -> Response:
     try:
@@ -1101,7 +1102,7 @@ def seo_status(request: Request) -> dict:
         )
     return {
         "origin": base,
-        "sitemapUrl": f"{base}/sitemap.xml",
+        "sitemapUrl": f"{base}/sitemap",
         "robotsUrl": f"{base}/robots.txt",
         "verification": {
             "htmlMetaConfigured": bool(GOOGLE_SITE_VERIFICATION),
@@ -1504,32 +1505,6 @@ def delete_backup(request: Request, code: str) -> dict:
 # ----------------------------------------------------------------------------
 # Crawler files
 # ----------------------------------------------------------------------------
-@app.get("/sitemap.xml", include_in_schema=False)
-def sitemap(request: Request):
-    base = public_base(request).rstrip("/")
-    urls = [f"{base}/", f"{base}/#/app/overview"]
-    try:
-        rows = store.published_portfolios()
-    except Exception:
-        rows = []
-    for rec in rows:
-        urls.append(f"{base}/p/{rec['slug']}")
-    body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for u in urls:
-        body.append(f"<url><loc>{u.replace('&', '&amp;')}</loc></url>")
-    body.append("</urlset>")
-    return Response("\n".join(body), media_type="application/xml")
-
-
-@app.get("/robots.txt", include_in_schema=False)
-def robots(request: Request):
-    base = public_base(request).rstrip("/")
-    return Response(
-        f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n",
-        media_type="text/plain",
-    )
-
-
 # ----------------------------------------------------------------------------
 # Portfolio score, job matching, badge and QR share kit
 # ----------------------------------------------------------------------------

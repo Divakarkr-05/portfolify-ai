@@ -101,7 +101,7 @@ def test_robots_txt_allows_public_and_blocks_app(client):
     assert "Allow: /" in text
     for private in ("/api/", "/app/", "/preview/"):
         assert f"Disallow: {private}" in text
-    assert "Sitemap: http://testserver/sitemap.xml" in text
+    assert "Sitemap: http://testserver/sitemap" in text
 
 
 def test_spa_routes_are_noindex_but_home_is_canonical(client):
@@ -126,5 +126,5 @@ def test_seo_status_is_public_and_contains_no_edit_keys(client):
     body = client.get("/api/seo/status").json()
     assert body["published"][0]["slug"] == "meera-iyer-ab12"
     assert body["published"][0]["indexable"] is True
-    assert body["sitemapUrl"].endswith("/sitemap.xml")
+    assert body["sitemapUrl"].endswith("/sitemap")
     assert key not in json.dumps(body)

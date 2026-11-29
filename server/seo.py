@@ -324,5 +324,5 @@ def robots_txt(base: str) -> str:
         "Disallow: /preview/\n"
         "Disallow: /inspiration/\n"
         "\n"
-        f"Sitemap: {base}/sitemap.xml\n"
+        f"Sitemap: {base}/sitemap\n"
     )
