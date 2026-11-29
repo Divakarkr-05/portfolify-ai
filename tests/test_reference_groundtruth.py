@@ -278,6 +278,15 @@ def test_solid_canvas_wins_over_dark_fixed_chrome_sample(analysed):
     assert reference.contrast_ratio(bp["colors"]["ink"], bp["colors"]["background"]) >= 3.2
 
 
+def test_bot_challenge_pages_are_flagged_not_trusted():
+    def fetch(url, html):
+        return reference.FetchResult(final_url=url, html=html, method="browser")
+    assert reference.bot_challenge(fetch("https://x.example/.well-known/sgcaptcha/?r=%2F", "<title>Robot Challenge Screen</title>"))
+    assert reference.bot_challenge(fetch("https://x.example/", "<title>Just a moment...</title>"))
+    assert reference.bot_challenge(fetch("https://x.example/", "<html><body>challenge-platform</body></html>"))
+    assert not reference.bot_challenge(fetch("https://x.example/", "<title>Ada Field — Portfolio</title><body>Work</body>"))
+
+
 def test_blueprints_contain_no_unroutable_urls(analysed):
     for name, result in analysed.items():
         text = json.dumps(result["blueprint"])

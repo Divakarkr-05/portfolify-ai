@@ -1,0 +1,222 @@
+{
+ "https://kentcdodds.com": {
+  "hero": "split",
+  "media": "right",
+  "nav": "top",
+  "bg": "#ffffff",
+  "renders": [
+   {
+    "cv": "experienced-software",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-split rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "experienced-software",
+    "w": 390,
+    "hero": "rp-hero rp-hero-split rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-split rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 390,
+    "hero": "rp-hero rp-hero-split rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   }
+  ]
+ },
+ "https://www.adhamdannaway.com": {
+  "hero": "centered",
+  "media": "left",
+  "nav": "none",
+  "bg": "#ffffff",
+  "renders": [
+   {
+    "cv": "experienced-software",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-centered rp-media-left",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "experienced-software",
+    "w": 390,
+    "hero": "rp-hero rp-hero-centered rp-media-left",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-centered rp-media-left",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 390,
+    "hero": "rp-hero rp-hero-centered rp-media-left",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   }
+  ]
+ },
+ "https://emilkowal.ski": {
+  "hero": "minimal",
+  "media": "none",
+  "nav": "none",
+  "bg": "#fdfdfc",
+  "renders": [
+   {
+    "cv": "experienced-software",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "experienced-software",
+    "w": 390,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 390,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   }
+  ]
+ },
+ "https://www.taniarascia.com": {
+  "hero": "sidebar",
+  "media": "right",
+  "nav": "side",
+  "bg": "#f8f5e6",
+  "renders": [
+   {
+    "cv": "experienced-software",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-sidebar rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "experienced-software",
+    "w": 390,
+    "hero": "rp-hero rp-hero-sidebar rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-sidebar rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 390,
+    "hero": "rp-hero rp-hero-sidebar rp-media-right",
+    "navNone": false,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   }
+  ]
+ },
+ "https://cassie.codes": {
+  "hero": "minimal",
+  "media": "none",
+  "nav": "none",
+  "bg": "#000000",
+  "renders": [
+   {
+    "cv": "experienced-software",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "experienced-software",
+    "w": 390,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 1440,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   },
+   {
+    "cv": "designer",
+    "w": 390,
+    "hero": "rp-hero rp-hero-minimal rp-media-none",
+    "navNone": true,
+    "overflow": 0,
+    "errors": [],
+    "failed": []
+   }
+  ]
+ }
+}

@@ -2455,6 +2455,25 @@ def recipe_from_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+CHALLENGE_MARKERS = (
+    "just a moment", "robot challenge", "attention required", "checking your browser",
+    "verify you are human", "access denied", "are you a robot", "enable javascript and cookies to continue",
+)
+
+
+def bot_challenge(fetched: FetchResult) -> bool:
+    """True when a CDN served an interstitial instead of the page (captcha/JS gate)."""
+    url = (fetched.final_url or "").lower()
+    html = (fetched.html or "")[:6000].lower()
+    m = re.search(r"<title[^>]*>(.*?)</title>", html, re.S)
+    title = (m.group(1) if m else "").strip()
+    if any(marker in title for marker in CHALLENGE_MARKERS):
+        return True
+    if any(part in url for part in ("captcha", "challenge", "/cdn-cgi/")):
+        return True
+    return any(marker in html for marker in ("robot challenge screen", "cf-browser-verification", "challenge-platform"))
+
+
 def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
     """Analyse a public URL and return {blueprint, recipe, warnings, method}."""
     raw = url.strip()
@@ -2488,6 +2507,10 @@ def analyze(url: str, *, allow_browser: bool = True) -> dict[str, Any]:
         fetched.warnings.append(browser_error or "Rendered browser analysis is disabled — using static HTML analysis.")
 
     bp = blueprint_from(fetched)
+    if bot_challenge(fetched):
+        bp["warnings"].insert(0, "The site answered with a bot-protection challenge page instead of its portfolio — this analysis is unreliable. Try again later.")
+        bp["confidence"] = min(bp.get("confidence") or 0, 0.2)
+        bp["analysis"]["degraded"] = True
     recipe = recipe_from_blueprint(bp)
     if not bp["sections"]:
         # alternative extraction already attempted inside blueprint_from
