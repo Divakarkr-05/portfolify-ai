@@ -232,21 +232,22 @@ The first full E2E run exposed one test-timing failure: the live model check was
 5. Reset workspace keeps a published portfolio live at its public URL.
 
 ### 10.3 Production verification
+Verified on https://portfolify-ai.manus.space (bundle `app.js?v=1969220dd2`, commit `dd13a00`), 29 Nov 2026.
 
 | Check | Result |
 |---|---|
-| Production Settings shows backend online, MySQL storage, connected AI | PENDING |
-| Production `GET /api/health` | PENDING |
-| Production `GET /api/ai/check` real provider call | PENDING |
-| Production `POST /api/ai/assist` returns `engine: "ai"` | PENDING |
-| Production Test connection shows Verified | PENDING |
-| Production create code → exactly one backup → change → one more, no loop | PENDING |
-| Production restore on a fresh browser context | PENDING |
-| Production rotate revokes old code | PENDING |
-| Production publish → reset → public page still 200, edit key not leaked | PENDING |
-| Production unpublish → 410, unknown slug → 404 | PENDING |
-| CORS preflight allows DELETE | PENDING |
-| Deployed bundle contains the new Settings code | PENDING |
+| Production Settings shows backend online, MySQL storage, connected AI | PASS (`test_settings_health_and_live_ai_check` against production) |
+| Production `GET /api/health` | PASS: 200, `storage: mysql`, database ready, AI `mode: live`, model `gpt-6-luna` |
+| Production `GET /api/ai/check` real provider call | PASS: `ok: true`, reply "OK", about 3.5 s latency |
+| Production `POST /api/ai/assist` returns `engine: "ai"` | PASS: `engine: "ai"`, `model: "gpt-6-luna"` |
+| Production Test connection shows Verified | PASS (E2E against production) |
+| Production create code → exactly one backup → change → one more, no loop | PASS (`test_workspace_backup_restores_on_a_second_device_without_a_loop` against production) |
+| Production restore on a fresh browser context | PASS (same test, second browser context) |
+| Production rotate revokes old code | PASS: rotate 200, old code 404, new code 200 with the payload kept; delete 200, then 404 |
+| Production publish → reset → public page still 200, edit key not leaked | PASS (`test_reset_workspace_keeps_published_portfolios_live`); the API probe found no edit key in `/api/published/{slug}` or `/p/{slug}` |
+| Production unpublish → 410, unknown slug → 404 | PASS: wrong key 403, correct key 200, then 410; unknown slug 404 |
+| CORS preflight allows DELETE | PASS: `OPTIONS` from an arbitrary origin returns 200, `allow-origin: *`, `allow-methods: GET, POST, DELETE, OPTIONS`. Cloudflare rejects preflights sent by non-browser user agents, which is an edge setting, not an app one |
+| Deployed bundle contains the new Settings code | PASS: 12/12 production E2E tests for Settings, sync, rotation, reset and export |
 
 ---
 
